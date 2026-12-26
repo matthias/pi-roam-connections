@@ -8,6 +8,7 @@
 	"extensions": {
 		"tech.wizards.connections": {
 			"title": "X",
+			"line": { "en": "Search, read and post", "de": "Suchen, lesen und posten" },
 			"links": ["x.com"],
 			"notes": [
 				{

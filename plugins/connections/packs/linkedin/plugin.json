@@ -8,6 +8,7 @@
 	"extensions": {
 		"tech.wizards.connections": {
 			"title": "LinkedIn",
+			"line": { "en": "Posts on your profile", "de": "Beiträge in deinem Profil" },
 			"links": ["www.linkedin.com"],
 			"notes": [
 				{

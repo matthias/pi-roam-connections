@@ -71,6 +71,7 @@ export function AddPage({
 	onBack,
 	onConnect,
 	onWords,
+	open,
 	services = [],
 	words,
 }: {
@@ -79,6 +80,8 @@ export function AddPage({
 	readonly onBack: () => void;
 	readonly onConnect: (service: ServiceId) => void;
 	readonly onWords: (words: string) => void;
+	/** The pack whose service was pressed: its address is asked for at once. */
+	readonly open?: string | undefined;
 	/** Those used through a pack's actions. */
 	readonly services?: readonly PackService[];
 	readonly words: string;
@@ -146,7 +149,7 @@ export function AddPage({
 						))}
 						{featured.map((one) => hit(foundOf(one), `${hostOf(one.url)} · ${t("onItsPage")}`))}
 						{packed.map((one) => (
-							<OwnAddress key={one.pack} looking={looking} one={one} />
+							<OwnAddress key={one.pack} looking={looking} one={one} open={one.pack === open} />
 						))}
 						{usable.map((one) => hit(one, hostOf(one.url)))}
 					</ul>
@@ -218,16 +221,23 @@ export function AddPage({
 	);
 }
 
+/** An MCP server is found by its address, a pack's own actions by the pack. */
+export const lookAtPack = (looking: Look, { mcp, pack, url }: PackService) =>
+	looking.look(url, undefined, mcp ? undefined : pack);
+
 /** A service used through a pack's actions. Where everybody has an address of their own, it is asked for first. */
 function OwnAddress({
 	looking,
-	one: { app, mcp, pack, title, url },
+	one,
+	open,
 }: {
 	readonly looking: Look;
 	readonly one: PackService;
+	readonly open: boolean;
 }) {
 	const { t } = useMessages(messages);
-	const [asked, setAsked] = useState(false);
+	const { app, pack, title, url } = one;
+	const [asked, setAsked] = useState(open);
 	const [address, setAddress] = useState("");
 	const at = url || address;
 	const failed = at !== "" && looking.failed?.at === at ? t(looking.failed.why) : undefined;
@@ -236,7 +246,7 @@ function OwnAddress({
 			failed={failed}
 			line={!url ? t("ownAddressLine") : app ? `${hostOf(url)} · ${t("withOwnApp")}` : hostOf(url)}
 			name={title}
-			onConnect={() => (url ? looking.look(url, undefined, mcp ? undefined : pack) : setAsked(true))}
+			onConnect={() => (url ? lookAtPack(looking, one) : setAsked(true))}
 			pending={at !== "" && looking.at === at}
 			service=""
 			url={url}

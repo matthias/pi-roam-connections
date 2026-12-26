@@ -67,6 +67,16 @@ async function windows() {
 	return { page, first, second, close: () => show(false) };
 }
 
+it("offers what a pack brings on the first page, and asks for an address of one's own at once", async () => {
+	const { first, page } = await windows();
+	const connect = await first.findByRole("button", { name: "Connect gSales" });
+	first.getByText("Customers, offers, invoices");
+	first.getByRole("button", { name: "Connect LinkedIn" });
+	first.getByRole("button", { name: "Connect X" });
+	await page.user.click(connect);
+	await first.findByRole("textbox", { name: "Address of your gSales" });
+});
+
 /** From the first page to Google's sign-in, for the person alone. */
 async function toGoogle({ page, first }: Pick<Awaited<ReturnType<typeof windows>>, "page" | "first">) {
 	await page.user.click(first.getByRole("button", { name: "Connect Gmail" }));

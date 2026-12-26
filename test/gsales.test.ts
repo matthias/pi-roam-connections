@@ -148,7 +148,17 @@ describe("gSales, on a real server", () => {
 		);
 		assert.deepEqual(
 			services.filter(({ pack }) => pack === "gsales"),
-			[{ pack: "gsales", mcp: false, title: "gSales", url: "", onlyReads: true, notes: [] }],
+			[
+				{
+					pack: "gsales",
+					mcp: false,
+					title: "gSales",
+					url: "",
+					onlyReads: true,
+					notes: [],
+					line: { en: "Customers, offers, invoices", de: "Kunden, Angebote, Rechnungen" },
+				},
+			],
 		);
 		const { added, unfit } = await look();
 		assert.deepEqual([unfit, added.url, added.signIn], ["", URL_, "key"]);

@@ -43,6 +43,7 @@ Any other file makes Pi refuse the pack. `plugin.json` and `mcp.json` follow the
 ```
 
 - `name`: lowercase words with hyphens.
+- `line`: what the service is for, in a few words, such as "Search, read and post". For a service that Pi offers through its pack, it stands on the first page (optional).
 - `links`: the exact hosts a result may link to. A link to any other host isn't shown.
 - `prompts`: up to 5, shown on the service's page. Real work a person would hand over, not something done with a click.
 

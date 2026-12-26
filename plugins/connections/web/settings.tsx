@@ -24,7 +24,7 @@ import type { Added } from "../added.ts";
 import { type Connection, type ConnectionsKind, Mine, type SignInNow } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { builtIn, type ProviderId, SERVICES, type ServiceId } from "../services.ts";
-import { AddPage, foundOf, KeySheet, useLook } from "./add.tsx";
+import { AddPage, foundOf, KeySheet, lookAtPack, useLook } from "./add.tsx";
 import { ConnectPage } from "./connect.tsx";
 import { Overview, SECTION, ToMine } from "./overview.tsx";
 import { useServiceWords } from "./parts.tsx";
@@ -142,6 +142,8 @@ function Pages({
 	const places = usePlaces();
 	const retry = useAction(manage);
 	const [words, setWords] = useState("");
+	/** The pack whose service was pressed on the first page. */
+	const [pack, setPack] = useState<string>();
 	const [offer, setOffer] = useState<Added>();
 	const [setup, setSetup] = useState<Wanted>();
 	const [keyFor, setKeyFor] = useState<Wanted & { readonly added: Added }>();
@@ -231,6 +233,7 @@ function Pages({
 					}}
 					onConnect={(service) => onPage({ kind: "connect", service })}
 					onWords={setWords}
+					open={pack}
 					services={connecting.services}
 					words={words}
 				/>
@@ -291,12 +294,19 @@ function Pages({
 				connections={connections}
 				mine={mine}
 				onAdd={(text) => {
+					setPack(undefined);
 					setWords(text);
 					onPage({ kind: "add" });
 				}}
 				onConnect={(service) => onPage({ kind: "connect", service })}
 				onLook={(one) => looking.look(one.url, foundOf(one))}
 				onOpen={toService}
+				onPack={(one) => {
+					if (one.url) return lookAtPack(looking, one);
+					setPack(one.pack);
+					setWords(one.title);
+					onPage({ kind: "add" });
+				}}
 				onSignIn={signIn}
 				place={place?.name}
 				places={places}
@@ -312,6 +322,7 @@ function Pages({
 					)
 				}
 				readOnly={!manage}
+				services={connecting.services}
 			/>
 		);
 	};

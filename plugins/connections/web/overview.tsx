@@ -10,10 +10,11 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { MeModalRoute, meRoute } from "@earendil-works/pi-roam/v1/web/chrome";
 import { useModalRouteHref } from "@earendil-works/pi-roam/v1/web/kit";
-import { FEATURED } from "../added.ts";
+import { FEATURED, type PackService } from "../added.ts";
 import type { Connection } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { SERVICE_IDS, type ServiceId } from "../services.ts";
+import { useWords } from "./drawn.tsx";
 import { featuredLine, Tile, Titled, useServiceWords } from "./parts.tsx";
 import type { Place } from "./places.ts";
 import styles from "./styles.module.css";
@@ -45,11 +46,13 @@ export function Overview({
 	onConnect,
 	onLook,
 	onOpen,
+	onPack,
 	onSignIn,
 	place,
 	places,
 	problem,
 	readOnly,
+	services = [],
 }: {
 	/** The person's own, or the place's. */
 	readonly connections: readonly Connection[];
@@ -63,15 +66,22 @@ export function Overview({
 	readonly onConnect: (service: ServiceId) => void;
 	readonly onLook: (one: (typeof FEATURED)[number]) => void;
 	readonly onOpen: (service: ServiceId) => void;
+	readonly onPack: (one: PackService) => void;
 	readonly onSignIn: (one: Connection) => void;
 	readonly problem: React.ReactNode;
+	/** Those a pack brings. */
+	readonly services?: readonly PackService[];
 }) {
 	const { t } = useMessages(messages);
 	const words = useServiceWords();
+	const say = useWords();
 	const links = useLinks();
 	const own = byService(connections);
 	const shared = place === undefined ? (places ?? []).filter((one) => one.connections.length > 0) : [];
 	const has = (url: string) => connections.some(({ added }) => added?.url === url);
+	const offered = services.filter(
+		({ pack, url }) => !has(url) && !connections.some(({ added }) => added?.pack === pack),
+	);
 	const rows = own.map((accounts) => {
 		const [first] = accounts as [Connection];
 		const { title } = words(first.service, first.added);
@@ -186,6 +196,16 @@ export function Overview({
 								/>
 							),
 						)}
+						{offered.map((one) => (
+							<Offered
+								key={one.pack}
+								line={one.line ? say(one.line) : t(one.url ? "withOwnApp" : "ownAddressLine")}
+								onConnect={() => onPack(one)}
+								service=""
+								title={one.title}
+								url={one.url}
+							/>
+						))}
 						{FEATURED.filter(({ url }) => !has(url)).map((one) => (
 							<Offered
 								key={one.url}

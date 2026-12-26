@@ -53,6 +53,8 @@ const Manifest = obj({
 const Ours = obj({
 	/** What people call the service. */
 	title: opt(str({ min: 1, max: 80 })),
+	/** What it is for, in a few words. */
+	line: opt(Words),
 	/** The hosts a result's links may go to. */
 	links: opt(arr(str({ max: 200 }), { max: 20 })),
 	/** Work to ask for, as a person would say it. */
@@ -137,6 +139,7 @@ export type PackApp = NonNullable<Static<typeof Ours>["app"]>;
 export interface Pack {
 	readonly name: string;
 	readonly title: string;
+	readonly line?: Words;
 	/** Calls to a REST API that Pi makes itself. */
 	readonly rest?: Rest;
 	readonly version: string;
@@ -201,6 +204,7 @@ export function readPack(files: PackFiles): Pack {
 	if (!NAME.test(name)) no("plugin.json: the name is lowercase words with hyphens between them");
 	const {
 		app,
+		line,
 		links = [],
 		notes = [],
 		prompts = [],
@@ -253,6 +257,7 @@ export function readPack(files: PackFiles): Pack {
 		prompts,
 		actions,
 		skills,
+		...(line ? { line } : {}),
 		...(rest ? { rest } : {}),
 		...(app ? { app } : {}),
 	};
@@ -269,13 +274,14 @@ export const packFor = (
 export const servicesOf = (packs: ReadonlyMap<string, Pack>): PackService[] =>
 	[...packs]
 		.filter(([key, { app, mcp, name }]) => key === named(name) || (app !== undefined && key === hostOf(mcp)))
-		.map(([, { app, mcp, name, notes, rest, title }]) => ({
+		.map(([, { app, line, mcp, name, notes, rest, title }]) => ({
 			pack: name,
 			mcp: mcp !== "",
 			title,
 			url: mcp || (rest?.server.url ?? ""),
 			onlyReads: rest?.server.onlyReads === true,
 			notes: [...notes],
+			...(line ? { line } : {}),
 			...(app ? { app: { console: app.console, steps: [...app.steps], secret: app.secret } } : {}),
 		}));
 

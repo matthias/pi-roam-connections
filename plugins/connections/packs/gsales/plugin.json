@@ -8,6 +8,7 @@
 	"extensions": {
 		"tech.wizards.connections": {
 			"title": "gSales",
+			"line": { "en": "Customers, offers, invoices", "de": "Kunden, Angebote, Rechnungen" },
 			"prompts": [
 				{
 					"en": "Which offers from last month are still open? List them by amount, with the customer and how long each is still valid.",

@@ -84,6 +84,8 @@ export const PackService = obj({
 	/** What to know before connecting it. */
 	notes: arr(Words),
 	title: str(),
+	/** What it is for, in a few words. */
+	line: opt(Words),
 	/** Its address, `""` when everybody has one of their own. */
 	url: str(),
 	/** The sign-in may do more, but Pi only reads with it. */
