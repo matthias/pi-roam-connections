@@ -32,7 +32,8 @@
 	},
 	"scripts": {
 		"format": "biome check --write .",
-		"check": "cmp LICENSE plugins/connections/LICENSE && cmp THIRD-PARTY-NOTICES plugins/connections/THIRD-PARTY-NOTICES && tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
+		"release": "node scripts/release.ts",
+		"check": "cmp LICENSE plugins/connections/LICENSE && cmp THIRD-PARTY-NOTICES plugins/connections/THIRD-PARTY-NOTICES && tsc -p . && biome check --error-on-warnings . && pi-roam plugin check . && node scripts/release.ts check",
 		"test": "scripts/t.sh test/*.test.ts",
 		"test:page": "scripts/t.sh test/*.test.tsx plugins/connections/test/*.test.tsx"
 	},
