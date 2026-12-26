@@ -91,8 +91,16 @@ const COMPONENTS: Partial<MarkdownComponents> = {
 const MOST_CHARACTERS = 600;
 const MOST_LINES = 10;
 
-/** One text, whole. A long one is folded, says how long it is, and opens in place. */
-export function Drawn({ as, text: raw }: { readonly as?: As | undefined; readonly text: string }) {
+/** One text, whole. A long one is folded, says how long it is, and opens in place. `row`: in a table, a day is enough. */
+export function Drawn({
+	as,
+	row = false,
+	text: raw,
+}: {
+	readonly as?: As | undefined;
+	readonly row?: boolean;
+	readonly text: string;
+}) {
 	const { number, t } = useDrawnTexts();
 	const [open, setOpen] = useState(false);
 	const text = useMemo(() => visible(raw), [raw]);
@@ -103,11 +111,16 @@ export function Drawn({ as, text: raw }: { readonly as?: As | undefined; readonl
 		if (!Number.isNaN(at.getTime())) {
 			const day = text.length === 10;
 			return new Intl.DateTimeFormat(t("language"), {
-				dateStyle: "long",
-				...(day ? { timeZone: "UTC" } : { timeStyle: "short" }),
+				dateStyle: row ? "medium" : "long",
+				...(day ? { timeZone: "UTC" } : row ? {} : { timeStyle: "short" }),
 			}).format(at);
 		}
 	}
+	if ((as === "number" || as === "amount") && /^-?\d{1,15}(\.\d+)?$/.test(text))
+		return new Intl.NumberFormat(t("language"), {
+			minimumFractionDigits: as === "amount" ? 2 : 0,
+			maximumFractionDigits: Math.max(as === "amount" ? 2 : 0, text.split(".")[1]?.replace(/0+$/, "").length ?? 0),
+		}).format(Number(text));
 	if (/^https:\/\/\S+$/.test(text))
 		return (
 			<a className={styles.inText} href={text} rel="noopener noreferrer" target="_blank">

@@ -124,6 +124,7 @@ describe("a pack", () => {
 		assert.deepEqual(
 			[...packs].map(([host, { name }]) => [host, name]),
 			[
+				["pack gsales", "gsales"],
 				["mcp.notion.com", "notion"],
 				["open.example.com", "notes"],
 			],
@@ -194,7 +195,7 @@ describe("the card", () => {
 });
 
 describe("the view of a result", () => {
-	const notion = readPack(PACKS[0]!);
+	const notion = PACKS.map(readPack).find(({ name }) => name === "notion")!;
 	const asked = { service: "added-1", title: "Notion", url: NOTION };
 	const text = (value: unknown) => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
 

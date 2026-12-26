@@ -131,7 +131,7 @@ export function BuiltInRules({
 
 export function AddedRules({ manage, one }: { readonly manage: Manage | undefined; readonly one: Connection }) {
 	const { t } = useMessages(messages);
-	const { account, service, toolRules, tools } = one;
+	const { account, added, service, toolRules, tools } = one;
 	const reading = tools.filter(({ reads }) => reads);
 	const sending = tools.filter(({ group }) => group === "send");
 	const others = tools.filter(({ group, reads }) => !reads && group !== "send" && group !== "delete");
@@ -161,7 +161,7 @@ export function AddedRules({ manage, one }: { readonly manage: Manage | undefine
 				{others.length > 0 ? row(t("doOther"), t("toolCount", others.length), others) : null}
 				{sending.length > 0 ? row(t("doPublish"), t("publishLine"), sending) : null}
 			</ul>
-			{reading.length > 0 ? <p className={styles.quiet}>{t("itsWord")}</p> : null}
+			{reading.length > 0 ? <p className={styles.quiet}>{t(added?.pack ? "piReads" : "itsWord")}</p> : null}
 			<Collapsible.Root>
 				<Collapsible.Trigger className={styles.advanced}>
 					{t("eachTool")} <ExpandMoreIcon />

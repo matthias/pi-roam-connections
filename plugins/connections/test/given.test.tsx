@@ -214,3 +214,17 @@ it("shows a table with its columns", async () => {
 	await second.screen.findByRole("columnheader", { name: "Due" });
 	second.screen.getByRole("cell", { name: "Tue" });
 });
+
+it("writes amounts, days and states in a table the way a person reads them", async () => {
+	const fields = [
+		{ label: { en: "Date" }, value: "2026-11-03 09:30:00", as: "date" as const },
+		{ label: { en: "State" }, value: "0", words: { en: "Open" } },
+		{ label: { en: "Net" }, value: "18450.5", as: "amount" as const },
+	];
+	const { screen } = await result(view({ view: "table", items: [{ title: "ang-1", fields }], count: 1 }));
+	const cells = await screen.findAllByRole("cell");
+	assert.deepEqual(
+		cells.map(({ textContent }) => textContent).filter((text) => text !== ""),
+		["ang-1", "Nov 3, 2026", "Open", "18,450.50"],
+	);
+});

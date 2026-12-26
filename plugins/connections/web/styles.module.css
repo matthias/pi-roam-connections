@@ -54,7 +54,8 @@
 :where(.activity) > li + li {
 	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
 }
-.page .item [data-error-line] {
+.page .item [data-error-line],
+.page .item .paste {
 	padding: 0 16px 12px;
 }
 .greyed {
@@ -923,6 +924,24 @@ img[data-logo] {
 }
 .resultTable {
 	overflow-x: auto;
+}
+.resultTable :is(th, td):first-child {
+	padding-inline-start: 16px;
+}
+.resultTable :is(th, td):last-child {
+	padding-inline-end: 16px;
+}
+.resultTable td {
+	overflow-wrap: break-word;
+	word-break: normal;
+}
+.resultTable [data-kind],
+.resultTable td:first-child:not(:only-child) {
+	white-space: nowrap;
+}
+.resultTable [data-kind="number"] {
+	font-variant-numeric: tabular-nums;
+	text-align: end;
 }
 .resultMore {
 	inline-size: 100%;

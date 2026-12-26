@@ -69,6 +69,17 @@ export function ConnectPage({
 	const [picked, setPicked] = useState<string | undefined>(another ? ANOTHER : undefined);
 	const known = there.some(({ account }) => account === picked) || picked === ANOTHER;
 	const which = known ? picked : (there.find(({ standard }) => standard) ?? there[0])?.account;
+	const ready = at && (added?.near !== true || near) && (signIn !== "key" || key.trim() !== "");
+	const connect = () => {
+		if (!at || !ready) return;
+		const renewed = there.find(({ account }) => account === which);
+		onConnect({
+			at,
+			...(renewed ? { account: renewed.account } : there.length > 0 ? { another: true } : {}),
+			...(signIn === "key" ? { key } : {}),
+		});
+		setKey("");
+	};
 	return (
 		<div className={styles.page}>
 			<Back
@@ -146,6 +157,9 @@ export function ConnectPage({
 						aria-label={t("keyLabel")}
 						autoComplete="off"
 						onChange={(event) => setKey(event.currentTarget.value)}
+						onKeyDown={(event) => {
+							if (event.key === "Enter" && !busy) connect();
+						}}
 						placeholder={t("keyLabel")}
 						type="password"
 						value={key}
@@ -161,20 +175,7 @@ export function ConnectPage({
 					<Button hierarchy="tertiary" onClick={onBack}>
 						{t("cancel")}
 					</Button>
-					<Button
-						disabled={!at || (added?.near === true && !near) || (signIn === "key" && key.trim() === "")}
-						hierarchy="primary"
-						onClick={() => {
-							if (!at) return;
-							const renewed = there.find(({ account }) => account === which);
-							onConnect({
-								at,
-								...(renewed ? { account: renewed.account } : there.length > 0 ? { another: true } : {}),
-								...(signIn === "key" ? { key } : {}),
-							});
-							setKey("");
-						}}
-					>
+					<Button disabled={!ready} hierarchy="primary" onClick={connect}>
 						{failed ? t("retry") : signIn === "oauth" ? t("toProvider", by) : t("connect")}
 					</Button>
 				</div>

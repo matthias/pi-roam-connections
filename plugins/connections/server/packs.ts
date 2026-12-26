@@ -71,7 +71,7 @@ const Result = obj({
 	text: opt(Path),
 	/** The element of `text` that holds the text itself, where the service wraps it. */
 	inside: opt(str({ min: 1, max: 40 })),
-	fields: opt(arr(obj({ path: Path, label: Words, as: opt(As) }), { max: 12 })),
+	fields: opt(arr(obj({ path: Path, label: Words, as: opt(As), values: opt(map(Words)) }), { max: 12 })),
 });
 const Action = obj({
 	title: opt(Words),
@@ -371,9 +371,14 @@ export function viewOf(
 		}
 		if (text.length > MOST_TEXT) cut = true;
 		const link = linkOf(firstOf(one, wanted.link), pack.rest ? [...pack.links, hostOf(url)] : pack.links);
-		const fields = (wanted.fields ?? []).flatMap(({ as, label, path }) => {
+		const said = new Set<string>();
+		const fields = (wanted.fields ?? []).flatMap(({ as, label, path, values }) => {
 			const value = wordsOf(at(one, path)).slice(0, MOST_VALUE);
-			return value === "" ? [] : [{ label, value, ...(as ? { as } : {}) }];
+			// Of several fields with one label the first that is there; a day nobody set, as MySQL writes it, isn't.
+			if (value === "" || said.has(label.en) || (as === "date" && value.startsWith("0000-00-00"))) return [];
+			said.add(label.en);
+			const words = values && Object.hasOwn(values, value) ? values[value] : undefined;
+			return [{ label, value, ...(as ? { as } : {}), ...(words ? { words } : {}) }];
 		});
 		const name = plain(firstOf(one, wanted.title), MOST_VALUE);
 		if (name === "" && text === "" && link === undefined && fields.length === 0) return [];

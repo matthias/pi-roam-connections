@@ -94,7 +94,8 @@ The key is the tool's name as the service lists it. For each:
 | `rule` | `ask`: nobody can set the tool to Allow. `never`: agents don't get it |
 | `result.view` | `page`, `list`, `table` or `record` |
 | `result.items` | The list in the answer. Leave it out when the answer is the one thing |
-| `result.title`, `link`, `text`, `fields` | Paths in one item |
+| `result.title`, `link`, `text`, `fields` | Paths in one item. Of several fields with the same label the first that is there shows |
+| `result.fields[].as`, `values` | As in `fields`; `number` and `amount` are written the reader's way. `values` shows the words instead of the value |
 | `result.inside` | The element of `text` that holds the text itself, when the service wraps it |
 
 A result view needs an answer in JSON. When the answer has another shape than the pack thinks, nothing is shown and the agent still gets it whole.

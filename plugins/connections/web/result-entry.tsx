@@ -83,12 +83,10 @@ function Said({ fields }: { readonly fields: readonly Shown[] }) {
 	const words = useWords();
 	return (
 		<dl className={styles.fields}>
-			{fields.map(({ as, label, value }) => (
+			{fields.map(({ as, label, value, words: means }) => (
 				<div key={label.en}>
 					<dt>{words(label)}</dt>
-					<dd>
-						<Drawn as={as ?? "text"} text={value} />
-					</dd>
+					<dd>{means ? words(means) : <Drawn as={as ?? "text"} text={value} />}</dd>
 				</div>
 			))}
 		</dl>
@@ -124,6 +122,11 @@ function Many({
 			said
 		);
 	};
+	const kinds = new Map(items.flatMap(({ fields }) => fields.map(({ as, label }) => [label.en, as])));
+	const kindOf = (label: string) => {
+		const as = kinds.get(label);
+		return as === "amount" || as === "number" ? "number" : as === "date" ? "date" : undefined;
+	};
 	const labels = [...new Map(items.flatMap(({ fields }) => fields.map(({ label }) => [label.en, label]))).values()];
 	return (
 		<>
@@ -134,7 +137,9 @@ function Many({
 							<Table.Row>
 								<Table.HeaderCell />
 								{labels.map((label) => (
-									<Table.HeaderCell key={label.en}>{words(label)}</Table.HeaderCell>
+									<Table.HeaderCell data-kind={kindOf(label.en)} key={label.en}>
+										{words(label)}
+									</Table.HeaderCell>
 								))}
 							</Table.Row>
 						</Table.Head>
@@ -146,8 +151,12 @@ function Many({
 									{labels.map((label) => {
 										const field = item.fields.find((one) => one.label.en === label.en);
 										return (
-											<Table.Cell key={label.en}>
-												{field ? <Drawn as={field.as ?? "text"} text={field.value} /> : null}
+											<Table.Cell data-kind={kindOf(label.en)} key={label.en}>
+												{field?.words ? (
+													words(field.words)
+												) : field ? (
+													<Drawn as={field.as ?? "text"} row text={field.value} />
+												) : null}
 											</Table.Cell>
 										);
 									})}
@@ -164,11 +173,11 @@ function Many({
 							<span>{name(item)}</span>
 							{item.fields.length > 0 ? (
 								<span className={styles.quiet}>
-									{item.fields.map(({ as, label, value }, at) => (
+									{item.fields.map(({ as, label, value, words: means }, at) => (
 										<span key={label.en}>
 											{at > 0 ? " · " : ""}
 											{as === "date" ? `${words(label)}: ` : ""}
-											<Drawn as={as ?? "text"} text={value} />
+											{means ? words(means) : <Drawn as={as ?? "text"} text={value} />}
 										</span>
 									))}
 								</span>

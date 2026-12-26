@@ -5,18 +5,21 @@ import { CodeText, ExpandMoreIcon, useMessages } from "@earendil-works/pi-roam/v
 import { type ReactNode, useId, useState } from "react";
 import { isRecord } from "../json.ts";
 import { messages } from "../messages.ts";
-import { at, type Card, spoken, visible } from "../pack.ts";
+import { at, type Card, spoken, visible, type Words } from "../pack.ts";
 import type { ConsentInput } from "../requests.ts";
 import { Drawn, useWords } from "./drawn.tsx";
 import styles from "./styles.module.css";
 
 type Of = { readonly card: Card | undefined };
 
-/** What the thing is called, by the first of its card's names that it has. */
-export function nameOf(value: unknown, card: Card | undefined): string {
+/** What the thing is called, by the first of its card's names that it has. `words`: for a value the card has words for. */
+export function nameOf(value: unknown, card: Card | undefined, words?: (said: Words) => string): string {
 	for (const path of card?.names ?? []) {
 		const found = at(value, path)[0];
-		if (typeof found === "string" && found.trim() !== "") return visible(found.replace(/\s+/g, " ").trim());
+		if (typeof found !== "string" || found.trim() === "") continue;
+		const values = card?.fields.find((field) => field.path === path)?.values;
+		if (words && values && Object.hasOwn(values, found)) return words(values[found]!);
+		return visible(found.replace(/\s+/g, " ").trim());
 	}
 	return "";
 }

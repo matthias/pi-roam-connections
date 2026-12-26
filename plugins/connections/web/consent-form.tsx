@@ -109,11 +109,12 @@ function Call({ input }: { readonly input: ConsentInput }) {
 
 function Over({ input, status }: { readonly input: ConsentInput; readonly status: Props["status"] }) {
 	const { t } = useMessages(messages);
+	const words = useWords();
 	const { arguments: given, card, service } = input;
 	const things = thingsIn(given);
 	const [first] = things;
 	const names = card ?? ownCard(service);
-	const about = nameOf(given, names) || nameOf(first, names);
+	const about = nameOf(given, names, words) || nameOf(first, names, words);
 	return (
 		<Collapsible.Root>
 			<Collapsible.Trigger className={styles.overRow}>

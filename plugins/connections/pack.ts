@@ -6,8 +6,8 @@ import { arr, bool, int, map, obj, oneOf, opt, type Static, str } from "@earendi
 export const Words = obj({ en: str({ min: 1, max: 200 }), de: opt(str({ min: 1, max: 200 })) });
 export type Words = Static<typeof Words>;
 
-/** How a text is drawn. Whatever it is, all of it is there. */
-export const As = oneOf("text", "markdown", "link", "date", "code");
+/** How a text is drawn; `number` and `amount` (of money) in the reader's way of writing them. Whatever it is, all of it is there. */
+export const As = oneOf("text", "markdown", "link", "date", "code", "number", "amount");
 export type As = Static<typeof As>;
 
 /**
@@ -42,7 +42,8 @@ export const Card = obj({
 });
 export type Card = Static<typeof Card>;
 
-export const Shown = obj({ label: Words, value: str(), as: opt(As) });
+/** `words`: what the value means, where the pack says so. */
+export const Shown = obj({ label: Words, value: str(), as: opt(As), words: opt(Words) });
 export type Shown = Static<typeof Shown>;
 /** One thing of a result. */
 export const ViewItem = obj({

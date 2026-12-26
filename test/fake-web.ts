@@ -165,6 +165,10 @@ export class FakeWeb {
 				if (typeof answer === "string") return void response.writeHead(status ?? 200, headers).end(answer);
 				return json(answer, status, headers);
 			}
+			case "gsales.example.com": {
+				const { body: answer = {}, status } = this.rest[pathname] ?? { status: 404 };
+				return request.headers.authorization === this.key ? json(answer, status) : json({}, 401);
+			}
 			case "away.example.com":
 				return void response.writeHead(307, { location: "https://open.example.com/mcp" }).end();
 			case "moved.example.com":
