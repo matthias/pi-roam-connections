@@ -10,8 +10,11 @@ import {
 	waitForLoopbackSignIn,
 } from "@earendil-works/pi-roam/v1/server";
 import { type CredentialInteraction, returnPageHtml } from "@earendil-works/pi-roam/v1/server/auth";
-import { SignInProblem } from "./google.ts";
+import { type OwnApp, RETURN_PORT } from "../client.ts";
+import { isRecord } from "../json.ts";
+import { portProblem, SignInProblem } from "./come-back.ts";
 import { publicFetch } from "./net.ts";
+import type { AppTokens } from "./own-app.ts";
 import { RECEIVED } from "./return-page.ts";
 
 /** Pi's own description of itself, for services that read one instead of registering it. */
@@ -24,15 +27,21 @@ const DOCUMENTS: McpClientMetadataDocuments = {
 };
 export const PI_CLIENT = { clientName: "Pi", clientMetadataDocuments: DOCUMENTS } as const;
 
-/** What Secrets keeps for an added service. */
+/** What Secrets keeps for an added service. `app`: the person's own, which alone can renew the sign-in. */
 export type AddedCredential = { readonly service: string } & (
 	| { readonly key: string }
-	| { readonly state: McpOAuthState }
+	| { readonly state: McpOAuthState; readonly app?: OwnApp }
+	| { readonly tokens: AppTokens; readonly app: OwnApp }
 );
+/** How Pi says who it is: with the person's app, or by itself. */
+export const settingsOf = (app: OwnApp | undefined): Parameters<typeof startMcpSignIn>[0]["settings"] =>
+	app ? { clientId: app.id, callbackPort: RETURN_PORT, ...(app.secret ? { clientSecret: app.secret } : {}) } : {};
 
 export async function signInAtService(
 	url: string,
 	{ notify, prompt, signal }: CredentialInteraction,
+	/** The person's app, and what to ask for with it. */
+	own?: { readonly app: OwnApp; readonly scopes: readonly string[] | undefined },
 ): Promise<McpOAuthState> {
 	let state: McpOAuthState | undefined;
 	const store: McpOAuthServerStore = {
@@ -42,13 +51,30 @@ export async function signInAtService(
 		},
 		withRefreshLock: (work) => work(),
 	};
-	const client = { serverUrl: url, store, settings: {}, ...PI_CLIENT };
+	const scope = own?.scopes?.join(" ");
+	const settings = { ...settingsOf(own?.app), ...(scope ? { scope } : {}) };
+	const client = { serverUrl: url, store, settings, ...PI_CLIENT };
+	// Pi's client starts over when an app isn't accepted, and that hides why.
+	let refused = false;
+	const watching: typeof publicFetch = async (...asked) => {
+		const response = await publicFetch(...asked);
+		if (own && (response.status === 400 || response.status === 401)) {
+			const said: unknown = await response
+				.clone()
+				.json()
+				.catch(() => undefined);
+			if (isRecord(said) && /^(invalid|unauthorized)_client$/.test(String(said.error))) refused = true;
+		}
+		return response;
+	};
 	const { callback, redirectUrl } = await listenForLoopbackSignIn({
 		...client,
 		renderPage: ({ ok }) => (ok ? RECEIVED : returnPageHtml("failed")),
+	}).catch((error: unknown) => {
+		throw portProblem(error);
 	});
 	try {
-		const options = { ...client, redirectUrl, signal, fetch: publicFetch };
+		const options = { ...client, redirectUrl, signal, fetch: watching };
 		const authorization = await startMcpSignIn(options);
 		if (authorization.kind === "redirect") {
 			// The person's browser opens it: a web page, nothing else.
@@ -76,7 +102,8 @@ export async function signInAtService(
 	} catch (error) {
 		// Never the service's own words: they may repeat what was sent.
 		if (error instanceof SignInProblem) throw error;
-		throw new SignInProblem(error instanceof McpSignInCancelledError ? "stopped" : "unfinished");
+		if (error instanceof McpSignInCancelledError) throw new SignInProblem("stopped");
+		throw new SignInProblem(refused ? "wrongApp" : "unfinished");
 	} finally {
 		await callback.close();
 	}

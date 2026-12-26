@@ -15,12 +15,14 @@ import {
 } from "@earendil-works/pi-roam/v1/server";
 import type { CallId } from "../activity.ts";
 import { type Added, BEARER, type Found, hostOf, isKeyHeader, type Offer, type SignIn } from "../added.ts";
+import type { OwnApp } from "../client.ts";
 import type { CallArgs, ServiceRound, ServiceTool } from "../contract.ts";
 import { isRecord } from "../json.ts";
 import { readQuestion } from "../question.ts";
 import { isBuiltIn, nameOf, plain } from "./directory.ts";
 import { NotReached, publicFetch, publicUrl } from "./net.ts";
-import { PI_CLIENT } from "./oauth.ts";
+import { PI_CLIENT, settingsOf } from "./oauth.ts";
+import { AppGone } from "./own-app.ts";
 import type { Pack } from "./packs.ts";
 import { baseOf, Refused, type Rest, restTools, restUrl, sendRest } from "./rest.ts";
 
@@ -33,12 +35,27 @@ const ROUND_MS = 120_000;
 const CALL_MS = 15 * 60_000;
 
 /** What opens a service: nothing, a key, or what signing in gave. */
-export type Opens = { readonly key: string } | { readonly store: McpOAuthServerStore } | undefined;
+export type Opens =
+	| { readonly key: string }
+	| { readonly store: McpOAuthServerStore; readonly app?: OwnApp | undefined }
+	/** The token to send now, renewed if need be. */
+	| { readonly bearer: () => Promise<string> }
+	| undefined;
 
 /** The service wants a sign-in, or another one. */
 export class Closed extends Error {}
 /** What the service says of the tool isn't what the rule and the person's yes were for. */
 export class ToolChanged extends Error {}
+
+const authOf = (url: string, { app, store }: Extract<Opens, { store: unknown }>) =>
+	createMcpAuthProvider({
+		serverUrl: url,
+		store,
+		...PI_CLIENT,
+		settings: () => settingsOf(app),
+		onChallenge: () => {},
+		fetch: publicFetch,
+	});
 
 async function connected<T>(
 	{ header, url }: Pick<Added, "header" | "url">,
@@ -59,14 +76,7 @@ async function connected<T>(
 		...(opens && "key" in opens ? { headers: { [header.name]: `${header.before}${opens.key}` } } : {}),
 		...(opens && "store" in opens
 			? {
-					authProvider: createMcpAuthProvider({
-						serverUrl: url,
-						store: opens.store,
-						...PI_CLIENT,
-						settings: () => ({}),
-						onChallenge: () => {},
-						fetch: publicFetch,
-					}),
+					authProvider: authOf(url, opens),
 				}
 			: {}),
 	});
@@ -112,6 +122,13 @@ async function toolsOf(client: McpClient, signal?: AbortSignal): Promise<Service
 		return [tool];
 	});
 }
+/** What goes in the header of a pack's own action: the key, or the sign-in's token. */
+async function keyOf({ url }: Pick<Added, "url">, opens: Opens): Promise<string> {
+	if (!opens) return "";
+	if ("key" in opens) return opens.key;
+	if ("bearer" in opens) return opens.bearer();
+	return (await authOf(url, opens).token()) ?? "";
+}
 /** One of a pack's own actions, sent by Pi itself. */
 async function callRest(
 	rest: Rest,
@@ -122,9 +139,11 @@ async function callRest(
 	signal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
 	try {
-		return await sendRest(rest, added, opens && "key" in opens ? opens.key : "", tool, args, signal);
+		return await sendRest(rest, added, await keyOf(added, opens), tool, args, signal);
 	} catch (error) {
-		throw error instanceof Refused ? new Closed() : error;
+		throw error instanceof Refused || error instanceof AppGone || error instanceof McpOAuthAuthorizationRequiredError
+			? new Closed()
+			: error;
 	}
 }
 /** A service's tools: its server's, and the actions its pack has for it. An action takes the place of a tool of its name. */
@@ -147,8 +166,15 @@ const withOwn = (own: readonly ServiceTool[], tools: readonly ServiceTool[]): Se
 	...tools.filter(({ name }) => !own.some((one) => one.name === name)),
 ];
 
+/** How one gets in at a service used through a pack's actions. */
+export const entryOf = ({ app, rest }: Pack): Pick<Added, "header" | "signIn"> => ({
+	signIn: app ? "app" : rest?.server.key ? "key" : "none",
+	header: rest?.server.key ?? BEARER,
+});
+
 /** A service used through a pack's actions: whether something answers at its address, asked without the key. */
-export async function lookAtRest(text: string, { name, rest, title }: Pack, context?: AbortSignal): Promise<Offer> {
+export async function lookAtRest(text: string, pack: Pack, context?: AbortSignal): Promise<Offer> {
+	const { name, rest, title } = pack;
 	const limit = AbortSignal.timeout(20_000);
 	const signal = context ? AbortSignal.any([context, limit]) : limit;
 	const offer = (url: string, unfit: Offer["unfit"], near = false): Offer => ({
@@ -157,8 +183,7 @@ export async function lookAtRest(text: string, { name, rest, title }: Pack, cont
 			title,
 			url: url || "?",
 			from: "",
-			signIn: rest?.server.key ? "key" : "none",
-			header: rest?.server.key ?? BEARER,
+			...entryOf(pack),
 			pack: name,
 			...(near ? { near } : {}),
 		},
@@ -200,12 +225,12 @@ async function document(urls: readonly string[], signal: AbortSignal): Promise<R
 	return undefined;
 }
 
-/** Whether Pi can sign in there by itself: `oauth`, only with an app of one's own, or not this way at all. */
+/** Whether Pi can sign in there by itself: `oauth`, only with an app of one's own, or not this way at all. `ownApp`: it doesn't say where. */
 async function signInAt(
 	url: URL,
 	challenge: string | null,
 	signal: AbortSignal,
-): Promise<"oauth" | "ownApp" | undefined> {
+): Promise<"oauth" | "app" | "ownApp" | undefined> {
 	const said = challenge ? parseWwwAuthenticate(challenge) : undefined;
 	const resource = await document(
 		[...(said?.resourceMetadataUrl ? [said.resourceMetadataUrl.href] : []), ...near(url, "oauth-protected-resource")],
@@ -226,7 +251,7 @@ async function signInAt(
 	if (typeof server?.authorization_endpoint !== "string") return named ? "ownApp" : undefined;
 	return typeof server.registration_endpoint === "string" || server.client_id_metadata_document_supported === true
 		? "oauth"
-		: "ownApp";
+		: "app";
 }
 
 /** Asks the server itself, without any sign-in, what adding it takes. */
@@ -277,7 +302,8 @@ export async function lookAt(text: string, found: Found | undefined, context?: A
 	const way = await signInAt(url, challenge, signal);
 	const title = await listed;
 	if (way === "oauth") return offer(href, "", "oauth", title);
-	return way === "ownApp" && !found?.keyed ? offer(href, "ownApp", "none", title) : offer(href, "", "key", title);
+	if (found?.keyed || way === undefined) return offer(href, "", "key", title);
+	return way === "app" ? offer(href, "", "app", title) : offer(href, "ownApp", "none", title);
 }
 
 function unfitOf(error: unknown): Offer["unfit"] {

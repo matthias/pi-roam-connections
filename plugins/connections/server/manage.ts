@@ -12,17 +12,18 @@ import {
 import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
 import type { AccountId } from "../activity.ts";
 import { type Added, hostOf, isKeyHeader } from "../added.ts";
-import type { Client } from "../client.ts";
+import type { Client, OwnApp } from "../client.ts";
 import { Packs } from "../contract.server.ts";
 import type { SignInMethod } from "../contract.ts";
 import { type Rule, rulesFor, type WorkingKind } from "../rules.ts";
 import { builtIn, kindsOf, type ProviderId, type ServiceId } from "../services.ts";
 import { Accounts } from "./account.ts";
-import { idOf, lookAt, lookAtRest } from "./added.ts";
-import { type AccountRow, Book, PERSONAL, type PlaceId } from "./book.ts";
+import { entryOf, idOf, lookAt, lookAtRest } from "./added.ts";
+import { type AccountRow, Book, PERSONAL, type PlaceId, secretThing } from "./book.ts";
 import { isBuiltIn, plain, search } from "./directory.ts";
 import { Log } from "./log.ts";
 import { publicUrl } from "./net.ts";
+import type { AddedCredential } from "./oauth.ts";
 import { type Pack, packFor } from "./packs.ts";
 import { restUrl } from "./rest.ts";
 import { dropSecrets, personalThing } from "./secret.ts";
@@ -45,8 +46,7 @@ function checked(given: Added, packs: ReadonlyMap<string, Pack>): Added {
 			title: pack.title,
 			url: href,
 			from: "",
-			signIn: rest.server.key ? "key" : "none",
-			header: rest.server.key ?? header,
+			...entryOf(pack),
 			pack: pack.name,
 			...(near ? { near } : {}),
 		};
@@ -71,6 +71,18 @@ export async function clientOf(provider: ProviderId, person: PersonId, ctx: Cont
 	if (!token) return undefined;
 	const kept = (bytes: Uint8Array) => JSON.parse(new TextDecoder().decode(bytes)) as Client;
 	return withSecret(await ctx.get(Secrets, {}), { thing: await personalThing(ctx), token }, kept, ctx);
+}
+
+/** The app an account was signed in with: signing in again needs no new one. */
+export async function appOf(account: AccountId, ctx: Context): Promise<OwnApp | undefined> {
+	const row = await (await ctx.get(Book, {})).read({ account }, ctx);
+	if (!row?.token) return undefined;
+	const thing = secretThing(row.place, await personalThing(ctx));
+	const kept = (bytes: Uint8Array) => {
+		const all = JSON.parse(new TextDecoder().decode(bytes)) as AddedCredential;
+		return "app" in all ? all.app : undefined;
+	};
+	return withSecret(await ctx.get(Secrets, {}), { thing, token: row.token }, kept, ctx);
 }
 
 /** `place` and `owner` say which accounts these are, `person` who acts: nothing here reaches another's. */
@@ -117,11 +129,16 @@ export function managing(
 			return null;
 		},
 		search: ({ words }: { words: string }, ctx: Context) => search(words, ctx.abortSignal),
-		look: (
+		look: async (
 			{ found, pack, url }: { url: string; found?: Parameters<typeof lookAt>[1]; pack?: string },
 			ctx: Context,
 		) => {
-			if (pack === undefined) return lookAt(url, found, ctx.abortSignal);
+			if (pack === undefined) {
+				const offer = await lookAt(url, found, ctx.abortSignal);
+				// The pack's name for it is a checked one.
+				const known = packFor(packs.value, { url: offer.added.url });
+				return known ? { ...offer, added: { ...offer.added, title: known.title } } : offer;
+			}
 			const known = packFor(packs.value, { pack, url });
 			if (!known?.rest) throw invalid("args", "connections: no such service");
 			return lookAtRest(url, known, ctx.abortSignal);

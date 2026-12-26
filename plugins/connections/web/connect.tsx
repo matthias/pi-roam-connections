@@ -1,11 +1,13 @@
 // Connecting one account: who may use it comes first, then the service's own sign-in.
-import { Button, Checkbox, Input, Radio } from "@earendil-works/elanor-react";
-import { useMessages } from "@earendil-works/pi-roam/v1/web";
+import { Button, Checkbox, CopyButton, Input, Radio } from "@earendil-works/elanor-react";
+import { OpenInNewIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useId, useState } from "react";
-import { type Added, hostOf } from "../added.ts";
+import { type Added, type AppHelp, hostOf } from "../added.ts";
+import { RETURN_ADDRESS } from "../client.ts";
 import type { Connection } from "../contract.ts";
 import { messages } from "../messages.ts";
 import type { ServiceId } from "../services.ts";
+import { useWords } from "./drawn.tsx";
 import { Back, Progress, Tile, useServiceWords } from "./parts.tsx";
 import { PlaceChoice } from "./place-choice.tsx";
 import { type At, atPlace, MINE, type Place } from "./places.ts";
@@ -13,6 +15,7 @@ import styles from "./styles.module.css";
 import type { Connecting, Wanted } from "./use-connect.ts";
 
 const ANOTHER = "another";
+const NO_APP = { id: "", secret: "" };
 
 export function ConnectPage({
 	added,
@@ -35,7 +38,7 @@ export function ConnectPage({
 	readonly mine: readonly Connection[];
 	readonly onBack: () => void;
 	/** In the press itself: the service's page opens with it. */
-	readonly onConnect: (wanted: Pick<Wanted, "at" | "account" | "another" | "key">) => void;
+	readonly onConnect: (wanted: Pick<Wanted, "at" | "account" | "another" | "client" | "key">) => void;
 	readonly onSetup: (at: At) => void;
 	readonly places: readonly Place[] | undefined;
 	readonly service: ServiceId;
@@ -54,6 +57,7 @@ export function ConnectPage({
 	const [shared, setShared] = useState(failed !== undefined && failed.at.kind !== "mine");
 	const [chosen, setChosen] = useState<Place>();
 	const [key, setKey] = useState("");
+	const [app, setApp] = useState(NO_APP);
 	/** The person's word that the address is in their own network. */
 	const [near, setNear] = useState(false);
 	const { by, title } = words(service, added);
@@ -69,16 +73,27 @@ export function ConnectPage({
 	const [picked, setPicked] = useState<string | undefined>(another ? ANOTHER : undefined);
 	const known = there.some(({ account }) => account === picked) || picked === ANOTHER;
 	const which = known ? picked : (there.find(({ standard }) => standard) ?? there[0])?.account;
-	const ready = at && (added?.near !== true || near) && (signIn !== "key" || key.trim() !== "");
+	const renewed = there.find(({ account }) => account === which);
+	const help = connecting.services?.find(
+		({ mcp, pack, url }) => pack === added?.pack || (mcp && hostOf(url) === hostOf(added?.url ?? "")),
+	)?.app;
+	const id = app.id.trim();
+	const secret = app.secret.trim();
+	/** An account that is there has its app already. */
+	const appGiven = id !== "" ? help?.secret !== "needed" || secret !== "" : renewed !== undefined && secret === "";
+	const ready =
+		at && (added?.near !== true || near) && (signIn !== "key" || key.trim() !== "") && (signIn !== "app" || appGiven);
 	const connect = () => {
 		if (!at || !ready) return;
-		const renewed = there.find(({ account }) => account === which);
 		onConnect({
 			at,
 			...(renewed ? { account: renewed.account } : there.length > 0 ? { another: true } : {}),
 			...(signIn === "key" ? { key } : {}),
+			...(signIn === "app" && id !== "" ? { client: JSON.stringify({ id, secret }) } : {}),
 		});
 		setKey("");
+		// Not the ID: it is typed once also when something was wrong.
+		setApp({ id: app.id, secret: "" });
 	};
 	return (
 		<div className={styles.page}>
@@ -93,7 +108,7 @@ export function ConnectPage({
 				<Tile large name={title} service={service} url={added?.url} />
 				<strong>{t("connectTitle", title)}</strong>
 				<span className={styles.quiet}>
-					{signIn === "oauth"
+					{signIn === "oauth" || signIn === "app"
 						? t("connectLine", by)
 						: t(signIn === "key" ? "connectKeyLine" : "connectOpenLine", title)}
 				</span>
@@ -168,6 +183,17 @@ export function ConnectPage({
 					<p className={styles.quiet}>{t("keyLine", added?.header.name ?? "")}</p>
 				</div>
 			) : null}
+			{signIn === "app" ? (
+				<AppFields
+					app={app}
+					busy={busy}
+					help={help}
+					kept={renewed !== undefined}
+					onApp={setApp}
+					onEnter={connect}
+					title={title}
+				/>
+			) : null}
 			{added ? <p className={styles.quiet}>{t("trustLine")}</p> : null}
 			<Progress by={by} connecting={connecting} is={is} onSetup={() => at && onSetup(at)} />
 			{busy ? null : (
@@ -176,11 +202,83 @@ export function ConnectPage({
 						{t("cancel")}
 					</Button>
 					<Button disabled={!ready} hierarchy="primary" onClick={connect}>
-						{failed ? t("retry") : signIn === "oauth" ? t("toProvider", by) : t("connect")}
+						{failed ? t("retry") : signIn === "oauth" || signIn === "app" ? t("toProvider", by) : t("connect")}
 					</Button>
 				</div>
 			)}
 		</div>
+	);
+}
+
+/** The app a person registered at the service: how to, the address to enter there, and what the service gave for it. */
+function AppFields({
+	app,
+	busy,
+	help,
+	kept,
+	onApp,
+	onEnter,
+	title,
+}: {
+	readonly app: typeof NO_APP;
+	readonly busy: boolean;
+	readonly help: AppHelp | undefined;
+	/** The account has an app already. */
+	readonly kept: boolean;
+	readonly onApp: (app: typeof NO_APP) => void;
+	readonly onEnter: () => void;
+	readonly title: string;
+}) {
+	const { t } = useMessages(messages);
+	const words = useWords();
+	const heading = useId();
+	const field = (name: keyof typeof NO_APP, label: string) => (
+		<Input
+			aria-label={label}
+			autoComplete="off"
+			disabled={busy}
+			onChange={(event) => onApp({ ...app, [name]: event.currentTarget.value })}
+			onKeyDown={(event) => {
+				if (event.key === "Enter" && !busy) onEnter();
+			}}
+			placeholder={label}
+			type={name === "secret" ? "password" : "text"}
+			value={app[name]}
+		/>
+	);
+	const secret = help?.secret ?? "optional";
+	return (
+		<section aria-labelledby={heading} className={styles.section}>
+			<h4 id={heading}>{t("appTitle")}</h4>
+			<p className={styles.quiet}>{t("appLine", title)}</p>
+			<ol className={styles.steps}>
+				{(help?.steps ?? []).map((step) => (
+					<li key={step.en}>
+						<span>{words(step)}</span>
+					</li>
+				))}
+				{help ? null : (
+					<li>
+						<span>{t("appRegister")}</span>
+					</li>
+				)}
+			</ol>
+			{help ? (
+				<a className={styles.link} href={help.console} rel="noopener noreferrer" target="_blank">
+					{t("appOpen", title)} <OpenInNewIcon />
+				</a>
+			) : null}
+			<p className={styles.quiet}>
+				{t("appReturn")}. {t("appReturnLine")}
+			</p>
+			<div className={styles.inline}>
+				<code>{RETURN_ADDRESS}</code>
+				<CopyButton aria-label={t("copy")} copiedLabel={t("copied")} value={RETURN_ADDRESS} />
+			</div>
+			{field("id", t("appId"))}
+			{secret === "none" ? null : field("secret", t(secret === "needed" ? "appSecret" : "appSecretMaybe"))}
+			<p className={styles.quiet}>{kept ? `${t("appKept")} ${t("appSafe")}` : t("appSafe")}</p>
+		</section>
 	);
 }
 

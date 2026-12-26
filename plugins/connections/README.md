@@ -47,10 +47,11 @@ Press **Add a service** and search, or give the address of an MCP server. Pi loo
 
 - The search goes to [integrations.sh](https://integrations.sh), a public directory. Pi asks it only while someone searches or looks at a result, keeps no copy, and doesn't check its entries.
 - Pi connects over https to public addresses only. It refuses private networks, also when a public name points there, and redirects to another host.
-- Sign-in: none, on the service's own page where Pi can register itself, or with a key. Keys and sign-ins are kept in Pi's Secrets and go to that server alone.
+- Sign-in: none, on the service's own page where Pi can register itself or with an app you registered there, or with a key. Keys and sign-ins are kept in Pi's Secrets and go to that server alone.
 - An added service doesn't tell Pi whose account it is. When it is connected already, Pi asks whether to renew that account or to add another one.
 - Logos come with the plugin, so nobody learns which services you use. A service gets one by its server's domain, never by its name alone; one without a logo here shows its first letter. The logos and names belong to their owners.
-- Not supported yet: services that need an app you register yourself, and services with only an API (OpenAPI, GraphQL) or a command line tool.
+- For an app of your own, the page shows the return address to enter at the service, always `http://127.0.0.1:21847/callback`. The browser comes back to it on the computer Pi runs on. If your browser is on another one, that page doesn't load; paste its address into Pi instead.
+- Not supported yet: services with only an API (OpenAPI, GraphQL) or a command line tool.
 - Names, descriptions and answers of an added service are text by others. Agents are told to treat them as data.
 
 Every tool of an added service starts with **Ask first**. **Allow** can be chosen only for tools the service marks as read-only; Pi can't check that mark. When a tool's description, inputs or marks change, an allowed tool goes back to asking.

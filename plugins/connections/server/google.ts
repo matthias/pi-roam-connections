@@ -1,28 +1,17 @@
 // Google's sign-in for a desktop app: the browser comes back to this machine, and Pi keeps a lasting sign-in.
-import { createHash, randomBytes } from "node:crypto";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
-import { type CredentialInteraction, returnPageHtml } from "@earendil-works/pi-roam/v1/server/auth";
+import { createHash } from "node:crypto";
+import type { CredentialInteraction } from "@earendil-works/pi-roam/v1/server/auth";
 import type { Client } from "../client.ts";
 import { isRecord } from "../json.ts";
-import type { SignInProblemKey } from "../problems.ts";
 import { type BuiltInId, SERVICES } from "../services.ts";
+import { comeBack, random, SignInProblem } from "./come-back.ts";
 import type { Credential, Provider, Sending } from "./providers.ts";
-import { RECEIVED } from "./return-page.ts";
 
 const AUTHORIZE = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const EARLY_MS = 60_000;
 const REQUEST_MS = 30_000;
 
-/** Its message is one of `SIGN_IN_PROBLEMS`: the page says it to the person. */
-export class SignInProblem extends Error {
-	readonly key: SignInProblemKey;
-	constructor(key: SignInProblemKey) {
-		super(key);
-		this.key = key;
-	}
-}
 /** Google no longer takes the kept sign-in: only a person can sign in again. */
 export class SignInGone extends Error {}
 
@@ -34,8 +23,6 @@ const ACCOUNTS: Readonly<Record<BuiltInId, { readonly url: string; read(body: Re
 		read: ({ user }) => (isRecord(user) ? user.emailAddress : undefined),
 	},
 };
-
-const random = () => randomBytes(32).toString("base64url");
 
 const sendScope = (service: BuiltInId, sending: Sending) => {
 	const { sendScope } = SERVICES[service];
@@ -128,76 +115,17 @@ async function renew(kept: Credential): Promise<Credential> {
 	throw new Error("Google didn't renew the sign-in");
 }
 
-/** Waits on this machine for the browser to come back with `state`. */
-async function listen(state: string) {
-	const back = Promise.withResolvers<URL>();
-	back.promise.catch(() => undefined);
-	const server = createServer((request, response) => {
-		const url = new URL(request.url ?? "/", "http://127.0.0.1");
-		const ours = url.pathname === "/callback" && url.searchParams.get("state") === state;
-		const good = ours && url.searchParams.has("code");
-		response.writeHead(ours ? 200 : 404, { "Content-Type": "text/html; charset=utf-8", Connection: "close" });
-		response.end(good ? RECEIVED : returnPageHtml("failed"));
-		if (ours) back.resolve(url);
-	});
-	await new Promise<void>((resolve, reject) => {
-		server.once("error", reject);
-		server.listen(0, "127.0.0.1", resolve);
-	});
-	return {
-		redirect: `http://127.0.0.1:${(server.address() as AddressInfo).port}/callback`,
-		back: back.promise,
-		close: () => {
-			server.close();
-			server.closeAllConnections();
-		},
-	};
-}
-
-function pasted(text: string, redirect: string, state: string): URL {
-	const url = URL.parse(text.trim());
-	if (!url || `${url.origin}${url.pathname}` !== redirect || url.searchParams.get("state") !== state)
-		throw new SignInProblem("badAddress");
-	return url;
-}
-
 async function signIn(
 	service: BuiltInId,
 	client: Client,
 	sending: Sending,
-	{ notify, prompt, signal }: CredentialInteraction,
+	interaction: CredentialInteraction,
 ): Promise<Credential> {
-	const state = random();
 	const verifier = random();
-	const local = await listen(state);
-	const over = new AbortController();
-	const until = AbortSignal.any([signal, over.signal]);
-	try {
-		notify({
-			type: "auth_url",
-			url: signInUrl(service, sending, client.id, local.redirect, state, verifier),
-			instructions: "Sign in on Google's page, then come back to Pi.",
-		});
-		const byHand = prompt({
-			type: "manual_code",
-			message: "If the page can't be opened after signing in, paste its address here.",
-			placeholder: local.redirect,
-			signal: until,
-		}).then((text) => pasted(text, local.redirect, state));
-		const stopped = new Promise<never>((_resolve, reject) => {
-			until.addEventListener("abort", () => reject(new SignInProblem("stopped")), { once: true });
-		});
-		stopped.catch(() => undefined);
-		byHand.catch(() => undefined);
-		const url = await Promise.race([local.back, byHand, stopped]);
-		const code = url.searchParams.get("code");
-		if (!code) throw new SignInProblem("notAllowed");
-		notify({ type: "progress", message: "Finishing signing in…" });
-		return await exchange(service, sending, client, code, local.redirect, verifier, signal);
-	} finally {
-		over.abort();
-		local.close();
-	}
+	const page = (redirect: string, state: string) => signInUrl(service, sending, client.id, redirect, state, verifier);
+	return comeBack({ by: "Google", page }, interaction, (code, redirect) =>
+		exchange(service, sending, client, code, redirect, verifier, interaction.signal),
+	);
 }
 
 async function account(service: BuiltInId, access: string, signal?: AbortSignal): Promise<string> {

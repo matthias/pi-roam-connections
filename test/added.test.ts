@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import dns from "node:dns";
 import https from "node:https";
+import { createServer } from "node:net";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
@@ -26,6 +27,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import type { AccountId, Line } from "../plugins/connections/activity.ts";
 import { type Added, BEARER, type Found, isKeyHeader } from "../plugins/connections/added.ts";
+import { RETURN_ADDRESS, RETURN_PORT } from "../plugins/connections/client.ts";
 import {
 	type CallArgs,
 	type CallRound,
@@ -181,7 +183,7 @@ describe("added, on its own", () => {
 		assert.equal(await at("open.example.com/mcp"), "none");
 		assert.equal(await at("https://key.example.com/mcp"), "key");
 		assert.equal(await at("https://sign.example.com/mcp"), "oauth");
-		assert.equal(await at("https://own.example.com/mcp"), "ownApp");
+		assert.equal(await at("https://own.example.com/mcp"), "app");
 		assert.equal(await at("https://own.example.com/mcp", { ...FOUND, keyed: true }), "key", "a key opens it as well");
 		assert.equal(await at("https://plain.example.com/mcp"), "notMcp");
 		assert.equal(await at("https://away.example.com/mcp"), "notReached");
@@ -314,7 +316,7 @@ describe("added, on a real server", () => {
 	/** Signs in as the page does. `go` is what the person does on the service's page. */
 	const signIn = async (
 		added: Added,
-		method: "page" | "key",
+		method: "client" | "key" | "page",
 		{ again, another, go, mine, secret = "" }: SignIn = {},
 	): Promise<string | undefined> =>
 		as(owner, async (ctx) => {
@@ -444,6 +446,50 @@ describe("added, on a real server", () => {
 		});
 		assert.equal(left, 0);
 		await assert.rejects(call({ service, tool: "find", arguments: {} }), /isn't connected/);
+	});
+
+	it("signs in with an app the person registered, always comes back to one address, and keeps the app", async () => {
+		const added = await look("https://own.example.com/mcp");
+		const { service } = added;
+		assert.equal(added.signIn, "app");
+		const pages: URL[] = [];
+		const go = async (url: URL) => {
+			pages.push(url);
+			return allow(url);
+		};
+		const app = (id: string) => JSON.stringify({ id, secret: "" });
+		assert.equal(await signIn(added, "client", { secret: "no app", go }), "wrongApp");
+		assert.equal(await signIn(added, "client", { secret: app("another-app"), go }), "wrongApp");
+		assert.equal(await signIn(added, "client", { secret: app("my-app"), go }), undefined);
+		await statusIs(service, "connected");
+		assert.equal(web.registered.length, 0, "Pi registers nothing by itself");
+		assert.deepEqual(
+			pages.map(({ searchParams }) => searchParams.get("redirect_uri")),
+			[RETURN_ADDRESS, RETURN_ADDRESS],
+		);
+		assert.equal(pages[1]!.searchParams.get("client_id"), "my-app");
+		await setRule(service, ["find"], "allow");
+		const find = { service, tool: "find", arguments: {} };
+		web.access.clear();
+		assert.equal((await call(find)).kind, "complete");
+		assert.equal(web.refreshes, 1, "renewed with the app");
+		t = await t.restart(context);
+		await statusIs(service, "connected");
+		const again = await accountOf(service);
+		assert.equal(await signIn(added, "page", { again, go }), undefined, "again without entering the app");
+		assert.equal((await call(find)).kind, "complete");
+	});
+
+	it("says when another program has the port to come back to", async () => {
+		const added = await look("https://own.example.com/mcp");
+		const other = createServer();
+		await new Promise<void>((resolve) => other.listen(RETURN_PORT, "127.0.0.1", resolve));
+		try {
+			const secret = JSON.stringify({ id: "my-app" });
+			assert.equal(await signIn(added, "client", { secret }), "returnTaken");
+		} finally {
+			other.close();
+		}
 	});
 
 	it("registers itself, signs in on the service's page and renews the sign-in", async () => {

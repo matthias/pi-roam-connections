@@ -46,6 +46,27 @@ Any other file makes Pi refuse the pack. `plugin.json` and `mcp.json` follow the
 - `links`: the exact hosts a result may link to. A link to any other host isn't shown.
 - `prompts`: up to 5, shown on the service's page. Real work a person would hand over, not something done with a click.
 
+- `app`: for a service that only lets in apps a person registers there (optional).
+
+```json
+"app": {
+	"console": "https://developer.example.com/apps",
+	"steps": [{ "en": "Create an app of the type Native App", "de": "Leg eine App vom Typ Native App an" }],
+	"secret": "none",
+	"scopes": ["notes.read", "offline.access"]
+}
+```
+
+| Key | Does |
+| --- | --- |
+| `console` | The page where a person registers the app |
+| `steps` | Up to 8, what to choose there. The return address stands under them by itself |
+| `secret` | `none`, `optional` or `needed`: whether the service gives the app a client secret |
+| `scopes` | What Pi asks for when the person signs in |
+| `authorize`, `token`, `pkce` | Only without `mcp.json`: the addresses of the service's OAuth 2.0, and whether it knows PKCE. An MCP server says so itself |
+
+Without a pack Pi finds out by itself that a service wants an app, and shows the page without steps.
+
 Words for people are `{ "en": "…", "de": "…" }`; only `en` is needed.
 
 ### mcp.json

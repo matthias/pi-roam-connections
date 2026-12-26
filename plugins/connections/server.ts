@@ -24,8 +24,8 @@ import { Alone, serveAlone } from "./server/alone.ts";
 import { Book, PERSONAL, type PlaceId, serveBook } from "./server/book.ts";
 import { EARLIER, serveEarlier } from "./server/earlier.ts";
 import { Log, serveLog } from "./server/log.ts";
-import { clientOf, managing } from "./server/manage.ts";
-import { byHost, servicesOf } from "./server/packs.ts";
+import { appOf, clientOf, managing } from "./server/manage.ts";
+import { byHost, packFor, servicesOf } from "./server/packs.ts";
 import { copySecret, dropSecrets, Loosened, serveSecrets } from "./server/secret.ts";
 import { connectSignIn } from "./server/sign-in.ts";
 import { mayEdit, SignIns, serveSignIns } from "./server/sign-ins.ts";
@@ -58,6 +58,7 @@ export default defineFacet((host, facet) => {
 	});
 
 	contribute(host, connectionsPlugin.id("sign-in"), (self) => {
+		const packs = self.registry(Packs);
 		self.contribute(CredentialFlows, [
 			connectSignIn(
 				clientOf,
@@ -66,6 +67,8 @@ export default defineFacet((host, facet) => {
 					return row ? decide({ [service]: row.rules }, service, "send").rule === "ask" : false;
 				},
 				async (account, ctx) => (await (await ctx.get(Book, {})).read({ account }, ctx))?.added ?? undefined,
+				appOf,
+				(added) => packFor(packs.value, added),
 			),
 		]);
 	});

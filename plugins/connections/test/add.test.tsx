@@ -62,7 +62,7 @@ async function pages(answers: { found?: Found[]; offer?: Offer; services?: PackS
 					onBack={() => {}}
 					another={false}
 					mine={[]}
-					onConnect={({ at, key }) => void started.push([at.kind, key])}
+					onConnect={({ at, client, key }) => void started.push([at.kind, client ?? key])}
 					onSetup={() => {}}
 					places={[]}
 					service={added.service}
@@ -121,14 +121,14 @@ it("says why a service can't be added, and when the directory is down", async ()
 	await user.click(screen.getByRole("button", { name: "Add by address" }));
 	await user.type(screen.getByRole("textbox", { name: "Address of the MCP server" }), "key.example.com");
 	await user.click(screen.getByRole("button", { name: "Continue" }));
-	await screen.findByText(/apps in that you register there yourself/);
+	await screen.findByText(/only lets registered apps in/);
 });
 
 it("asks for the address of a service of one's own, and for a yes to a private one", async () => {
 	const url = "https://192.168.1.20/api";
 	const { looked, screen, started, user } = await pages({
 		offer: offer({ title: "Books", url, from: "", pack: "books", near: true }),
-		services: [{ pack: "books", title: "Books", url: "", onlyReads: true }],
+		services: [{ pack: "books", mcp: false, title: "Books", url: "", onlyReads: true }],
 	});
 	await user.click(await screen.findByRole("button", { name: "Connect Books" }));
 	await user.type(screen.getByRole("textbox", { name: "Address of your Books" }), "192.168.1.20");
@@ -142,4 +142,27 @@ it("asks for the address of a service of one's own, and for a yes to a private o
 	await user.click(screen.getByRole("checkbox", { name: /192\.168\.1\.20 is in my own network/ }));
 	await user.click(go);
 	await waitFor(() => assert.deepEqual(started, [["mine", "test-key"]]));
+});
+
+it("says how to register an app of one's own, with the address to enter there", async () => {
+	const url = "https://own.example.com/mcp";
+	const app = {
+		console: "https://own.example.com/apps",
+		steps: [{ en: "Create an app of the type Native App" }],
+		secret: "none" as const,
+	};
+	const { screen, started, user } = await pages({
+		offer: offer({ title: "Own", url, from: "", signIn: "app" }),
+		services: [{ pack: "own", mcp: true, title: "Own", url, onlyReads: false, app }],
+	});
+	await user.click(await screen.findByRole("button", { name: "Connect Own" }));
+	await screen.findByText("Create an app of the type Native App");
+	screen.getByText("http://127.0.0.1:21847/callback");
+	assert.equal(screen.getByRole("link", { name: /Open Own's page for apps/ }).getAttribute("href"), app.console);
+	assert.equal(screen.queryByLabelText("Client secret"), null, "none where the service gives none");
+	const go = screen.getByRole("button", { name: "Continue to Own" }) as HTMLButtonElement;
+	assert.equal(go.disabled, true, "not without the app");
+	await user.type(screen.getByLabelText("Client ID"), " my-app ");
+	await user.click(go);
+	await waitFor(() => assert.deepEqual(started, [["mine", JSON.stringify({ id: "my-app", secret: "" })]]));
 });

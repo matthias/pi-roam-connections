@@ -18,12 +18,13 @@ import {
 	type PiRoamPrincipal,
 	type Schema,
 	Server,
+	type Static,
 	schemaFingerprint,
 	sqliteBackend,
 } from "@earendil-works/pi-roam/v1";
 import { callerKey, openNodeSqliteDatabase } from "@earendil-works/pi-roam/v1/server";
 import type { AccountId } from "../plugins/connections/activity.ts";
-import { Added, AddedV1 } from "../plugins/connections/added.ts";
+import { Added, AddedV1, AddedV2 } from "../plugins/connections/added.ts";
 import { connectionsPlugin } from "../plugins/connections/plugin.ts";
 import { ApprovalRequest, ConsentRequest } from "../plugins/connections/requests.ts";
 import { Rule, ToolRule } from "../plugins/connections/rules.ts";
@@ -39,9 +40,9 @@ const old = defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 	host.serve(OldBook, (_params, self) => {
 		const accounts = self.table(AccountTableV1);
 		return {
-			put: ({ row }, ctx) =>
+			put: ({ row: { added, ...row } }, ctx) =>
 				self.tx(async (tx) => {
-					tx.put(accounts, row);
+					tx.put(accounts, { ...row, added: added as Static<typeof AddedV1> | null });
 					return null;
 				}, ctx),
 		};
@@ -115,7 +116,8 @@ it("changes no stored shape without a new version", () => {
 	const of = (schema: Schema) => schemaFingerprint(schema, "it").slice(0, 12);
 	const kept = {
 		"added, version 1": of(AddedV1),
-		"added, version 2": of(Added),
+		"added, version 2": of(AddedV2),
+		"added, version 3": of(Added),
 		"rule, version 1": of(Rule),
 		"tool rule, version 1": of(ToolRule),
 		[`approval, version ${ApprovalRequest.version}`]: ApprovalRequest.fingerprint.slice(0, 12),
@@ -124,6 +126,7 @@ it("changes no stored shape without a new version", () => {
 	assert.deepEqual(kept, {
 		"added, version 1": "5d98525711f1",
 		"added, version 2": "d3af431c71d9",
+		"added, version 3": "a4fba8052318",
 		"rule, version 1": "b379813b40de",
 		"tool rule, version 1": "340ac69ed836",
 		"approval, version 3": "a2cae52f47b1",

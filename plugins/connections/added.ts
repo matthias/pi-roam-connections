@@ -1,10 +1,14 @@
 // A service a person added: an MCP server somewhere on the web. All its server or a directory says of it is text by
 // others: shown and passed on, never obeyed.
-import { bool, obj, oneOf, opt, type Static, str } from "@earendil-works/pi-roam/v1";
+import { arr, bool, obj, oneOf, opt, type Static, str } from "@earendil-works/pi-roam/v1";
+import { Words } from "./pack.ts";
 import { ServiceId } from "./services.ts";
 
-/** `none`: open to anyone. `oauth`: on the service's own page, where Pi registers itself. `key`: a key in a header. */
-export const SignIn = oneOf("none", "oauth", "key");
+/**
+ * `none`: open to anyone. `oauth`: on the service's own page, where Pi registers itself. `app`: there too, with an app
+ * the person registered. `key`: a key in a header.
+ */
+export const SignIn = oneOf("none", "oauth", "key", "app");
 export type SignIn = Static<typeof SignIn>;
 
 /** Which header a key goes in, and what stands before it there. */
@@ -18,18 +22,20 @@ const ADDED = {
 	url: str({ min: 1, max: 2000 }),
 	/** The name it had in the directory, `""` for one added by its address. */
 	from: str({ max: 200 }),
-	signIn: SignIn,
 	header: KeyHeader,
 };
+const V1 = { ...ADDED, signIn: oneOf("none", "oauth", "key") };
 /** As version 1 of the accounts kept it, and the things before them. Stays as it is: old stores are read with it. */
-export const AddedV1 = obj(ADDED);
-export const Added = obj({
-	...ADDED,
+export const AddedV1 = obj(V1);
+const PACKED = {
 	/** The pack whose actions it is used with, for a service without an MCP server. */
 	pack: opt(str({ min: 1, max: 64 })),
 	/** The person confirmed that this very host is in their own network. */
 	near: opt(bool()),
-});
+};
+/** As version 2 kept it: before one could bring an app. */
+export const AddedV2 = obj({ ...V1, ...PACKED });
+export const Added = obj({ ...ADDED, signIn: SignIn, ...PACKED });
 export type Added = Static<typeof Added>;
 
 /** Why a service can't be added. */
@@ -59,9 +65,22 @@ export const Found = obj({
 });
 export type Found = Static<typeof Found>;
 
-/** A service Pi can use through a pack's own actions. */
+/** What a pack says about registering an app at its service. */
+export const AppHelp = obj({
+	/** Where a person does that. */
+	console: str(),
+	steps: arr(Words),
+	/** Whether the service gives an app a secret, and wants to see it. */
+	secret: oneOf("none", "optional", "needed"),
+});
+export type AppHelp = Static<typeof AppHelp>;
+
+/** A service that is there through a pack: with the pack's own actions, or with an app the pack helps to register. */
 export const PackService = obj({
 	pack: str(),
+	/** It has an MCP server and is added by its address. */
+	mcp: bool(),
+	app: opt(AppHelp),
 	title: str(),
 	/** Its address, `""` when everybody has one of their own. */
 	url: str(),

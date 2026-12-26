@@ -3,12 +3,14 @@ import type { Ctx, JsonValue, PersonId, PiRoamPrincipal } from "@earendil-works/
 import type { CredentialFlow, CredentialInteraction } from "@earendil-works/pi-roam/v1/server/auth";
 import type { AccountId } from "../activity.ts";
 import type { Added } from "../added.ts";
-import { type Client, readClient } from "../client.ts";
+import { type Client, type OwnApp, readClient, readOwnApp } from "../client.ts";
 import { CONNECT_FLOW, type SignInMethod } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { type BuiltInId, builtIn, type ProviderId, SERVICES, type ServiceId } from "../services.ts";
-import { SignInProblem } from "./google.ts";
+import { SignInProblem } from "./come-back.ts";
 import { type AddedCredential, signInAtService } from "./oauth.ts";
+import { signInWithApp } from "./own-app.ts";
+import type { Pack } from "./packs.ts";
 import { type Credential, PROVIDERS } from "./providers.ts";
 
 async function askForClient({ prompt, signal }: CredentialInteraction): Promise<Client> {
@@ -23,10 +25,32 @@ async function askForKey({ prompt, signal }: CredentialInteraction): Promise<str
 	if (!/^[\x21-\x7e]{1,4000}$/.test(key)) throw new SignInProblem("notAKey");
 	return key;
 }
+async function askForApp({ prompt, signal }: CredentialInteraction): Promise<OwnApp> {
+	const app = readOwnApp(await prompt({ type: "secret", message: "Client ID", signal }));
+	if (typeof app === "string") throw new SignInProblem(app);
+	return app;
+}
+/** What an added service's sign-in needs beyond the service. `kept`: the app of the account, unless there is a new one. */
+interface AppOf {
+	readonly kept: OwnApp | undefined;
+	readonly pack: Pack | undefined;
+}
 async function signInAdded(
-	{ service, signIn, url }: Added,
+	{ service, signIn, title, url }: Added,
+	{ kept, pack }: AppOf,
 	interaction: CredentialInteraction,
 ): Promise<AddedCredential> {
+	if (signIn === "app") {
+		const app = kept ?? (await askForApp(interaction));
+		const { authorize, token } = pack?.app ?? {};
+		if (pack?.app && authorize !== undefined && token !== undefined)
+			return {
+				service,
+				app,
+				tokens: await signInWithApp(title, { ...pack.app, authorize, token }, app, interaction),
+			};
+		return { service, app, state: await signInAtService(url, interaction, { app, scopes: pack?.app?.scopes }) };
+	}
 	if (signIn === "key") return { service, key: await askForKey(interaction) };
 	if (signIn === "oauth") return { service, state: await signInAtService(url, interaction) };
 	throw new SignInProblem("unfinished");
@@ -50,12 +74,14 @@ export interface SignedIn {
 
 /**
  * `clientOf` finds the provider's client a person signs in with, `sendsAt` whether an account's rules let agents ask to
- * send, `addedOf` the service of an account they added.
+ * send, `addedOf` the service of an account they added, `appOf` the app of such an account, `packOf` a service's pack.
  */
 export const connectSignIn = (
 	clientOf: (provider: ProviderId, person: PersonId, ctx: Ctx<PiRoamPrincipal>) => Promise<Client | undefined>,
 	sendsAt: (account: AccountId, service: BuiltInId, ctx: Ctx<PiRoamPrincipal>) => Promise<boolean>,
 	addedOf: (account: AccountId, ctx: Ctx<PiRoamPrincipal>) => Promise<Added | undefined>,
+	appOf: (account: AccountId, ctx: Ctx<PiRoamPrincipal>) => Promise<OwnApp | undefined>,
+	packOf: (added: Added) => Pack | undefined,
 ): CredentialFlow => ({
 	flow: CONNECT_FLOW,
 	failures: "own",
@@ -74,7 +100,8 @@ export const connectSignIn = (
 		if (!service) {
 			const added = wanted.added ?? (wanted.account && (await addedOf(wanted.account, ctx)));
 			if (!added) throw new SignInProblem("unfinished");
-			return done(await signInAdded(added, interaction));
+			const kept = wanted.account && method !== "client" ? await appOf(wanted.account, ctx) : undefined;
+			return done(await signInAdded(added, { kept, pack: packOf(added) }, interaction));
 		}
 		const { provider } = SERVICES[service];
 		const known = method === "client" ? undefined : await clientOf(provider, wanted.person, ctx);

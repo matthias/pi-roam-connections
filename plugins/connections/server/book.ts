@@ -26,7 +26,7 @@ import {
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
 import { AccountId } from "../activity.ts";
-import { Added, AddedV1 } from "../added.ts";
+import { Added, AddedV1, AddedV2 } from "../added.ts";
 import type { ConnectionsId } from "../contract.ts";
 import { connectionsPlugin } from "../plugin.ts";
 import type { SignInProblemKey } from "../problems.ts";
@@ -73,8 +73,15 @@ export const AccountTableV1 = connectionsPlugin.table("accounts", {
 });
 
 /** Version 2: an added service may be used through a pack. What version 1 kept reads the same. */
-const AccountTable = evolveTable(AccountTableV1, (t) =>
-	t.json("added", json(BODY.added, { version: 2, migrate: (old) => old as Added | null })),
+const AccountTableV2 = evolveTable(AccountTableV1, (t) =>
+	t.json(
+		"added",
+		json(union([AddedV2, nul()]), { version: 2, migrate: (old) => old as Static<typeof AddedV2> | null }),
+	),
+);
+/** Version 3: it may be signed in to with an app of one's own. */
+const AccountTable = evolveTable(AccountTableV2, (t) =>
+	t.json("added", json(BODY.added, { version: 3, migrate: (old) => old as Added | null })),
 );
 
 /** A provider's client: Pi's own (`person` is `""`), or one a person brought for themselves. */

@@ -53,6 +53,8 @@ export class FakeWeb {
 	/** The access tokens that count at the service with a sign-in. */
 	readonly access = new Set<string>();
 	refreshes = 0;
+	/** The client ID of the app that is registered at own.example.com. */
+	app = "my-app";
 	registered: Json[] = [];
 	#count = 0;
 	#waiting = new Map<unknown, (result: Json) => void>();
@@ -144,6 +146,8 @@ export class FakeWeb {
 				}
 				if (pathname !== "/token") return json({}, 404);
 				const form = new URLSearchParams(body);
+				if (host === "own-auth.example.com" && form.get("client_id") !== this.app)
+					return json({ error: "invalid_client" }, 401);
 				if (form.get("grant_type") === "refresh_token") {
 					this.refreshes++;
 					if (form.get("refresh_token") !== `refresh-${this.#count}`) return json({ error: "invalid_grant" }, 400);

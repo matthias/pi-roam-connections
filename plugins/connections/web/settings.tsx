@@ -187,6 +187,9 @@ function Pages({
 		if (status === "failed" || added?.signIn === "none")
 			return void (manage && retry.run((ctx) => manage.reconnect({ account }, ctx)));
 		if (added?.signIn === "key") return setKeyFor({ at, service, account, added });
+		// The app itself is wrong: that page takes another one.
+		if (added?.signIn === "app" && connecting.problem?.why === "wrongApp")
+			return onPage({ kind: "connect", service });
 		connect({ at, service, account });
 	};
 	const toService = (service: ServiceId) => {

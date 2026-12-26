@@ -219,7 +219,13 @@ export function AddPage({
 }
 
 /** A service used through a pack's actions. Where everybody has an address of their own, it is asked for first. */
-function OwnAddress({ looking, one: { pack, title, url } }: { readonly looking: Look; readonly one: PackService }) {
+function OwnAddress({
+	looking,
+	one: { app, mcp, pack, title, url },
+}: {
+	readonly looking: Look;
+	readonly one: PackService;
+}) {
 	const { t } = useMessages(messages);
 	const [asked, setAsked] = useState(false);
 	const [address, setAddress] = useState("");
@@ -228,9 +234,9 @@ function OwnAddress({ looking, one: { pack, title, url } }: { readonly looking: 
 	return (
 		<Hit
 			failed={failed}
-			line={url ? hostOf(url) : t("ownAddressLine")}
+			line={!url ? t("ownAddressLine") : app ? `${hostOf(url)} · ${t("withOwnApp")}` : hostOf(url)}
 			name={title}
-			onConnect={() => (url ? looking.look(url, undefined, pack) : setAsked(true))}
+			onConnect={() => (url ? looking.look(url, undefined, mcp ? undefined : pack) : setAsked(true))}
 			pending={at !== "" && looking.at === at}
 			service=""
 			url={url}

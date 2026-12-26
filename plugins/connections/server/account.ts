@@ -42,6 +42,7 @@ import { Log } from "./log.ts";
 import { callTool, GoogleError, listTools, Unauthorized } from "./mcp.ts";
 import type { AddedCredential } from "./oauth.ts";
 import { OpenCalls } from "./open-calls.ts";
+import { renewWithApp, runsOut } from "./own-app.ts";
 import { cardOf, infoOf, type Pack, packFor, under, viewOf } from "./packs.ts";
 import { type Credential, PROVIDERS } from "./providers.ts";
 
@@ -205,7 +206,7 @@ export function serveAccounts(host: FacetHost): void {
 			const { header, signIn } = row.added;
 			return signIn === "none" || row.token ? JSON.stringify([signIn, header, row.token]) : "";
 		};
-		const read = async ({ service, token }: AccountRow): Promise<Opens> => {
+		const read = async ({ added, service, token }: AccountRow): Promise<Opens> => {
 			const kept = await withSecret(
 				secrets,
 				{ thing: thing(), token },
@@ -213,13 +214,37 @@ export function serveAccounts(host: FacetHost): void {
 				BACKGROUND_CONTEXT,
 			);
 			if ("key" in kept) return { key: kept.key };
-			let { state } = kept;
 			let turn: Promise<unknown> = Promise.resolve();
+			if ("tokens" in kept) {
+				const { app } = kept;
+				let { tokens } = kept;
+				return {
+					bearer: () => {
+						const mine = turn.then(async () => {
+							if (!runsOut(tokens)) return tokens.access;
+							const next = await renewWithApp(packOf({ added })?.app?.token ?? "", app, tokens);
+							const value = encode({ service, app, tokens: next });
+							try {
+								await secrets.replace({ thing: thing(), token, value }, BACKGROUND_CONTEXT);
+							} finally {
+								value.fill(0);
+							}
+							tokens = next;
+							return next.access;
+						});
+						turn = mine.catch(() => undefined);
+						return mine;
+					},
+				};
+			}
+			const { app } = kept;
+			let { state } = kept;
 			return {
+				app,
 				store: {
 					load: () => structuredClone(state),
 					save: async (next) => {
-						const value = encode({ service, state: next });
+						const value = encode({ service, state: next, ...(app ? { app } : {}) });
 						try {
 							await secrets.replace({ thing: thing(), token, value }, BACKGROUND_CONTEXT);
 						} finally {

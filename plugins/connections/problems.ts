@@ -3,6 +3,8 @@ export const SIGN_IN_PROBLEMS = [
 	"wrongClient",
 	"notAClient",
 	"wrongType",
+	"wrongApp",
+	"returnTaken",
 	"unfinished",
 	"unticked",
 	"untickedSend",

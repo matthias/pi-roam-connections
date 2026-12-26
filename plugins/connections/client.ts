@@ -22,3 +22,27 @@ export function readClient(text: string): Client | ClientProblem {
 	if (typeof id !== "string" || !id.endsWith(".apps.googleusercontent.com")) return "notAClient";
 	return typeof secret === "string" && secret !== "" ? { id, secret } : "notAClient";
 }
+
+/** An app a person registered at a service for Pi. Some services give it no secret. */
+export interface OwnApp {
+	readonly id: string;
+	readonly secret?: string;
+}
+/** Where the browser comes back to with such an app. Services compare it letter by letter, so it is always the same. */
+export const RETURN_PORT = 21847;
+export const RETURN_ADDRESS = `http://127.0.0.1:${RETURN_PORT}/callback`;
+
+const PART = /^[\x21-\x7e]{1,1000}$/;
+export function readOwnApp(text: string): OwnApp | "wrongApp" {
+	let given: unknown;
+	try {
+		given = JSON.parse(text);
+	} catch {
+		return "wrongApp";
+	}
+	if (!isRecord(given)) return "wrongApp";
+	const { id, secret = "" } = given;
+	if (typeof id !== "string" || !PART.test(id) || typeof secret !== "string") return "wrongApp";
+	if (secret === "") return { id };
+	return PART.test(secret) ? { id, secret } : "wrongApp";
+}
