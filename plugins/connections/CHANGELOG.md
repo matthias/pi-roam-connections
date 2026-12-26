@@ -14,3 +14,4 @@
 - Approval questions in plain words and little room, for every service you add: one heading that says what will happen, a line for each field, several things as a list to open, and the exact call under **Show details**.
 - Notion: pages found, read or created show in the chat with a link to Notion, agents know how to work there, and its page in the settings has example prompts. If you had set its search or read to Allow, choose Allow once more.
 - Connector packs: data files that give a service such words, results and skills. How to write one is in `docs/connector-packs.md`.
+- Connector packs can describe calls to a REST API, for services without an MCP server, also at an address of your own. Pi asks before each call, what goes out to others is off at first, and nothing is ever deleted.

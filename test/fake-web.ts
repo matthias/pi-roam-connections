@@ -8,6 +8,8 @@ type Json = Record<string, unknown>;
 export interface Hit {
 	readonly host: string;
 	readonly path: string;
+	readonly query: readonly (readonly [string, string])[];
+	readonly method: string;
 	readonly headers: http.IncomingHttpHeaders;
 	readonly body: string;
 }
@@ -45,6 +47,8 @@ export class FakeWeb {
 	/** What the directory finds, or an answer it shouldn't give. */
 	found: unknown = { results: [] };
 	directoryDown = false;
+	/** What a REST API answers, by its path: a status, a body and headers. */
+	rest: { [path: string]: { status?: number; body?: unknown; headers?: Record<string, string>; cut?: true } } = {};
 	key = "good-key";
 	/** The access tokens that count at the service with a sign-in. */
 	readonly access = new Set<string>();
@@ -89,7 +93,14 @@ export class FakeWeb {
 		for await (const chunk of request) body += String(chunk);
 		const host = String(request.headers["x-host"]);
 		const { pathname, searchParams } = new URL(request.url ?? "/", `https://${host}`);
-		this.hits.push({ host, path: pathname, headers: request.headers, body });
+		this.hits.push({
+			host,
+			path: pathname,
+			query: [...searchParams],
+			method: request.method ?? "",
+			headers: request.headers,
+			body,
+		});
 		const json = (value: unknown, status = 200, headers: Record<string, string> = {}) =>
 			void response.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(value));
 		const bearer = request.headers.authorization?.replace("Bearer ", "") ?? "";
@@ -145,6 +156,14 @@ export class FakeWeb {
 					expires_in: 3600,
 					refresh_token: `refresh-${this.#count}`,
 				});
+			}
+			case "192.168.1.20":
+			case "books.example.com": {
+				const { body: answer = {}, cut, headers, status } = this.rest[pathname] ?? { status: 404 };
+				if (cut) return void request.socket.destroy();
+				if (pathname !== "/api" && request.headers["x-key"] !== this.key) return json({}, 401);
+				if (typeof answer === "string") return void response.writeHead(status ?? 200, headers).end(answer);
+				return json(answer, status, headers);
 			}
 			case "away.example.com":
 				return void response.writeHead(307, { location: "https://open.example.com/mcp" }).end();

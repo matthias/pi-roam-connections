@@ -18,12 +18,13 @@ import {
 	str,
 	unknown,
 } from "@earendil-works/pi-roam/v1";
-import { type Added, hostOf } from "../added.ts";
+import { type Added, hostOf, type PackService } from "../added.ts";
 import type { ServiceTool } from "../contract.ts";
 import { isRecord } from "../json.ts";
 import { As, at, type Card, CardField, type PackInfo, spoken, type View, type ViewItem, Words } from "../pack.ts";
 import { same } from "../requests.ts";
 import { plain } from "./directory.ts";
+import { Actions, type Rest, wrongIn } from "./rest.ts";
 
 /** A pack's files by their path in it, such as `plugin.json` or `skills/pages/SKILL.md`. */
 export type PackFiles = { readonly [path: string]: string };
@@ -47,6 +48,8 @@ const Manifest = obj({
 	extensions: map(map(unknown())),
 });
 const Ours = obj({
+	/** What people call the service. */
+	title: opt(str({ min: 1, max: 80 })),
 	/** The hosts a result's links may go to. */
 	links: opt(arr(str({ max: 200 }), { max: 20 })),
 	/** Work to ask for, as a person would say it. */
@@ -89,6 +92,9 @@ export interface Skill {
 }
 export interface Pack {
 	readonly name: string;
+	readonly title: string;
+	/** Calls to a REST API that Pi makes itself. */
+	readonly rest?: Rest;
 	readonly version: string;
 	readonly hosts: readonly string[];
 	readonly links: readonly string[];
@@ -137,22 +143,51 @@ export function readPack(files: PackFiles): Pack {
 	const { extensions, name, version, ...manifest } = json(files, "plugin.json", Manifest);
 	if (manifest.$schema !== PLUGIN_SCHEMA) no("plugin.json names another format");
 	if (!NAME.test(name)) no("plugin.json: the name is lowercase words with hyphens between them");
-	const { links = [], prompts = [] } = checked(extensions[EXTENSION], `plugin.json: ${EXTENSION}`, Ours);
+	const { links = [], prompts = [], title = name } = checked(extensions[EXTENSION], `plugin.json: ${EXTENSION}`, Ours);
 	if (!links.every((host) => HOST.test(host))) no("plugin.json: links are names of hosts");
-	const hosts = Object.values(json(files, "mcp.json", Servers).mcpServers).map(({ url }) =>
-		URL.parse(url)?.protocol === "https:" ? hostOf(url) : no("mcp.json: a server has an https address"),
-	);
-	if (hosts.length === 0) no("mcp.json names no server");
+	const rest = files["actions.json"] === undefined ? undefined : json(files, "actions.json", Actions);
+	const wrong = rest && wrongIn(rest);
+	if (wrong !== undefined) no(`actions.json: ${wrong}`);
+	const hosts =
+		rest && files["mcp.json"] === undefined
+			? rest.server.url === undefined
+				? []
+				: [hostOf(rest.server.url)]
+			: Object.values(json(files, "mcp.json", Servers).mcpServers).map(({ url }) =>
+					URL.parse(url)?.protocol === "https:" ? hostOf(url) : no("mcp.json: a server has an https address"),
+				);
+	if (hosts.length === 0 && !rest) no("mcp.json names no server");
+	if (files["mcp.json"] !== undefined && rest && !hosts.includes(hostOf(rest.server.url ?? "")))
+		no("actions.json: the server is another one than in mcp.json");
 	const { actions } = files["cards.json"] === undefined ? { actions: {} } : json(files, "cards.json", Cards);
 	const skills: Skill[] = [];
 	for (const [path, file] of Object.entries(files)) {
 		if (path === "plugin.json" || path === "mcp.json" || path === "cards.json" || path === "LICENSE") continue;
+		if (path === "actions.json") continue;
 		const folder = /^skills\/([^/]+)\/SKILL\.md$/.exec(path)?.[1];
 		if (!folder || !NAME.test(folder)) no(`${path} doesn't belong into a pack: it holds data and skills only`);
 		skills.push(skillOf(name, folder!, file));
 	}
-	return { name, version, hosts, links, prompts, actions, skills };
+	return { name, title: plain(title, 80), version, hosts, links, prompts, actions, skills, ...(rest ? { rest } : {}) };
 }
+
+/** Where a pack with actions of its own is found by its name: no host is written like this. */
+const named = (pack: string) => `pack ${pack}`;
+export const packFor = (
+	packs: ReadonlyMap<string, Pack>,
+	{ pack, url }: Pick<Added, "pack" | "url">,
+): Pack | undefined => packs.get(pack === undefined ? hostOf(url) : named(pack));
+
+/** The services that are there through a pack's actions alone. */
+export const servicesOf = (packs: ReadonlyMap<string, Pack>): PackService[] =>
+	[...packs]
+		.filter(([key, { name }]) => key === named(name))
+		.map(([, { name, rest, title }]) => ({
+			pack: name,
+			title,
+			url: rest?.server.url ?? "",
+			onlyReads: rest?.server.onlyReads === true,
+		}));
 
 /** The registry's value: the packs by host, the first for a host or name alone. */
 export function byHost(
@@ -179,6 +214,7 @@ export function byHost(
 			}
 			names.set(pack.name, plugin);
 			for (const host of pack.hosts) packs.set(host, pack);
+			if (pack.rest) packs.set(named(pack.name), pack);
 		}
 	return packs;
 }
@@ -334,7 +370,7 @@ export function viewOf(
 			if (from >= 0 && to > from) text = text.slice(from + open.length, to).trim();
 		}
 		if (text.length > MOST_TEXT) cut = true;
-		const link = linkOf(firstOf(one, wanted.link), pack.links);
+		const link = linkOf(firstOf(one, wanted.link), pack.rest ? [...pack.links, hostOf(url)] : pack.links);
 		const fields = (wanted.fields ?? []).flatMap(({ as, label, path }) => {
 			const value = wordsOf(at(one, path)).slice(0, MOST_VALUE);
 			return value === "" ? [] : [{ label, value, ...(as ? { as } : {}) }];

@@ -27,13 +27,13 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { AttemptId, flowOf } from "@earendil-works/pi-roam/v1/auth";
 import { AccountId, CallId, Line, Who } from "./activity.ts";
-import { Added, Found, Offer } from "./added.ts";
+import { Added, Found, Offer, PackService } from "./added.ts";
 import { Mail } from "./mail.ts";
 import { messages } from "./messages.ts";
 import { Card, PackInfo, View } from "./pack.ts";
 import { connectionsPlugin } from "./plugin.ts";
 import { SIGN_IN_PROBLEMS } from "./problems.ts";
-import { Rule, ToolRule, WorkingKind } from "./rules.ts";
+import { Rule, ToolGroup, ToolRule, WorkingKind } from "./rules.ts";
 import { ProviderId, ServiceId } from "./services.ts";
 
 const Json = unknown() as Schema<JsonValue>;
@@ -46,6 +46,8 @@ export const ServiceTool = obj({
 	inputSchema: map(Json),
 	/** Whether it only reads: for an added service, its server's word, unless its pack wants a question. */
 	reads: bool(),
+	/** What it does beyond reading, where a pack says so. */
+	group: opt(ToolGroup),
 	/** A mark of all the server and its pack say of the tool, `""` for a built-in service's. */
 	mark: str(),
 });
@@ -180,8 +182,8 @@ const MANAGE = {
 	setToolRule: method(obj({ account: AccountId, tools: arr(str(), { max: 1000 }), rule: Rule }), nul()),
 	/** Asks the directory, which sees the words. Fails when it can't be reached. */
 	search: method(obj({ words: str({ min: 1, max: 100 }) }), arr(Found)),
-	/** Asks the server itself what signing in to it takes. */
-	look: method(obj({ url: str({ max: 2000 }), found: opt(Found) }), Offer),
+	/** Asks the server itself what signing in to it takes. `pack`: for one used through that pack's actions. */
+	look: method(obj({ url: str({ max: 2000 }), found: opt(Found), pack: opt(str({ max: 64 })) }), Offer),
 	/** Adds a service that needs no sign-in. One that is there already stays the only one. */
 	add: method(Added, AccountId),
 	setRule: method(obj({ account: AccountId, kind: WorkingKind, rule: Rule }), nul()),
@@ -291,6 +293,8 @@ export const Mine = connectionsPlugin.remote("mine", {
 		connections: arr(Connection),
 		clients: arr(ProviderId),
 		activity: arr(Line),
+		/** The services that are used through a pack's actions. */
+		services: arr(PackService),
 		/** Their sign-in, here or in a place. */
 		signIn: union([SignInNow, nul()]),
 	},

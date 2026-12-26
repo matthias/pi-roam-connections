@@ -10,8 +10,8 @@ import {
 	useAction,
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { type Added, BEARER, FEATURED, type Found, hostOf, type Unfit } from "../added.ts";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type Added, BEARER, FEATURED, type Found, hostOf, type PackService, type Unfit } from "../added.ts";
 import { messages } from "../messages.ts";
 import { SERVICE_IDS, SERVICES, type ServiceId } from "../services.ts";
 import { Back, Tile, Titled } from "./parts.tsx";
@@ -35,7 +35,8 @@ export type Look = {
 	/** The address being asked now. */
 	readonly at: string;
 	readonly failed: { readonly at: string; readonly why: Unfit | "lookFailed" } | undefined;
-	look(url: string, found?: Found): void;
+	/** `pack`: for a service used through that pack's actions. */
+	look(url: string, found?: Found, pack?: string): void;
 };
 /** Asks a server what signing in to it takes. */
 export function useLook(manage: Manage | undefined, onOffer: (added: Added) => void): Look {
@@ -47,12 +48,14 @@ export function useLook(manage: Manage | undefined, onOffer: (added: Added) => v
 	return {
 		at,
 		failed,
-		look: async (url, found) => {
+		look: async (url, found, pack) => {
 			if (!manage) return;
 			const mine = ++turn.current;
 			setFailed(undefined);
 			setAt(url);
-			const result = await action.overlap((ctx) => manage.look({ url, ...(found ? { found } : {}) }, ctx));
+			const result = await action.overlap((ctx) =>
+				manage.look({ url, ...(found ? { found } : {}), ...(pack ? { pack } : {}) }, ctx),
+			);
 			if (turn.current !== mine) return;
 			setAt("");
 			if (result.kind !== "done") setFailed({ at: url, why: "lookFailed" });
@@ -68,6 +71,7 @@ export function AddPage({
 	onBack,
 	onConnect,
 	onWords,
+	services = [],
 	words,
 }: {
 	readonly looking: Look;
@@ -75,6 +79,8 @@ export function AddPage({
 	readonly onBack: () => void;
 	readonly onConnect: (service: ServiceId) => void;
 	readonly onWords: (words: string) => void;
+	/** Those used through a pack's actions. */
+	readonly services?: readonly PackService[];
 	readonly words: string;
 }) {
 	const { t } = useMessages(messages);
@@ -99,6 +105,7 @@ export function AddPage({
 	const matches = (name: string) => name.toLowerCase().includes(wanted.toLowerCase());
 	const known = SERVICE_IDS.filter((service) => matches(SERVICES[service].title));
 	const featured = FEATURED.filter(({ name }) => matches(name));
+	const packed = services.filter(({ title }) => matches(title));
 	const answered = wanted.length >= 2 && found?.words === wanted ? found : undefined;
 	const hits = (answered?.all ?? []).filter(({ url }) => !featured.some((one) => one.url === url));
 	const usable = hits.filter(({ url }) => url !== "");
@@ -125,7 +132,7 @@ export function AddPage({
 				placeholder={t("findPlaceholder")}
 				value={words}
 			/>
-			{known.length + featured.length + usable.length > 0 ? (
+			{known.length + featured.length + packed.length + usable.length > 0 ? (
 				<Titled title={t("direct")}>
 					<ul className={styles.box}>
 						{known.map((service) => (
@@ -138,6 +145,9 @@ export function AddPage({
 							/>
 						))}
 						{featured.map((one) => hit(foundOf(one), `${hostOf(one.url)} · ${t("onItsPage")}`))}
+						{packed.map((one) => (
+							<OwnAddress key={one.pack} looking={looking} one={one} />
+						))}
 						{usable.map((one) => hit(one, hostOf(one.url)))}
 					</ul>
 				</Titled>
@@ -148,7 +158,7 @@ export function AddPage({
 				</p>
 			) : null}
 			{answered && !answered.all ? <ErrorLine text={t("searchFailed")} /> : null}
-			{answered?.all && known.length + featured.length + hits.length === 0 ? (
+			{answered?.all && known.length + featured.length + packed.length + hits.length === 0 ? (
 				<p className={styles.quiet}>{t("nothingFound")}</p>
 			) : null}
 			{others.length > 0 ? (
@@ -208,8 +218,52 @@ export function AddPage({
 	);
 }
 
+/** A service used through a pack's actions. Where everybody has an address of their own, it is asked for first. */
+function OwnAddress({ looking, one: { pack, title, url } }: { readonly looking: Look; readonly one: PackService }) {
+	const { t } = useMessages(messages);
+	const [asked, setAsked] = useState(false);
+	const [address, setAddress] = useState("");
+	const at = url || address;
+	const failed = at !== "" && looking.failed?.at === at ? t(looking.failed.why) : undefined;
+	return (
+		<Hit
+			failed={failed}
+			line={url ? hostOf(url) : t("ownAddressLine")}
+			name={title}
+			onConnect={() => (url ? looking.look(url, undefined, pack) : setAsked(true))}
+			pending={at !== "" && looking.at === at}
+			service=""
+			url={url}
+		>
+			{asked ? (
+				<form
+					className={styles.paste}
+					onSubmit={(event) => {
+						event.preventDefault();
+						looking.look(address, undefined, pack);
+					}}
+				>
+					<Input
+						aria-label={t("ownAddress", title)}
+						autoComplete="off"
+						autoFocus
+						inputMode="url"
+						onChange={(event) => setAddress(event.currentTarget.value)}
+						placeholder={`https://${pack}.example.com`}
+						value={address}
+					/>
+					<Button disabled={address.trim() === ""} hierarchy="secondary" type="submit">
+						{t("pasteSend")}
+					</Button>
+				</form>
+			) : null}
+		</Hit>
+	);
+}
+
 function Hit({
 	about,
+	children,
 	failed,
 	line,
 	name,
@@ -219,6 +273,7 @@ function Hit({
 	url,
 }: {
 	readonly about?: string;
+	readonly children?: ReactNode;
 	readonly failed?: string | undefined;
 	readonly line: string;
 	readonly name: string;
@@ -244,6 +299,7 @@ function Hit({
 					</Button>
 				) : null}
 			</div>
+			{children}
 			{failed ? <ErrorLine text={failed} /> : null}
 		</li>
 	);

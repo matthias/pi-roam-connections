@@ -59,22 +59,31 @@ export type ToolRule = Static<typeof ToolRule>;
 export const ToolRules = map(map(ToolRule));
 export type ToolRules = Static<typeof ToolRules>;
 
+/** `send`: it goes out to others, a post for one. `delete`: Pi never does it. */
+export const ToolGroup = oneOf("write", "send", "delete");
+export type ToolGroup = Static<typeof ToolGroup>;
+
 /** What a rule needs to know of a tool now. */
 export interface ToolNow {
 	readonly name: string;
 	/** Whether the server says it only reads. */
 	readonly reads: boolean;
+	/** What it does beyond reading, where a pack says so. */
+	readonly group?: ToolGroup;
 	readonly mark: string;
 }
 
 /**
- * An added service's tool: a person is asked before each call, unless they chose otherwise for this very tool. Allow
+ * An added service's tool: a person is asked before each call, unless they chose otherwise for this very tool. One that
+ * sends is off until they switch it on. Allow
  * counts only while the server says the tool just reads, and only until anything about the tool changes.
  */
 export function decideTool(rules: ToolRules, service: string, tool: ToolNow, caller?: Rules[string]): Decision {
+	if (tool.group === "delete") return { rule: "never", by: "pi" };
 	const all = Object.hasOwn(rules, service) ? rules[service] : undefined;
 	const own = all && Object.hasOwn(all, tool.name) ? all[tool.name] : undefined;
-	const rule = own === undefined ? "ask" : RULES.includes(own.rule) ? own.rule : "never";
+	const rule =
+		own === undefined ? (tool.group === "send" ? "never" : "ask") : RULES.includes(own.rule) ? own.rule : "never";
 	const decision: Decision =
 		rule === "allow" && !(tool.reads && tool.mark !== "" && own?.mark === tool.mark)
 			? { rule: "ask", by: "changed" }

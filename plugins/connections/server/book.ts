@@ -6,6 +6,7 @@ import {
 	EpochMs,
 	epochNow,
 	eq,
+	evolveTable,
 	type FacetHost,
 	invalid,
 	json,
@@ -25,7 +26,7 @@ import {
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
 import { AccountId } from "../activity.ts";
-import { Added } from "../added.ts";
+import { Added, AddedV1 } from "../added.ts";
 import type { ConnectionsId } from "../contract.ts";
 import { connectionsPlugin } from "../plugin.ts";
 import type { SignInProblemKey } from "../problems.ts";
@@ -58,17 +59,23 @@ const BODY = { added: union([Added, nul()]), rules: map(Rule), toolRules: map(To
 export const AccountRow = obj({ ...COLUMNS, ...BODY });
 export type AccountRow = Static<typeof AccountRow>;
 
-const AccountTable = connectionsPlugin.table("accounts", {
+/** The first version, which old stores start from: never changed. */
+export const AccountTableV1 = connectionsPlugin.table("accounts", {
 	version: 1,
 	columns: {
 		...COLUMNS,
-		added: json(BODY.added, { version: 1 }),
+		added: json(union([AddedV1, nul()]), { version: 1 }),
 		rules: json(BODY.rules, { version: 1 }),
 		toolRules: json(BODY.toolRules, { version: 1 }),
 	},
 	key: ["account"],
 	indexes: { by_place: ["place", "since", "account"], by_owner: ["owner", "account"], by_person: ["by", "account"] },
 });
+
+/** Version 2: an added service may be used through a pack. What version 1 kept reads the same. */
+const AccountTable = evolveTable(AccountTableV1, (t) =>
+	t.json("added", json(BODY.added, { version: 2, migrate: (old) => old as Added | null })),
+);
 
 /** A provider's client: Pi's own (`person` is `""`), or one a person brought for themselves. */
 const ClientRow = obj({ provider: ProviderId, person: Owner, token: str() });
@@ -283,7 +290,12 @@ export function serveBook(host: FacetHost<PiRoamPrincipal>): void {
 						throw invalid("args", "connections: this account is there already");
 					await passOn(tx, row);
 					const name = row.added ? free(row.added.title, there) : row.name;
-					tx.put(accounts, { ...row, place, owner, token, name, standard: there.length === 0 });
+					// What agents may ask for is each place's own choice: what sends is off there until someone switches it on.
+					const toolRules =
+						row.added && owner === ""
+							? Object.fromEntries(Object.entries(row.toolRules).filter(([, { rule }]) => rule !== "ask"))
+							: row.toolRules;
+					tx.put(accounts, { ...row, place, owner, token, name, toolRules, standard: there.length === 0 });
 					return loose(row);
 				}, ctx),
 			takeIn: (rows, ctx) =>

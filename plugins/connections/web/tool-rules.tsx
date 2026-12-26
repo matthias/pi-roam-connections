@@ -133,7 +133,9 @@ export function AddedRules({ manage, one }: { readonly manage: Manage | undefine
 	const { t } = useMessages(messages);
 	const { account, service, toolRules, tools } = one;
 	const reading = tools.filter(({ reads }) => reads);
-	const others = tools.filter(({ reads }) => !reads);
+	const sending = tools.filter(({ group }) => group === "send");
+	const others = tools.filter(({ group, reads }) => !reads && group !== "send" && group !== "delete");
+	const shown = tools.filter(({ group }) => group !== "delete");
 	if (tools.length === 0) return <p className={styles.quiet}>{t("noTools")}</p>;
 	const decided = (tool: ServiceTool) => decideTool({ [service]: toolRules }, service, tool);
 	const row = (name: string, line: string | undefined, about: readonly ServiceTool[]) => {
@@ -157,6 +159,7 @@ export function AddedRules({ manage, one }: { readonly manage: Manage | undefine
 			<ul>
 				{reading.length > 0 ? row(t("doLook"), t("toolCount", reading.length), reading) : null}
 				{others.length > 0 ? row(t("doOther"), t("toolCount", others.length), others) : null}
+				{sending.length > 0 ? row(t("doPublish"), t("publishLine"), sending) : null}
 			</ul>
 			{reading.length > 0 ? <p className={styles.quiet}>{t("itsWord")}</p> : null}
 			<Collapsible.Root>
@@ -165,7 +168,7 @@ export function AddedRules({ manage, one }: { readonly manage: Manage | undefine
 				</Collapsible.Trigger>
 				<Collapsible.Panel>
 					<ul>
-						{tools.map((tool) =>
+						{shown.map((tool) =>
 							row(
 								tool.name,
 								decided(tool).by === "changed" ? t("toolChanged") : tool.description.slice(0, 140),

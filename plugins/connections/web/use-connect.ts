@@ -8,7 +8,7 @@ import { type AttemptId, CredentialSignIn } from "@earendil-works/pi-roam/v1/aut
 import { useAction, useHeld, useHost } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { AccountId } from "../activity.ts";
-import type { Added } from "../added.ts";
+import type { Added, PackService } from "../added.ts";
 import { type Connection, Mine, type SignInNow } from "../contract.ts";
 import { reasonIn, type SignInProblemKey } from "../problems.ts";
 import type { ServiceId } from "../services.ts";
@@ -41,6 +41,8 @@ export interface Connecting {
 	readonly result: SignInNow | undefined;
 	/** The person's own accounts. */
 	readonly mine: readonly Connection[];
+	/** The services used through a pack's actions. */
+	readonly services: readonly PackService[];
 	/** Goes to the account of a result, or back to where it can be tried again. */
 	show(result: SignInNow): void;
 	/** Call it in the press itself, or the browser won't open the page. */
@@ -95,7 +97,7 @@ export function useConnect({
 	readonly onHere: (signIn: SignInNow) => void;
 }): Connecting {
 	const host = useHost<PiRoamPrincipal>();
-	const own = useHeld(Mine, {}, ["signIn", "connections"]);
+	const own = useHeld(Mine, {}, ["signIn", "connections", "services"]);
 	const seen = own.kind === "ready" ? own.held.data.signIn : undefined;
 	const hold = useHeld(CredentialSignIn, {}, ["attempt"]);
 	const held = hold.kind === "ready" ? hold.held : undefined;
@@ -232,6 +234,7 @@ export function useConnect({
 		problem: now ? undefined : (refused ?? failed),
 		result: now || !seen || seen.status === "working" ? undefined : seen,
 		mine: own.kind === "ready" ? own.held.data.connections : NONE,
+		services: own.kind === "ready" ? own.held.data.services : [],
 		show: (one) => {
 			if (one.status === "done") return land(one);
 			// Why it failed is shown there, as this window's own.

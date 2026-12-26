@@ -25,7 +25,7 @@ import { Book, PERSONAL, type PlaceId, serveBook } from "./server/book.ts";
 import { EARLIER, serveEarlier } from "./server/earlier.ts";
 import { Log, serveLog } from "./server/log.ts";
 import { clientOf, managing } from "./server/manage.ts";
-import { byHost } from "./server/packs.ts";
+import { byHost, servicesOf } from "./server/packs.ts";
 import { copySecret, dropSecrets, Loosened, serveSecrets } from "./server/secret.ts";
 import { connectSignIn } from "./server/sign-in.ts";
 import { mayEdit, SignIns, serveSignIns } from "./server/sign-ins.ts";
@@ -180,6 +180,7 @@ export default defineFacet((host, facet) => {
 					[self.liveQuery(log.lines.ofOwner, { owner: person }, { first: SHOWN })],
 					([{ rows }]) => [...rows],
 				),
+				services: self.derive([self.registry(Packs)], ([packs]) => servicesOf(packs)),
 				signIn: self.get(SignIns, { person }).now,
 				seen: async (args, ctx) => (await ctx.get(SignIns, { person })).seen(args, ctx),
 				share: async ({ account, thing, workspace }, ctx) => {

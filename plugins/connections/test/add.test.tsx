@@ -4,7 +4,7 @@ import { it } from "node:test";
 import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { waitFor } from "@testing-library/dom";
 import { useState } from "react";
-import { type Added, BEARER, type Found, type Offer } from "../added.ts";
+import { type Added, BEARER, type Found, type Offer, type PackService } from "../added.ts";
 import { AddPage, useLook } from "../web/add.tsx";
 import { ConnectPage } from "../web/connect.tsx";
 import type { Manage } from "../web/places.ts";
@@ -32,19 +32,24 @@ const offer = (more: Partial<Offer["added"]> = {}, unfit: Offer["unfit"] = ""): 
 	unfit,
 });
 
-async function pages(answers: { found?: Found[]; offer?: Offer }) {
+async function pages(answers: { found?: Found[]; offer?: Offer; services?: PackService[] }) {
 	const page = await componentPage({ as: "editor" });
 	const started: unknown[][] = [];
 	const searched: string[] = [];
+	const looked: unknown[] = [];
+	const { services = [] } = answers;
 	const manage = {
 		search: async ({ words }: { words: string }) => {
 			searched.push(words);
 			if (!answers.found) throw new Error("down");
 			return answers.found;
 		},
-		look: async () => answers.offer,
+		look: async (asked: unknown) => {
+			looked.push(asked);
+			return answers.offer;
+		},
 	} as unknown as Manage;
-	const connecting = { now: undefined, problem: undefined } as unknown as Connecting;
+	const connecting = { now: undefined, problem: undefined, services } as unknown as Connecting;
 	const Shown = () => {
 		const [words, setWords] = useState("");
 		const [added, setAdded] = useState<Added>();
@@ -71,12 +76,13 @@ async function pages(answers: { found?: Found[]; offer?: Offer }) {
 				onBack={() => {}}
 				onConnect={() => {}}
 				onWords={setWords}
+				services={services}
 				words={words}
 			/>
 		);
 	};
 	page.render(<Shown />);
-	return { screen: page.screen, user: page.user, started, searched };
+	return { screen: page.screen, user: page.user, looked, started, searched };
 }
 
 it("shows the server's real address and where the entry comes from, then hands the key on", async () => {
@@ -116,4 +122,24 @@ it("says why a service can't be added, and when the directory is down", async ()
 	await user.type(screen.getByRole("textbox", { name: "Address of the MCP server" }), "key.example.com");
 	await user.click(screen.getByRole("button", { name: "Continue" }));
 	await screen.findByText(/apps in that you register there yourself/);
+});
+
+it("asks for the address of a service of one's own, and for a yes to a private one", async () => {
+	const url = "https://192.168.1.20/api";
+	const { looked, screen, started, user } = await pages({
+		offer: offer({ title: "Books", url, from: "", pack: "books", near: true }),
+		services: [{ pack: "books", title: "Books", url: "", onlyReads: true }],
+	});
+	await user.click(await screen.findByRole("button", { name: "Connect Books" }));
+	await user.type(screen.getByRole("textbox", { name: "Address of your Books" }), "192.168.1.20");
+	await user.click(screen.getByRole("button", { name: "Continue" }));
+	await screen.findByText("Connector pack books");
+	assert.deepEqual(looked, [{ url: "192.168.1.20", pack: "books" }]);
+	screen.getByText(/Pi only reads with it/);
+	await user.type(screen.getByLabelText("Key"), "test-key");
+	const go = screen.getByRole("button", { name: "Connect" }) as HTMLButtonElement;
+	assert.equal(go.disabled, true, "not before the person said it is theirs");
+	await user.click(screen.getByRole("checkbox", { name: /192\.168\.1\.20 is in my own network/ }));
+	await user.click(go);
+	await waitFor(() => assert.deepEqual(started, [["mine", "test-key"]]));
 });

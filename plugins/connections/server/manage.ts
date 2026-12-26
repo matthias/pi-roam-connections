@@ -13,22 +13,44 @@ import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
 import type { AccountId } from "../activity.ts";
 import { type Added, hostOf, isKeyHeader } from "../added.ts";
 import type { Client } from "../client.ts";
+import { Packs } from "../contract.server.ts";
 import type { SignInMethod } from "../contract.ts";
 import { type Rule, rulesFor, type WorkingKind } from "../rules.ts";
 import { builtIn, kindsOf, type ProviderId, type ServiceId } from "../services.ts";
 import { Accounts } from "./account.ts";
-import { idOf, lookAt } from "./added.ts";
+import { idOf, lookAt, lookAtRest } from "./added.ts";
 import { type AccountRow, Book, PERSONAL, type PlaceId } from "./book.ts";
 import { isBuiltIn, plain, search } from "./directory.ts";
 import { Log } from "./log.ts";
 import { publicUrl } from "./net.ts";
+import { type Pack, packFor } from "./packs.ts";
+import { restUrl } from "./rest.ts";
 import { dropSecrets, personalThing } from "./secret.ts";
 import { problem, SignIns } from "./sign-ins.ts";
 
 type Context = Ctx<PiRoamPrincipal>;
 
 /** An added service as Pi keeps it, whatever the page sent. */
-function checked({ from, header, signIn, title, url }: Added): Added {
+function checked(given: Added, packs: ReadonlyMap<string, Pack>): Added {
+	const { from, header, near, pack: name, signIn, title, url } = given;
+	if (name !== undefined) {
+		const pack = packFor(packs, given);
+		const rest = pack?.rest;
+		// Only an address of one's own can be in one's own network, and only once the person confirmed it.
+		if (!pack || !rest || (near && rest.server.url !== undefined))
+			throw invalid("args", "connections: this can't be added");
+		const href = restUrl(rest, url, near === true);
+		return {
+			service: idOf(href),
+			title: pack.title,
+			url: href,
+			from: "",
+			signIn: rest.server.key ? "key" : "none",
+			header: rest.server.key ?? header,
+			pack: pack.name,
+			...(near ? { near } : {}),
+		};
+	}
 	const { href } = publicUrl(url);
 	if (isBuiltIn(href) || !isKeyHeader(header)) throw invalid("args", "connections: this can't be added");
 	return {
@@ -53,7 +75,7 @@ export async function clientOf(provider: ProviderId, person: PersonId, ctx: Cont
 
 /** `place` and `owner` say which accounts these are, `person` who acts: nothing here reaches another's. */
 export function managing(
-	self: Pick<Self<PiRoamPrincipal>, "get" | "derive" | "liveQuery">,
+	self: Pick<Self<PiRoamPrincipal>, "get" | "derive" | "liveQuery" | "registry">,
 	{
 		owner,
 		person,
@@ -63,6 +85,7 @@ export function managing(
 ) {
 	const book = self.get(Book, {});
 	const accounts = self.get(Accounts, { place });
+	const packs = self.registry(Packs);
 	const own = async (account: AccountId, ctx: Context): Promise<AccountRow> => {
 		const row = await book.read({ account }, ctx);
 		if (!row || row.place !== place || row.owner !== owner) throw invalid("args", "connections: no such account");
@@ -94,10 +117,17 @@ export function managing(
 			return null;
 		},
 		search: ({ words }: { words: string }, ctx: Context) => search(words, ctx.abortSignal),
-		look: ({ found, url }: { url: string; found?: Parameters<typeof lookAt>[1] }, ctx: Context) =>
-			lookAt(url, found, ctx.abortSignal),
+		look: (
+			{ found, pack, url }: { url: string; found?: Parameters<typeof lookAt>[1]; pack?: string },
+			ctx: Context,
+		) => {
+			if (pack === undefined) return lookAt(url, found, ctx.abortSignal);
+			const known = packFor(packs.value, { pack, url });
+			if (!known?.rest) throw invalid("args", "connections: no such service");
+			return lookAtRest(url, known, ctx.abortSignal);
+		},
 		add: async (given: Added, ctx: Context) => {
-			const added = checked(given);
+			const added = checked(given, packs.value);
 			if (added.signIn !== "none") throw invalid("args", "connections: this one needs a sign-in");
 			const account = await book.add({ place, owner, by: person(), added }, ctx);
 			await (await signIns(ctx)).opened({ place, workspace, service: added.service, account }, ctx);
@@ -124,7 +154,7 @@ export function managing(
 			}
 			if (builtIn(service)) return (await signIns(ctx)).start({ ...at, service }, ctx);
 			if (!added) throw invalid("args", "connections: add this service first");
-			const known = checked(added);
+			const known = checked(added, packs.value);
 			const there = (await book.accounts.ofPlace.page({ place }, 1000, ctx)).items;
 			if (!another && there.some((one) => one.claimed && one.owner === owner && one.service === known.service))
 				throw problem("alreadyThere");

@@ -228,6 +228,7 @@ function Pages({
 					}}
 					onConnect={(service) => onPage({ kind: "connect", service })}
 					onWords={setWords}
+					services={connecting.services}
 					words={words}
 				/>
 			);

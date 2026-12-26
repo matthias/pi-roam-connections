@@ -15,7 +15,6 @@ import {
 import { OneThing, RequestOutcomeOf } from "@earendil-works/pi-roam/v1/server";
 import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
 import { AccountId, type CallId } from "../activity.ts";
-import { hostOf } from "../added.ts";
 import { Packs } from "../contract.server.ts";
 import {
 	CallArgs,
@@ -43,7 +42,7 @@ import { Log } from "./log.ts";
 import { callTool, GoogleError, listTools, Unauthorized } from "./mcp.ts";
 import type { AddedCredential } from "./oauth.ts";
 import { OpenCalls } from "./open-calls.ts";
-import { cardOf, infoOf, type Pack, under, viewOf } from "./packs.ts";
+import { cardOf, infoOf, type Pack, packFor, under, viewOf } from "./packs.ts";
 import { type Credential, PROVIDERS } from "./providers.ts";
 
 type FacetHost = Parameters<typeof contribute>[0];
@@ -89,7 +88,7 @@ export function serveAccounts(host: FacetHost): void {
 		const secrets = self.get(Secrets, {});
 		const log = self.get(Log, {});
 		const packs = self.registry(Packs);
-		const packOf = ({ added }: Pick<AccountRow, "added">) => (added ? packs.value.get(hostOf(added.url)) : undefined);
+		const packOf = ({ added }: Pick<AccountRow, "added">) => (added ? packFor(packs.value, added) : undefined);
 		const addedCalls = new AddedCalls();
 		const openCalls = new OpenCalls();
 		const statuses = self.writable<{ readonly [account: AccountId]: Status }>({});
@@ -278,7 +277,12 @@ export function serveAccounts(host: FacetHost): void {
 			set(account, { status: "connecting", problem: "", tools: [] });
 			const current = () => !context.abortSignal?.aborted && wantedOf(account) === wanted;
 			try {
-				const listed = await listAdded(row.added, await opensOf(row, wanted), context.abortSignal);
+				const listed = await listAdded(
+					row.added,
+					await opensOf(row, wanted),
+					packOf(row)?.rest,
+					context.abortSignal,
+				);
 				const tools = under(packOf(row), listed);
 				if (current()) set(account, { status: "connected", problem: "", tools });
 			} catch (error) {
@@ -305,6 +309,8 @@ export function serveAccounts(host: FacetHost): void {
 			if (!row || !one || !wanted) throw invalid("args", "connections: this service isn't connected");
 			const listed = (found: ServiceTool[]) => {
 				const tools = under(packOf(row), found);
+				// A pack's own action asks no server for its list.
+				if (one.pack === undefined && packOf(row)?.rest?.actions[call.tool]) return tools;
 				const now = statusOf(account);
 				const marks = (all: readonly ServiceTool[]) => all.map((tool) => tool.mark).join();
 				if (wantedOf(account) === wanted && now?.status === "connected" && marks(now.tools) !== marks(tools))
@@ -312,7 +318,14 @@ export function serveAccounts(host: FacetHost): void {
 				return tools;
 			};
 			try {
-				return await addedCalls.send(line, one, await opensOf(row, wanted), call, { mark, listed }, signal);
+				return await addedCalls.send(
+					line,
+					one,
+					await opensOf(row, wanted),
+					call,
+					{ mark, listed, rest: packOf(row)?.rest },
+					signal,
+				);
 			} catch (error) {
 				if (error instanceof ToolChanged)
 					throw invalid("args", "connections: the service changed this tool, so nothing was done. Call it again.");
@@ -376,7 +389,7 @@ export function serveAccounts(host: FacetHost): void {
 			connections: self.derive([rows, statuses, packs], ([{ rows }, now, packs]) =>
 				rows.map(({ added, claimed, place: _place, since: _since, token: _token, ...row }) => ({
 					...row,
-					...packed(added ? packs.get(hostOf(added.url)) : undefined),
+					...packed(added ? packFor(packs, added) : undefined),
 					...(claimed ? (now[row.account] ?? OFF) : { ...OFF, status: "unclaimed" as const }),
 					...(added ? { added } : {}),
 				})),
@@ -475,6 +488,8 @@ export function serveAccounts(host: FacetHost): void {
 				const listed = row ? await toolsOf(row, ctx) : [];
 				const chosen = listed.filter(({ name }) => tools.includes(name));
 				if (chosen.length < new Set(tools).size) throw invalid("args", "connections: no such tool");
+				if (rule !== "never" && chosen.some(({ group }) => group === "delete"))
+					throw invalid("args", "connections: agents never delete");
 				if (rule === "allow" && !chosen.every(({ reads }) => reads))
 					throw invalid("args", "connections: only a tool that just reads can always be allowed");
 				const toolRules = Object.fromEntries(chosen.map(({ mark, name }) => [name, { rule, mark }]));

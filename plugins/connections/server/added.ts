@@ -21,6 +21,8 @@ import { readQuestion } from "../question.ts";
 import { isBuiltIn, nameOf, plain } from "./directory.ts";
 import { NotReached, publicFetch, publicUrl } from "./net.ts";
 import { PI_CLIENT } from "./oauth.ts";
+import type { Pack } from "./packs.ts";
+import { baseOf, Refused, type Rest, restTools, restUrl, sendRest } from "./rest.ts";
 
 const MOST_TOOLS = 300;
 const MOST_ABOUT = 4000;
@@ -110,8 +112,73 @@ async function toolsOf(client: McpClient, signal?: AbortSignal): Promise<Service
 		return [tool];
 	});
 }
-export const listAdded = (added: Added, opens: Opens, signal?: AbortSignal): Promise<ServiceTool[]> =>
-	connected(added, opens, (client) => toolsOf(client, signal));
+/** One of a pack's own actions, sent by Pi itself. */
+async function callRest(
+	rest: Rest,
+	added: Added,
+	opens: Opens,
+	tool: string,
+	args: Record<string, unknown>,
+	signal?: AbortSignal,
+): Promise<Record<string, unknown>> {
+	try {
+		return await sendRest(rest, added, opens && "key" in opens ? opens.key : "", tool, args, signal);
+	} catch (error) {
+		throw error instanceof Refused ? new Closed() : error;
+	}
+}
+/** A service's tools: its server's, and the actions its pack has for it. An action takes the place of a tool of its name. */
+export async function listAdded(
+	added: Added,
+	opens: Opens,
+	rest: Rest | undefined,
+	signal?: AbortSignal,
+): Promise<ServiceTool[]> {
+	const own = rest ? restTools(rest) : [];
+	if (added.pack === undefined)
+		return withOwn(own, await connected(added, opens, (client) => toolsOf(client, signal)));
+	if (!rest) throw new Error("connections: its pack isn't there");
+	baseOf(rest, added);
+	if (rest.server.check !== undefined) await callRest(rest, added, opens, rest.server.check, {}, signal);
+	return own;
+}
+const withOwn = (own: readonly ServiceTool[], tools: readonly ServiceTool[]): ServiceTool[] => [
+	...own,
+	...tools.filter(({ name }) => !own.some((one) => one.name === name)),
+];
+
+/** A service used through a pack's actions: whether something answers at its address, asked without the key. */
+export async function lookAtRest(text: string, { name, rest, title }: Pack, context?: AbortSignal): Promise<Offer> {
+	const limit = AbortSignal.timeout(20_000);
+	const signal = context ? AbortSignal.any([context, limit]) : limit;
+	const offer = (url: string, unfit: Offer["unfit"], near = false): Offer => ({
+		added: {
+			service: idOf(url),
+			title,
+			url: url || "?",
+			from: "",
+			signIn: rest?.server.key ? "key" : "none",
+			header: rest?.server.key ?? BEARER,
+			pack: name,
+			...(near ? { near } : {}),
+		},
+		unfit,
+	});
+	const given = rest?.server.url ?? (/^[a-z][a-z0-9+.-]*:/i.test(text.trim()) ? text : `https://${text.trim()}`);
+	let seen = "";
+	let unfit: Offer["unfit"] = "notReached";
+	for (const near of rest?.server.url === undefined ? [false, true] : [false])
+		try {
+			const url = rest ? restUrl(rest, given, near) : "";
+			seen = url;
+			await (await publicFetch(url, { headers: { accept: "application/json" }, signal }, { near })).body?.cancel();
+			return offer(url, "", near);
+		} catch (error) {
+			unfit = unfitOf(error);
+			if (unfit !== "notPublic") break;
+		}
+	return offer(seen || given.trim().slice(0, 2000), unfit === "notMcp" ? "notReached" : unfit);
+}
 
 /** The same address, the same service: adding one twice changes nothing. */
 export const idOf = (url: string): string => `added-${createHash("sha256").update(url).digest("hex").slice(0, 16)}`;
@@ -241,9 +308,22 @@ export class AddedCalls {
 		opens: Opens,
 		{ answers, arguments: args, tool }: Pick<CallArgs, "answers" | "arguments" | "tool">,
 		/** The tool as it was decided on, and what the list as it is now comes to under the service's pack. */
-		{ mark, listed }: { readonly mark: string; listed(tools: ServiceTool[]): readonly ServiceTool[] },
+		{
+			mark,
+			listed,
+			rest,
+		}: {
+			readonly mark: string;
+			readonly rest?: Rest | undefined;
+			listed(tools: ServiceTool[]): readonly ServiceTool[];
+		},
 		signal?: AbortSignal,
 	): Promise<ServiceRound> {
+		if (rest && (added.pack !== undefined || Object.hasOwn(rest.actions, tool))) {
+			if (mark === "" || listed(restTools(rest)).find(({ name }) => name === tool)?.mark !== mark)
+				throw new ToolChanged();
+			return { kind: "complete", result: await callRest(rest, added, opens, tool, args, signal) };
+		}
 		let held = this.#held.get(line);
 		if (answers) {
 			if (!held) throw new Error("The service no longer waits for this answer. Call the tool again.");

@@ -21,7 +21,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import type { AccountId } from "../activity.ts";
-import { Added } from "../added.ts";
+import { AddedV1 } from "../added.ts";
 import { type ConnectionsId, ConnectionsKind } from "../contract.ts";
 import { connectionsPlugin } from "../plugin.ts";
 import { Rules, START_RULES, ToolRules } from "../rules.ts";
@@ -44,7 +44,11 @@ export const RuleBook = connectionsPlugin.thingValue(ConnectionsKind, "rules", {
 	schema: Rules,
 	empty: START_RULES,
 });
-const AddedBook = connectionsPlugin.thingValue(ConnectionsKind, "added", { version: 1, schema: arr(Added), empty: [] });
+const AddedBook = connectionsPlugin.thingValue(ConnectionsKind, "added", {
+	version: 1,
+	schema: arr(AddedV1),
+	empty: [],
+});
 const ToolBook = connectionsPlugin.thingValue(ConnectionsKind, "tool-rules", {
 	version: 1,
 	schema: ToolRules,

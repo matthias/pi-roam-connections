@@ -17,12 +17,13 @@ Without a pack a service works too: its card shows every field under a spoken na
 notion/
   plugin.json                    name, version, links, prompts
   mcp.json                       the server the pack is for
+  actions.json                   calls to a REST API, instead of mcp.json or beside it
   cards.json                     approval cards and result views (optional)
   skills/notion-pages/SKILL.md   what an agent should know (optional, several)
   LICENSE                        (optional)
 ```
 
-Any other file makes Pi refuse the pack. `plugin.json` and `mcp.json` follow the open format of [agent-plugins.org](https://agent-plugins.org), skills the [Agent Skills](https://agentskills.io) format. `cards.json` is ours; what other clients do with it is untested.
+Any other file makes Pi refuse the pack. `plugin.json` and `mcp.json` follow the open format of [agent-plugins.org](https://agent-plugins.org), skills the [Agent Skills](https://agentskills.io) format. `cards.json` and `actions.json` are ours; what other clients do with it is untested.
 
 ### plugin.json
 
@@ -135,34 +136,62 @@ import { Packs } from "@wizards/pi-roam-connections/contract.server";
 self.contribute(Packs, [{ "plugin.json": "…", "mcp.json": "…", "cards.json": "…" }]);
 ```
 
-## Planned: actions for a REST API (not built)
+## Actions for a REST API
 
-For services with an API but no MCP server. A file `actions.json` beside `cards.json` would describe calls, again as data. The shape is a draft:
+For a service with an API but no MCP server, or whose server lacks an action. `actions.json` beside `cards.json` describes calls, as data; Pi's server makes them. Then `mcp.json` can be left out. With both, they are for the same host.
 
 ```json
 {
 	"version": 1,
-	"server": { "url": "https://{account}.example.com/api", "key": { "header": "Authorization" } },
+	"server": { "path": "/api", "key": { "name": "Authorization", "before": "" }, "onlyReads": true, "check": "list-taxes" },
 	"actions": {
 		"list-invoices": {
-			"description": "Lists invoices, 30 per page.",
+			"group": "read",
 			"method": "GET",
 			"path": "/invoices",
-			"query": { "page": { "type": "integer" } }
+			"title": "List invoices",
+			"description": "Lists invoices, 30 per page.",
+			"inputs": {
+				"state": {
+					"in": "query",
+					"name": "filter[]",
+					"type": "string",
+					"description": "Which ones",
+					"values": { "open": "0", "paid": "1" },
+					"as": "status_id is {value}"
+				},
+				"page": { "in": "query", "type": "integer", "description": "The page, from 1", "min": 1 }
+			},
+			"answer": { "items": "items", "total": "total", "fields": ["id", "date", "amount"], "link": "/invoices/{id}" }
 		}
 	}
 }
 ```
 
-- One host per connection. The person types the address and confirms it, and types the key into Pi's own form. Neither the pack nor an agent sees the key, and it goes to that host alone.
-- Only `GET` counts as reading. Everything else asks each time. `DELETE` stays off.
-- The path, the query and the body are built from checked inputs. Inputs can't change the host or leave the path.
-- Cards, results, rules and Activity work as for any other service.
+| Part | What it says |
+|---|---|
+| `server.url` or `server.path` | One fixed address, or the API's path where everybody has an address of their own. The person then types theirs. |
+| `server.key` | The header the key goes in, and what stands before it there. Left out: no key. |
+| `server.onlyReads` | The key may do more than Pi does with it. Nothing but `GET` ever goes out, and the connect page says so. |
+| `server.check` | A reading action without required inputs. It runs while connecting, so a wrong key shows at once. |
+| `server.accept`, `server.headers` | The `Accept` header, and fixed ones such as a version. |
+| `group` | `read`, `write`, `send` (goes out to others) or `delete`. |
+| `inputs` | Each goes `in` the `path`, the `query` or the `body`, under `name`, with its type, limits (`min`, `max`, `date`, `values`) and what stands around it (`as`). |
+| `query`, `body` | What always goes along. |
+| `answer` | What is passed on: the list (`items`), how many there are (`total`), the names to keep (`fields`) and a page at the service (`link`), which becomes `url`. |
 
-Two services we would try:
+What holds, whatever a pack says:
 
-- **gsales**: a REST API with resources such as customers, invoices and offers, 30 per page. It ignores a filter on a field it doesn't know, so a skill has to say which fields exist and to check the answer. Its keys open everything, so the rules in Pi are the only limit. PDFs, sending and status changes are in its SOAP API, which this format doesn't cover.
-- **WordPress**: has an official [MCP adapter](https://wordpress.org/plugins/mcp-adapter/). With it a site is an ordinary MCP service, and a pack for it needs no REST actions. Its address differs per site, and today a pack names fixed hosts, so this needs a way to match by the person's own site. How to sign in is untested.
+- `GET` reads, and only `GET` does. `write` asks each time. `send` is off until the person switches it on, then asks each time. `delete` never runs.
+- A call goes to the one host the person confirmed, over https. Redirects aren't followed. Nobody but Pi's server sees the key.
+- Inputs are checked before anything goes out. They can't change the host, leave the path or add a header, and one the pack doesn't name is refused.
+- A private address (10.x, 172.16–31.x, 192.168.x, 100.64–127.x, fd…) works only for a service with an address of one's own, and only after the person confirmed that very host. This computer itself and link-local addresses never work. The server needs a certificate Pi's computer trusts.
+- An answer has at most 2 MB, passes on 100 things and 200,000 characters. Beyond that the agent is told to ask for less.
+- When a call that changes something breaks off, the agent hears that nobody knows whether it went through, and not to repeat it.
+
+Cards, results, rules, sharing and Activity work as for any other service.
+
+**WordPress** has an official [MCP adapter](https://wordpress.org/plugins/mcp-adapter/). With it a site is an ordinary MCP service, and a pack for it needs no actions. Its address differs per site, and a pack with `mcp.json` names fixed hosts, so this still needs a way to match by the person's own site.
 
 ## Planned: a pack written by an agent (not built)
 

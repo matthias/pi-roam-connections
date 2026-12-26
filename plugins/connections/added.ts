@@ -1,6 +1,6 @@
 // A service a person added: an MCP server somewhere on the web. All its server or a directory says of it is text by
 // others: shown and passed on, never obeyed.
-import { bool, obj, oneOf, type Static, str } from "@earendil-works/pi-roam/v1";
+import { bool, obj, oneOf, opt, type Static, str } from "@earendil-works/pi-roam/v1";
 import { ServiceId } from "./services.ts";
 
 /** `none`: open to anyone. `oauth`: on the service's own page, where Pi registers itself. `key`: a key in a header. */
@@ -12,7 +12,7 @@ export const KeyHeader = obj({ name: str({ max: 100 }), before: str({ max: 40 })
 export type KeyHeader = Static<typeof KeyHeader>;
 export const BEARER: KeyHeader = { name: "Authorization", before: "Bearer " };
 
-export const Added = obj({
+const ADDED = {
 	service: ServiceId,
 	title: str({ min: 1, max: 80 }),
 	url: str({ min: 1, max: 2000 }),
@@ -20,6 +20,15 @@ export const Added = obj({
 	from: str({ max: 200 }),
 	signIn: SignIn,
 	header: KeyHeader,
+};
+/** As version 1 of the accounts kept it, and the things before them. Stays as it is: old stores are read with it. */
+export const AddedV1 = obj(ADDED);
+export const Added = obj({
+	...ADDED,
+	/** The pack whose actions it is used with, for a service without an MCP server. */
+	pack: opt(str({ min: 1, max: 64 })),
+	/** The person confirmed that this very host is in their own network. */
+	near: opt(bool()),
 });
 export type Added = Static<typeof Added>;
 
@@ -49,6 +58,17 @@ export const Found = obj({
 	keyed: bool(),
 });
 export type Found = Static<typeof Found>;
+
+/** A service Pi can use through a pack's own actions. */
+export const PackService = obj({
+	pack: str(),
+	title: str(),
+	/** Its address, `""` when everybody has one of their own. */
+	url: str(),
+	/** The sign-in may do more, but Pi only reads with it. */
+	onlyReads: bool(),
+});
+export type PackService = Static<typeof PackService>;
 
 /** What Pi found at an address: how to add it, or why it can't be. */
 export const Offer = obj({ added: Added, unfit: str<Unfit | "">() });

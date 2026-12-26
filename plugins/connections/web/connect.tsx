@@ -1,5 +1,5 @@
 // Connecting one account: who may use it comes first, then the service's own sign-in.
-import { Button, Input, Radio } from "@earendil-works/elanor-react";
+import { Button, Checkbox, Input, Radio } from "@earendil-works/elanor-react";
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useId, useState } from "react";
 import { type Added, hostOf } from "../added.ts";
@@ -46,12 +46,16 @@ export function ConnectPage({
 	const words = useServiceWords();
 	const heading = useId();
 	const already = useId();
+	const nearId = useId();
+	const onlyReads = connecting.services?.some(({ onlyReads, pack }) => onlyReads && pack === added?.pack);
 	const open = (places ?? []).filter(({ mayShare }) => mayShare);
 	const is = (wanted: Wanted) => wanted.service === service && (!wanted.again || added !== undefined);
 	const failed = connecting.problem && is(connecting.problem) ? connecting.problem : undefined;
 	const [shared, setShared] = useState(failed !== undefined && failed.at.kind !== "mine");
 	const [chosen, setChosen] = useState<Place>();
 	const [key, setKey] = useState("");
+	/** The person's word that the address is in their own network. */
+	const [near, setNear] = useState(false);
 	const { by, title } = words(service, added);
 	const place = chosen ?? open.find(({ workspace }) => workspace === start) ?? open[0];
 	const at = !shared ? MINE : place ? atPlace(place, t("pageTitle")) : undefined;
@@ -84,6 +88,17 @@ export function ConnectPage({
 				</span>
 			</div>
 			{added ? <Facts added={added} /> : null}
+			{added?.near ? (
+				<label className={styles.choice} htmlFor={nearId}>
+					<Checkbox.Root checked={near} disabled={busy} id={nearId} onCheckedChange={(on) => setNear(on === true)}>
+						<Checkbox.Indicator />
+					</Checkbox.Root>
+					<span className={styles.words}>
+						<span>{t("nearTitle", hostOf(added.url))}</span>
+						<span className={styles.quiet}>{t("nearLine")}</span>
+					</span>
+				</label>
+			) : null}
 			<section className={styles.section}>
 				<h4 id={heading}>{t("whoMayUse")}</h4>
 				<Radio.Group
@@ -135,6 +150,7 @@ export function ConnectPage({
 						type="password"
 						value={key}
 					/>
+					{onlyReads ? <p>{t("onlyReads", title)}</p> : null}
 					<p className={styles.quiet}>{t("keyLine", added?.header.name ?? "")}</p>
 				</div>
 			) : null}
@@ -146,7 +162,7 @@ export function ConnectPage({
 						{t("cancel")}
 					</Button>
 					<Button
-						disabled={!at || (signIn === "key" && key.trim() === "")}
+						disabled={!at || (added?.near === true && !near) || (signIn === "key" && key.trim() === "")}
 						hierarchy="primary"
 						onClick={() => {
 							if (!at) return;
@@ -183,7 +199,7 @@ function Choice({ line, title, value }: { readonly line: string; readonly title:
 }
 
 /** All a directory or a server says is text by others: the server's real address stands beside it. */
-function Facts({ added: { from, title, url } }: { readonly added: Added }) {
+function Facts({ added: { from, pack, title, url } }: { readonly added: Added }) {
 	const { t } = useMessages(messages);
 	return (
 		<dl className={styles.facts}>
@@ -192,7 +208,7 @@ function Facts({ added: { from, title, url } }: { readonly added: Added }) {
 			<dt>{t("factServer")}</dt>
 			<dd>{hostOf(url) || url}</dd>
 			<dt>{t("factFrom")}</dt>
-			<dd>{from ? t("fromDirectory", from) : t("fromAddress")}</dd>
+			<dd>{pack ? t("fromPack", pack) : from ? t("fromDirectory", from) : t("fromAddress")}</dd>
 		</dl>
 	);
 }
