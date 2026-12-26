@@ -16,7 +16,8 @@ import {
 	withAbortSignal,
 } from "@earendil-works/pi-roam/v1";
 import { CredentialSignIn } from "@earendil-works/pi-roam/v1/auth";
-import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
+import { FileVaultKind } from "@earendil-works/pi-roam/v1/secrets";
+import { makeThing, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
 import {
 	owner as machineOwner,
 	type PagePerson,
@@ -261,6 +262,9 @@ describe("added, on a real server", () => {
 		t = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER] }, context);
 		owner = await machineOwner(t, context);
 		await t.host.root(async (ctx) => {
+			// A Pi started for the first time makes its vault a moment later.
+			const vault = await ctx.get(OneThing, { kind: FileVaultKind.name });
+			await until(vault.thing, (id) => id !== "", within("the vault", ctx));
 			const things = await ctx.get(Things, {});
 			place = await things.pi({}, ctx);
 			const by = { kind: "person", person: owner.person } as const;

@@ -308,10 +308,12 @@ describe("posting, on a real server", () => {
 		const { data } = entries.find(({ kind }) => kind === "wizards.connections.result") as unknown as { data: View };
 		assert.equal(data.items[0]!.link, "https://www.linkedin.com/feed/update/urn:li:share:77/");
 
-		web.access.clear();
 		const late = await chat(owner, false, code);
 		await says(owner, late);
-		await yes(await askedOf(owner));
+		const last = await askedOf(owner);
+		// Only now: an agent isn't offered the tool once Pi knows that the sign-in has run out.
+		web.access.clear();
+		await yes(last);
 		assert.match(await told(late, owner), /sign in again/);
 		await account(({ status }) => status !== "connected");
 		assert.equal(web.hits.filter(({ path }) => path === "/rest/posts").length, 1);
