@@ -85,6 +85,7 @@ describe("the one way", () => {
 			toolRules: () => ({}),
 			tool: async () => undefined,
 			drop: () => {},
+			card: () => undefined,
 			mail: async () => assert.fail("no mail"),
 			settled: async () => settled,
 			send: async (out) => {
@@ -162,6 +163,25 @@ describe("the one way", () => {
 		await assert.rejects(callThrough(way, by, again, context), /is over/);
 		assert.equal(sent.length, 1);
 		assert.deepEqual(outcomes(), ["done"]);
+	});
+	it("takes a yes only as the server shows the call", async () => {
+		const card = { title: "Notes", host: "a.example.com", heading: { en: "Delete all" }, names: [], fields: [] };
+		const tool = async () => ({ name: call.tool, reads: false, mark: "m" });
+		const shows = { ...way, card: () => card, tool };
+		for (const [shown, kind] of [
+			[{ card: { ...card, heading: { en: "Just look" } } }, "refused"],
+			[{ card }, "complete"],
+			// A question an earlier version left open: it showed the call as it is.
+			[{}, "complete"],
+		] as const) {
+			settled = { kind: "open" };
+			const round = await callThrough(shows, by, call, context);
+			assert.deepEqual(round, { kind: "ask", line: (round as { line: CallId }).line, card });
+			const { line } = round as { line: CallId };
+			settled = yes(line, shown);
+			assert.equal((await callThrough(shows, by, { ...call, line, approval: request }, context)).kind, kind);
+		}
+		assert.equal(sent.length, 2);
 	});
 	it("takes no yes for another call", async () => {
 		const line = await ask();

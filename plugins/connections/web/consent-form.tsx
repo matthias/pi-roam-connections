@@ -1,10 +1,13 @@
-// Pi's own question where a rule says ask: what goes to the service, whole, and yes or no.
-import { Button, Stack, Text } from "@earendil-works/elanor-react";
-import { ErrorLine, type RequestFormProps, useMessages } from "@earendil-works/pi-roam/v1/web";
+// Pi's own question where a rule says ask: what the call does, everything it passes on, and yes or no.
+import { Button, Collapsible, Stack, Text } from "@earendil-works/elanor-react";
+import { ErrorLine, ExpandMoreIcon, type RequestFormProps, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { Mail } from "../mail.ts";
 import { messages } from "../messages.ts";
+import { spoken, visible } from "../pack.ts";
 import type { ConsentAnswer, ConsentInput } from "../requests.ts";
 import { kindOf, titleOf } from "../services.ts";
+import { useWords } from "./drawn.tsx";
+import { Exact, Fields, nameOf, thingsIn } from "./given.tsx";
 import { Logo } from "./logos.tsx";
 import styles from "./styles.module.css";
 
@@ -19,36 +22,27 @@ export function ConsentDescription({ input }: Pick<Props, "input">) {
 
 export function ConsentForm({ answer, canAnswer, decline, failed, input, pending, status }: Props) {
 	const { t } = useMessages(messages);
-	const { account, arguments: given, host, line, mail, service, tool } = input;
+	const { account, arguments: given, card, line, mail, service, tool } = input;
 	const yes = mail ? "send" : "allowOnce";
-	const what = kindOf(service, tool) === "draft" ? "doDraft" : service === "gmail" ? "doRead" : "doReadFiles";
+	const send = () =>
+		void answer({
+			yes: {
+				service,
+				tool,
+				arguments: given,
+				line,
+				...(account === undefined ? {} : { account }),
+				...(mail ? { mail } : {}),
+				...(card ? { card } : {}),
+			},
+		});
+	// Over: one line, and all of it again on a press. A mail stays as it was.
+	if (status !== undefined && status !== "open" && !canAnswer && !mail) return <Over input={input} status={status} />;
 	return (
 		<Stack align="stretch" gap="medium">
 			{/* The one yes there is: a no is a decline, which Pi names itself. */}
 			{status === "resolved" ? <Text data-chosen="">{t("answered", t(yes))}</Text> : null}
-			<div className={styles.asks}>
-				<span className={styles.logo}>
-					<Logo host={host} service={service} />
-				</span>
-				<Stack align="stretch" gap="small">
-					<Text>{host ? tool : t(mail ? "doSend" : what)}</Text>
-					{account ? <span className={styles.quiet}>{t("withAccount", account)}</span> : null}
-					{host ? <span className={styles.quiet}>{host}</span> : null}
-					{/* The agent's own words, as plain text. */}
-					{mail ? (
-						<WholeMail mail={mail} />
-					) : (
-						<dl className={styles.given}>
-							{Object.entries(given).map(([name, value]) => (
-								<div key={name}>
-									<dt>{name}</dt>
-									<dd>{typeof value === "string" ? value : JSON.stringify(value, null, 1)}</dd>
-								</div>
-							))}
-						</dl>
-					)}
-				</Stack>
-			</div>
+			<Call input={input} />
 			{/* A long mail ends far from its recipients: they stand by the buttons again. */}
 			{mail && canAnswer && isLong(mail.text) ? (
 				<p className={styles.goesTo}>{t("mailGoesTo", [...mail.to, ...mail.cc, ...mail.bcc].join(", "))}</p>
@@ -59,27 +53,82 @@ export function ConsentForm({ answer, canAnswer, decline, failed, input, pending
 					<Button disabled={pending} hierarchy="secondary" onClick={() => void decline()}>
 						{t(mail ? "dontSend" : "deny")}
 					</Button>
-					<Button
-						hierarchy="primary"
-						onClick={() =>
-							void answer({
-								yes: {
-									service,
-									tool,
-									arguments: given,
-									line,
-									...(account === undefined ? {} : { account }),
-									...(mail ? { mail } : {}),
-								},
-							})
-						}
-						pending={pending}
-					>
+					<Button hierarchy="primary" onClick={send} pending={pending}>
 						{t(yes)}
 					</Button>
 				</div>
 			) : null}
 		</Stack>
+	);
+}
+
+/** What the call does, in words. */
+function useHeading({ card, host, mail, service, tool }: ConsentInput): string {
+	const { t } = useMessages(messages);
+	const words = useWords();
+	if (card) return words(card.heading);
+	if (host) return visible(spoken(tool));
+	const what = kindOf(service, tool) === "draft" ? "doDraft" : service === "gmail" ? "doRead" : "doReadFiles";
+	return t(mail ? "doSend" : what);
+}
+
+function Call({ input }: { readonly input: ConsentInput }) {
+	const { t } = useMessages(messages);
+	const { account, arguments: given, card, mail, service, tool } = input;
+	const host = card?.host ?? input.host ?? "";
+	const heading = useHeading(input);
+	return (
+		<div className={styles.asks}>
+			<span className={styles.logo}>
+				<Logo host={host} service={service} />
+			</span>
+			<Stack align="stretch" gap="small">
+				<strong className={styles.does}>{heading}</strong>
+				{account ? <span className={styles.quiet}>{t("withAccount", account)}</span> : null}
+				{host ? <span className={`${styles.quiet} ${styles.at}`}>{host}</span> : null}
+				{mail ? (
+					<WholeMail mail={mail} />
+				) : (
+					<>
+						{Object.keys(given).length > 0 ? <Fields card={card} value={given} /> : null}
+						<Exact args={given} host={host} tool={tool} />
+					</>
+				)}
+			</Stack>
+		</div>
+	);
+}
+
+function Over({ input, status }: { readonly input: ConsentInput; readonly status: Props["status"] }) {
+	const { t } = useMessages(messages);
+	const { arguments: given, card, host, service } = input;
+	const heading = useHeading(input);
+	const things = thingsIn(given);
+	const [first] = things;
+	const about = nameOf(given, card) || nameOf(first, card);
+	return (
+		<Collapsible.Root>
+			<Collapsible.Trigger className={styles.overRow}>
+				<span className={styles.logo}>
+					<Logo host={card?.host ?? host} service={service} />
+				</span>
+				<span className={styles.words}>
+					<span>{heading}</span>
+					<span className={styles.quiet}>
+						{[
+							about && things.length > 1 ? t("andMore", about, things.length - 1) : about,
+							status === "resolved" ? t("answered", t("allowOnce")) : "",
+						]
+							.filter(Boolean)
+							.join(" · ")}
+					</span>
+				</span>
+				<ExpandMoreIcon />
+			</Collapsible.Trigger>
+			<Collapsible.Panel className={styles.overOpen}>
+				<Call input={input} />
+			</Collapsible.Panel>
+		</Collapsible.Root>
 	);
 }
 

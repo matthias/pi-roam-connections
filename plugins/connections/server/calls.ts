@@ -13,6 +13,7 @@ import {
 import type { AccountId, CallId, Line, Outcome } from "../activity.ts";
 import type { CallArgs, Caller, CallRound, ConnectionsId, ServiceRound } from "../contract.ts";
 import type { Mail } from "../mail.ts";
+import type { Card } from "../pack.ts";
 import { same } from "../requests.ts";
 import {
 	type ActionKind,
@@ -60,6 +61,8 @@ export interface Way {
 	): Promise<ServiceRound>;
 	/** The mail a call would send now. It only reads, and throws where a person couldn't see all of it. */
 	mail(call: CallArgs, read: Read, context: Context): Promise<Mail>;
+	/** How a person is shown a call of an added service. */
+	card(call: CallArgs): Card | undefined;
 	/** Lets go of a call that waits at the service for an answer that won't come. */
 	drop(line: CallId): void;
 }
@@ -80,16 +83,21 @@ const isFrom = (settled: Settled, owner: PersonId | ""): boolean =>
 		settled.answers.length > 0 &&
 		settled.answers.every(({ person }) => person === owner));
 
-/** Whether what a person said yes to is this very call. */
+/** Whether what a person said yes to is this very call, shown as it is or as the server shows it now. */
 const isYes = (
 	settled: Settled,
 	line: CallId,
 	{ arguments: args, service, tool }: CallArgs,
 	account: string,
 	mail?: Mail,
-): boolean =>
-	settled.kind === "resolved" &&
-	same(settled.result) === same({ yes: { service, account, tool, arguments: args, line, ...(mail ? { mail } : {}) } });
+	card?: Card,
+): boolean => {
+	if (settled.kind !== "resolved") return false;
+	const whole = { service, account, tool, arguments: args, line, ...(mail ? { mail } : {}) };
+	return [{ yes: whole }, ...(card ? [{ yes: { ...whole, card } }] : [])].some(
+		(yes) => same(settled.result) === same(yes),
+	);
+};
 
 const OTHERS: Decision = { rule: "never", by: "others" };
 
@@ -227,14 +235,16 @@ export async function callThrough(way: Way, by: Caller, call: CallArgs, context:
 		}
 	}
 	let approved = known?.approved ?? false;
+	const card = added ? way.card(call) : undefined;
+	const shown = { ...(mail ? { mail } : {}), ...(card ? { card } : {}) };
 	if (decision.rule === "ask" && !approved) {
 		if (!call.approval) {
 			if (known?.outcome !== "asked") await mark("asked");
-			return { kind: "ask", line, ...(mail ? { mail } : {}) };
+			return { kind: "ask", line, ...shown };
 		}
 		const settled = await way.settled(call.approval, context);
-		if (settled.kind === "open") return { kind: "ask", line, ...(mail ? { mail } : {}) };
-		if (!isYes(settled, line, call, way.name, mail) || !isFrom(settled, way.owner)) {
+		if (settled.kind === "open") return { kind: "ask", line, ...shown };
+		if (!isYes(settled, line, call, way.name, mail, card) || !isFrom(settled, way.owner)) {
 			const why = settled.kind === "declined" ? "declined" : "unanswered";
 			await mark(why);
 			return { kind: "refused", why };

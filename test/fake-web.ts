@@ -39,6 +39,8 @@ export class FakeWeb {
 	/** What tools were called with, and what the person answered the service. */
 	readonly calls: Json[] = [];
 	readonly answers: unknown[] = [];
+	/** What a tool gives back as JSON in a text, as most services do. */
+	results: Json = {};
 	tools: Json[] = [tool("find", READS), tool("change")];
 	/** What the directory finds, or an answer it shouldn't give. */
 	found: unknown = { results: [] };
@@ -96,6 +98,7 @@ export class FakeWeb {
 				if (this.directoryDown) return void response.writeHead(503).end("down");
 				if (pathname === "/api/search") return json(this.found);
 				return json({ surfaces: [{ type: "mcp", url: "https://open.example.com/mcp", name: "Open MCP" }] });
+			case "mcp.notion.com":
 			case "open.example.com":
 				return pathname === "/mcp" ? this.#mcp(body, response, json) : json({}, 404);
 			case "key.example.com":
@@ -179,7 +182,8 @@ export class FakeWeb {
 		if (method !== "tools/call") return json({ jsonrpc: "2.0", id, error: { code: -32601, message: "No" } });
 		this.calls.push({ name: params.name, arguments: params.arguments });
 		const done = (words: string) => answer({ content: [{ type: "text", text: words }] });
-		if (params.name !== "change") return json(done("found it"));
+		const known = this.results[String(params.name)];
+		if (params.name !== "change") return json(done(known === undefined ? "found it" : JSON.stringify(known)));
 		// Asks while the call is out, on the call's own stream.
 		response.writeHead(200, { "content-type": "text/event-stream" });
 		const send = (value: unknown) => response.write(`event: message\ndata: ${JSON.stringify(value)}\n\n`);

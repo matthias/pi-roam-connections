@@ -15,6 +15,8 @@ import {
 import { OneThing, RequestOutcomeOf } from "@earendil-works/pi-roam/v1/server";
 import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
 import { AccountId, type CallId } from "../activity.ts";
+import { hostOf } from "../added.ts";
+import { Packs } from "../contract.server.ts";
 import {
 	CallArgs,
 	Caller,
@@ -41,6 +43,7 @@ import { Log } from "./log.ts";
 import { callTool, GoogleError, listTools, Unauthorized } from "./mcp.ts";
 import type { AddedCredential } from "./oauth.ts";
 import { OpenCalls } from "./open-calls.ts";
+import { cardOf, infoOf, type Pack, under, viewOf } from "./packs.ts";
 import { type Credential, PROVIDERS } from "./providers.ts";
 
 type FacetHost = Parameters<typeof contribute>[0];
@@ -54,9 +57,13 @@ export const Accounts = connectionsPlugin.local("link", {
 		/** The one way to a service (`calls.ts`). */
 		call: method(obj({ by: Caller, call: CallArgs }), CallRound),
 		reconnect: method(obj({ account: AccountId }), nul()),
+		/** The text of a pack's skill. */
+		skill: method(obj({ id: str() }), str()),
 		setToolRule: method(obj({ account: AccountId, tools: arr(str()), rule: Rule }), nul()),
 	},
 });
+
+const packed = (pack: Pack | undefined): Pick<Connection, "pack"> => (pack ? { pack: infoOf(pack) } : {});
 
 /** The most accounts one place, or all people together, are read with. */
 const MOST = 5000;
@@ -81,6 +88,8 @@ export function serveAccounts(host: FacetHost): void {
 		const thing = () => secretThing(place, personal.value);
 		const secrets = self.get(Secrets, {});
 		const log = self.get(Log, {});
+		const packs = self.registry(Packs);
+		const packOf = ({ added }: Pick<AccountRow, "added">) => (added ? packs.value.get(hostOf(added.url)) : undefined);
 		const addedCalls = new AddedCalls();
 		const openCalls = new OpenCalls();
 		const statuses = self.writable<{ readonly [account: AccountId]: Status }>({});
@@ -269,7 +278,8 @@ export function serveAccounts(host: FacetHost): void {
 			set(account, { status: "connecting", problem: "", tools: [] });
 			const current = () => !context.abortSignal?.aborted && wantedOf(account) === wanted;
 			try {
-				const tools = await listAdded(row.added, await opensOf(row, wanted), context.abortSignal);
+				const listed = await listAdded(row.added, await opensOf(row, wanted), context.abortSignal);
+				const tools = under(packOf(row), listed);
 				if (current()) set(account, { status: "connected", problem: "", tools });
 			} catch (error) {
 				if (!current()) return;
@@ -293,11 +303,13 @@ export function serveAccounts(host: FacetHost): void {
 			const one = row?.added;
 			const wanted = wantedOf(account);
 			if (!row || !one || !wanted) throw invalid("args", "connections: this service isn't connected");
-			const listed = (tools: ServiceTool[]) => {
+			const listed = (found: ServiceTool[]) => {
+				const tools = under(packOf(row), found);
 				const now = statusOf(account);
 				const marks = (all: readonly ServiceTool[]) => all.map((tool) => tool.mark).join();
 				if (wantedOf(account) === wanted && now?.status === "connected" && marks(now.tools) !== marks(tools))
 					set(account, { ...now, tools });
+				return tools;
 			};
 			try {
 				return await addedCalls.send(line, one, await opensOf(row, wanted), call, { mark, listed }, signal);
@@ -361,9 +373,10 @@ export function serveAccounts(host: FacetHost): void {
 					(account === undefined ? place !== PERSONAL && row.standard : row.account === account),
 			);
 		return {
-			connections: self.derive([rows, statuses], ([{ rows }, now]) =>
+			connections: self.derive([rows, statuses, packs], ([{ rows }, now, packs]) =>
 				rows.map(({ added, claimed, place: _place, since: _since, token: _token, ...row }) => ({
 					...row,
+					...packed(added ? packs.get(hostOf(added.url)) : undefined),
 					...(claimed ? (now[row.account] ?? OFF) : { ...OFF, status: "unclaimed" as const }),
 					...(added ? { added } : {}),
 				})),
@@ -433,6 +446,10 @@ export function serveAccounts(host: FacetHost): void {
 							const mail = mailIn(args, from);
 							return "draftId" in mail ? readDraft(mail.draftId, from, read) : mail;
 						},
+						card: ({ arguments: args, tool: name }) => {
+							const tool = statusOf(account)?.tools.find((one) => one.name === name);
+							return row.added && tool ? cardOf(row.added, packOf(row), tool, args) : undefined;
+						},
 						drop: (line) => addedCalls.drop(line),
 					},
 					by,
@@ -442,7 +459,16 @@ export function serveAccounts(host: FacetHost): void {
 				if (round.kind === "ask" || round.kind === "input") {
 					if (owner !== "" && live) openCalls.watch(round.line, by.session as SessionId, owner, live);
 				} else if (call.line) openCalls.over(call.line);
-				return round;
+				const view =
+					round.kind === "complete" && row.added
+						? viewOf(row.added, packOf(row), call.tool, round.result)
+						: undefined;
+				return view ? { ...round, view } : round;
+			},
+			skill: async ({ id }) => {
+				for (const row of rows.value.rows)
+					for (const skill of packOf(row)?.skills ?? []) if (skill.id === id) return skill.text;
+				throw invalid("args", "connections: no such skill here");
 			},
 			setToolRule: async ({ account, rule, tools }, ctx) => {
 				const row = rowOf(account);

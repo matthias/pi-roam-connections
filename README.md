@@ -57,13 +57,19 @@ Every tool of an added service starts with **Ask first**. **Allow** can be chose
 
 A service may ask a person something while its call is out. That call waits up to 15 minutes and doesn't survive a restart of Pi: the agent then has to call again.
 
+## Connector packs
+
+A pack makes a service better to work with. It gives the approval card its words, shows results in the chat with a link to the service, and brings skills that agents read when they work there. Notion comes with one; its page in **Connections** also has example prompts.
+
+Packs are data, without scripts or HTML. They can make rules stricter, never looser, and can't hide a field. How to write one, and what isn't built yet: `docs/connector-packs.md`.
+
 ## Rules and Activity
 
 Gmail and Drive have one rule per kind of action: **Allow**, **Ask first** or **Never**. Reading and drafts start as Allow. Sending starts as Never and can only be set to **Ask first**. Deleting and sharing aren't possible, whatever a rule says. No model takes part in the decision, a missing rule means no, and so does anything that goes wrong before the call goes out.
 
 Every account has its own rules and its own activity.
 
-With **Ask first**, a person sees the whole call in the conversation and the Inbox. Their yes counts for that call, once. Google may still ask its own question after that.
+With **Ask first**, a person sees the whole call in the conversation and the Inbox: what it does, the account, and every field in words. Several things, such as five pages, are a list to open one by one. **Show details** has the exact call. Their yes counts for that call, once. Google may still ask its own question after that.
 
 **Activity** lists the calls, the newest first: when, who, where, which action, the rule and how it ended. It never keeps what was in a call or an answer. Lines go after 90 days, and a service keeps about the last 500.
 
@@ -99,8 +105,11 @@ const round = await calls.call(
 - Check first that whoever you act for may use this connections thing. `Calls` can't know.
 - `limits` can only narrow the connection's rules; a kind it doesn't name is refused. The kind of every added service's tool is `tool`.
 - `complete` has the result, `refused` says why nothing was done. `unclear` means nobody knows whether a mail went out: never send it again without asking a person.
-- `ask` means a person has to allow it: raise a `ConsentRequest` (`@wizards/pi-roam-connections/requests`) with the service, the account's name as `account`, the tool, arguments, `line` and, for a mail, the round's `mail`, then send the same call with `line` and the request's id as `approval`.
+- `ask` means a person has to allow it: raise a `ConsentRequest` (`@wizards/pi-roam-connections/requests`) with the service, the account's name as `account`, the tool, arguments, `line` and the round's `card` and `mail` where it has them, then send the same call with `line` and the request's id as `approval`.
+- `view` beside `complete` is the result as a pack shows it, for the chat.
 - `input` means the service asks something: send the same call with `line` and `answers`, or without `answers` when nobody answered.
+
+A plugin can bring connector packs of its own through `Packs` (`@wizards/pi-roam-connections/contract.server`), see `docs/connector-packs.md`.
 
 ## Work on it
 

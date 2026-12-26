@@ -308,8 +308,8 @@ describe("added, on a real server", () => {
 			await (await ctx.get(Request, { request })).answer!({ answer: given(input) }, ctx);
 			return input;
 		});
-	const yes = ({ account, arguments: args, line, service, tool }: Record<string, JsonValue>) => ({
-		yes: { account: account!, arguments: args!, line: line!, service: service!, tool: tool! },
+	const yes = ({ account, arguments: args, card, line, service, tool }: Record<string, JsonValue>) => ({
+		yes: { account: account!, arguments: args!, card: card!, line: line!, service: service!, tool: tool! },
 	});
 	/** Signs in as the page does. `go` is what the person does on the service's page. */
 	const signIn = async (
@@ -358,6 +358,7 @@ describe("added, on a real server", () => {
 			[shown.title, shown.host, shown.tool, shown.arguments],
 			["Open", "open.example.com", "change", { what: "x" }],
 		);
+		assert.deepEqual((shown.card as { heading: unknown }).heading, { en: "Change" });
 		const second = await asked(first);
 		assert.equal((await activity((lines) => lines[0]?.outcome === "service")).length, 1);
 		const question = await answer(second, () => ({ choice: "ALLOW_ONCE" }));

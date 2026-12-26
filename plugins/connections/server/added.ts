@@ -85,11 +85,13 @@ export const wordsOf = (error: unknown): string => (error instanceof McpError ? 
 
 function toolOf(tool: Awaited<ReturnType<McpClient["listTools"]>>[number]): ServiceTool | undefined {
 	const { annotations, description = "", inputSchema, name } = tool;
+	const title = plain(tool.title ?? annotations?.title, 200);
 	const schema = JSON.stringify(inputSchema ?? {});
 	if (!/^[\w./:-]{1,128}$/.test(name) || name === "__proto__" || !isRecord(inputSchema) || schema.length > MOST_SCHEMA)
 		return undefined;
 	return {
 		name,
+		...(title ? { title } : {}),
 		description: description.slice(0, MOST_ABOUT),
 		inputSchema: inputSchema as Record<string, JsonValue>,
 		reads: annotations?.readOnlyHint === true && annotations.destructiveHint !== true,
@@ -238,8 +240,8 @@ export class AddedCalls {
 		added: Added,
 		opens: Opens,
 		{ answers, arguments: args, tool }: Pick<CallArgs, "answers" | "arguments" | "tool">,
-		/** The tool as it was decided on, and what to do with the list as it is now. */
-		{ mark, listed }: { readonly mark: string; listed(tools: ServiceTool[]): void },
+		/** The tool as it was decided on, and what the list as it is now comes to under the service's pack. */
+		{ mark, listed }: { readonly mark: string; listed(tools: ServiceTool[]): readonly ServiceTool[] },
 		signal?: AbortSignal,
 	): Promise<ServiceRound> {
 		let held = this.#held.get(line);
@@ -266,14 +268,13 @@ export class AddedCalls {
 		tool: string,
 		args: Record<string, unknown>,
 		mark: string,
-		listed: (tools: ServiceTool[]) => void,
+		listed: (tools: ServiceTool[]) => readonly ServiceTool[],
 	): Held {
 		const over = new AbortController();
 		const asked: Held["asked"] = new Map();
 		let count = 0;
 		const result = connected(added, opens, async (client) => {
-			const tools = await toolsOf(client, over.signal);
-			listed(tools);
+			const tools = listed(await toolsOf(client, over.signal));
 			if (mark === "" || tools.find(({ name }) => name === tool)?.mark !== mark) throw new ToolChanged();
 			client.setRequestHandler("elicitation/create", (params) => {
 				try {

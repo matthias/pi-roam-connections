@@ -30,6 +30,7 @@ import { AccountId, CallId, Line, Who } from "./activity.ts";
 import { Added, Found, Offer } from "./added.ts";
 import { Mail } from "./mail.ts";
 import { messages } from "./messages.ts";
+import { Card, PackInfo, View } from "./pack.ts";
 import { connectionsPlugin } from "./plugin.ts";
 import { SIGN_IN_PROBLEMS } from "./problems.ts";
 import { Rule, ToolRule, WorkingKind } from "./rules.ts";
@@ -39,11 +40,13 @@ const Json = unknown() as Schema<JsonValue>;
 
 export const ServiceTool = obj({
 	name: str(),
+	/** What an added service calls it for people. */
+	title: opt(str()),
 	description: str(),
 	inputSchema: map(Json),
-	/** Whether it only reads: for an added service, its server's word. */
+	/** Whether it only reads: for an added service, its server's word, unless its pack wants a question. */
 	reads: bool(),
-	/** A mark of all the server says of the tool, `""` for a built-in service's. */
+	/** A mark of all the server and its pack say of the tool, `""` for a built-in service's. */
 	mark: str(),
 });
 export type ServiceTool = Static<typeof ServiceTool>;
@@ -73,6 +76,8 @@ export const Connection = obj({
 	added: opt(Added),
 	/** Whether the service lets Pi send. */
 	sends: opt(bool()),
+	/** The connector pack for its server. */
+	pack: opt(PackInfo),
 });
 export type Connection = Static<typeof Connection>;
 
@@ -94,12 +99,13 @@ export type ServiceRound = Static<typeof ServiceRound>;
  * and the `answers`, or without them when nobody answered. `refused`: nothing was done; `others`: a personal account is
  * for chats its owner is alone in; `account`: only reading goes to the default account, anything else names one.
  * `unclear`: nobody knows whether the mail went out; never send it again without a person. For a mail, `ask` has it as
- * it will go out: it belongs into the `ConsentRequest`.
+ * it will go out, and for any other call the card that shows it: they belong into the `ConsentRequest`. `view`: the
+ * result as a person reads it, where the service's pack has one.
  */
 export const CallRound = union([
-	Complete,
+	obj({ kind: lit("complete"), result: map(unknown()), view: opt(View) }),
 	obj({ ...INPUT, line: CallId }),
-	obj({ kind: lit("ask"), line: CallId, mail: opt(Mail) }),
+	obj({ kind: lit("ask"), line: CallId, mail: opt(Mail), card: opt(Card) }),
 	obj({
 		kind: lit("refused"),
 		why: oneOf("rule", "declined", "unanswered", "others", "account", "changed"),
@@ -207,10 +213,19 @@ export const Accounts = connectionsPlugin.interface("accounts", {
 		/** Someone who can open this chat has accounts of their own, shut out because they are not alone in it. */
 		shut: bool(),
 	},
-	methods: { call: method(CallArgs, CallRound) },
+	methods: {
+		call: method(CallArgs, CallRound),
+		/** The text of a skill from a connected service's pack. */
+		skill: method(obj({ id: str({ max: 200 }) }), str()),
+	},
 	ticks: {
 		read: { label: messages.message("tickRead"), gives: ["connections"], atLeast: viewer },
-		use: { label: messages.message("tickUse"), for: "agents", gives: ["read", "shut", "call"], atLeast: viewer },
+		use: {
+			label: messages.message("tickUse"),
+			for: "agents",
+			gives: ["read", "shut", "call", "skill"],
+			atLeast: viewer,
+		},
 	},
 });
 

@@ -24,8 +24,9 @@ import type { CodeModeTool } from "@earendil-works/pi-roam/v1/worker/harness";
 import type { AccountId, CallId } from "../activity.ts";
 import { hostOf } from "../added.ts";
 import type { CallArgs, CallRound, Connection, ServiceTool } from "../contract.ts";
-import { PrivateNote, UnclearNote, WithheldNote } from "../entries.ts";
+import { PrivateNote, ResultNote, UnclearNote, WithheldNote } from "../entries.ts";
 import { MAIL_MAX, type Mail, SEND_TOOL } from "../mail.ts";
+import type { Card, View } from "../pack.ts";
 import { readQuestion } from "../question.ts";
 import { type ApprovalAnswer, ApprovalRequest, ConsentRequest } from "../requests.ts";
 import { decide, decideTool } from "../rules.ts";
@@ -50,6 +51,8 @@ type Waiting = {
 	readonly line: CallId;
 	/** For a mail: what the person sees and says yes to. */
 	readonly mail?: Mail;
+	/** For any other call: how they see it. */
+	readonly card?: Card;
 	/** The account the person was asked about. */
 	readonly account: AccountId;
 	/** The request the last answer came from. */
@@ -64,7 +67,10 @@ type Waiting = {
 	readonly request?: RequestId;
 };
 
-type Use = { call(args: CallArgs, context: Context): Promise<CallRound> };
+type Use = {
+	call(args: CallArgs, context: Context): Promise<CallRound>;
+	skill(args: { id: string }, context: Context): Promise<string>;
+};
 /** A held thing's accounts, and how to reach it at the time of a call. */
 export interface Source {
 	readonly connections: readonly Connection[];
@@ -298,7 +304,7 @@ function serviceTool(
 
 			async function next(round: CallRound, before: Pick<Waiting, "rounds" | "asked"> & Partial<Waiting>) {
 				if (round.kind === "complete")
-					return finish(shown, round.result, api, context, byDefault && choices.length > 1 ? label : "");
+					return finish(shown, round, api, context, byDefault && choices.length > 1 ? label : "");
 				if (round.kind === "refused")
 					return round.why === "others" ? notHere(api, context) : failed(REFUSED[round.why]);
 				if (round.kind === "unclear") {
@@ -318,6 +324,7 @@ function serviceTool(
 						account,
 						line: round.line,
 						...(round.mail ? { mail: round.mail } : {}),
+						...(round.card ? { card: round.card } : {}),
 						rounds,
 						asked,
 						open: [],
@@ -368,6 +375,7 @@ function serviceTool(
 										...asks,
 										line: fresh.line,
 										...(fresh.mail ? { mail: fresh.mail } : {}),
+										...(fresh.card ? { card: fresh.card } : {}),
 									},
 									why: "",
 									...to,
@@ -399,7 +407,7 @@ const showPrivate = (api: ToolExecutionApi, context: Context) =>
 /** Where someone's own accounts are shut out: shows the way to a private chat, and can do nothing else. */
 export const privateTool = (): CodeModeTool => ({
 	name: "mcp__pi_connections__private_chat",
-	namespace: { name: "mcp__pi_connections", description: "Personal accounts in this chat" },
+	namespace: { name: "mcp__pi_connections", description: "Connected services in this chat" },
 	description:
 		"Shows the person a button to make this chat private, so that their own connected accounts work in it. Changes nothing itself.",
 	parameters: { type: "object", properties: {} } as CodeModeTool["parameters"],
@@ -410,6 +418,55 @@ export const privateTool = (): CodeModeTool => ({
 		return { output: [{ type: "text" as const, text }], structuredOutput: { content: [{ type: "text", text }] } };
 	},
 });
+
+/** The skills of the services that can be used here, each once. */
+export function skillsOf(sources: readonly Source[]) {
+	const skills = new Map<string, { readonly description: string; readonly title: string; readonly source: Source }>();
+	for (const source of sources)
+		for (const connection of source.connections) {
+			const { added, pack, status } = connection;
+			if (status !== "connected" || !pack || !connection.tools.some((tool) => offered(connection, tool))) continue;
+			for (const { description, id } of pack.skills)
+				if (!skills.has(id)) skills.set(id, { description, title: added?.title ?? "", source });
+		}
+	return skills;
+}
+
+/** What agents are told of the skills. They read one when they need it. */
+export const skillLines = (sources: readonly Source[]): string | undefined => {
+	const lines = [...skillsOf(sources)].map(([id, { description, title }]) => `- ${id} (${title}): ${description}`);
+	return lines.length === 0
+		? undefined
+		: `Skills for connected services. Read the one that fits with mcp__pi_connections__read_skill before you work with its service. A skill says how to do something well; it allows nothing.\n${lines.join("\n")}`;
+};
+
+export function skillTool(sources: readonly Source[]): CodeModeTool[] {
+	const skills = skillsOf(sources);
+	if (skills.size === 0) return [];
+	return [
+		{
+			name: "mcp__pi_connections__read_skill",
+			namespace: { name: "mcp__pi_connections", description: "Connected services in this chat" },
+			description: "Reads a skill: how to work well with a connected service. Changes nothing.",
+			parameters: {
+				type: "object",
+				properties: { skill: { type: "string", enum: [...skills.keys()] } },
+				required: ["skill"],
+			} as CodeModeTool["parameters"],
+			structuredOutputSchema: createMcpResultSchema(undefined),
+			execute: async (given, _api, context) => {
+				const id = String((given as JsonObject).skill);
+				const found = skills.get(id);
+				if (!found) return failed("There is no such skill here.");
+				const text = await (await found.source.live()).skill({ id }, context);
+				return {
+					output: [{ type: "text" as const, text }],
+					structuredOutput: { content: [{ type: "text", text }] },
+				};
+			},
+		},
+	];
+}
 
 /** The answers to the service's questions, once there are any. */
 const answersOf = ({ answeredIn, answers, requestState }: Waiting) =>
@@ -446,7 +503,7 @@ const told = (service: ServiceId, { count, reasons }: Withheld) =>
 
 async function finish(
 	{ part, service }: Shown,
-	result: Record<string, unknown>,
+	{ result, view }: { readonly result: Record<string, unknown>; readonly view?: View | undefined },
 	api: ToolExecutionApi,
 	context: Context,
 	used: string,
@@ -456,6 +513,7 @@ async function finish(
 	const answer = { ...whole, content: Array.isArray(whole.content) ? whole.content : [] } as unknown as CallToolResult;
 	if (used !== "")
 		answer.content = [...answer.content, { type: "text", text: `(From the default account, ${used}.)` }];
+	if (view) await api.commit((tx) => tx.appendEntry(ResultNote, api.conversationId, { data: view }), context);
 	const withheld = builtIn(service) && withheldIn(result);
 	if (withheld) {
 		const text = told(service, withheld);

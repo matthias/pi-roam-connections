@@ -1,0 +1,161 @@
+// What a call passes on, as a person reads it: every field, in its pack's order and words, the ones nobody knows under
+// their own names. Several things of a kind stand as a list, each to be opened.
+import { Collapsible } from "@earendil-works/elanor-react";
+import { CodeText, ExpandMoreIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { isRecord } from "../json.ts";
+import { messages } from "../messages.ts";
+import { at, type Card, spoken, visible } from "../pack.ts";
+import { Drawn, useWords } from "./drawn.tsx";
+import styles from "./styles.module.css";
+
+type Of = { readonly card: Card | undefined };
+
+/** What the thing is called, by the first of its card's names that it has. */
+export function nameOf(value: unknown, card: Card | undefined): string {
+	for (const path of card?.names ?? []) {
+		const found = at(value, path)[0];
+		if (typeof found === "string" && found.trim() !== "") return visible(found.replace(/\s+/g, " ").trim());
+	}
+	return "";
+}
+const isEmpty = (value: unknown) =>
+	value === null ||
+	value === undefined ||
+	value === "" ||
+	(Array.isArray(value) ? value.length === 0 : isRecord(value) && Object.keys(value).length === 0);
+
+/** The one list of things in a call, if that is what it is about. */
+export const thingsIn = (args: Readonly<Record<string, unknown>>): readonly unknown[] =>
+	Object.values(args).find((value): value is unknown[] => Array.isArray(value) && value.some(isRecord)) ?? [];
+
+export function Fields({
+	card,
+	path = "",
+	value,
+}: Of & { readonly path?: string; readonly value: Readonly<Record<string, unknown>> }) {
+	const words = useWords();
+	const fields = card?.fields ?? [];
+	const rows = Object.entries(value).map(([name, inner]) => {
+		const { here, place, said } = named(path, name);
+		return { ...lone({ here, inner, said }), name, place: place < 0 ? fields.length : place };
+	});
+	function named(from: string, name: string) {
+		// A name with a dot in it can't be told from a path: it has no words of a pack.
+		const here = name.includes(".") || from === "?" ? "?" : from === "" ? name : `${from}.${name}`;
+		const place = fields.findIndex((field) => field.path === here);
+		const label = fields[place]?.label;
+		return { here, place, said: label ? words(label) : visible(spoken(name)) };
+	}
+	/** Something that holds one thing alone stands in one row with it, both names before it. */
+	function lone(row: { here: string; inner: unknown; said: string }): typeof row {
+		const [only, ...more] = isRecord(row.inner) ? Object.entries(row.inner) : [];
+		if (!only || more.length > 0) return row;
+		const { here, said } = named(row.here, only[0]);
+		return lone({ here, inner: only[1], said: `${row.said} · ${said}` });
+	}
+	return (
+		<dl className={styles.fields}>
+			{rows
+				.sort((a, b) => a.place - b.place)
+				.map(({ here, inner, name, said }) => (
+					<div data-field={name} key={name}>
+						<dt>{said}</dt>
+						<dd>
+							<Value card={card} path={here} value={inner} />
+						</dd>
+					</div>
+				))}
+		</dl>
+	);
+}
+
+function Value({ card, path, value }: Of & { readonly path: string; readonly value: unknown }) {
+	const { t } = useMessages(messages);
+	const words = useWords();
+	const field = card?.fields.find((one) => one.path === path);
+	if (isEmpty(value)) return <span className={styles.none}>{t("empty")}</span>;
+	if (typeof value === "boolean") return t(value ? "yes" : "no");
+	if (typeof value === "string") {
+		const said = field?.values && Object.hasOwn(field.values, value) ? field.values[value] : undefined;
+		if (!said) {
+			// Without a card, as for a mail's draft, nobody said that the text could be Markdown.
+			return <Drawn as={card ? field?.as : "text"} text={value} />;
+		}
+		return (
+			<>
+				{words(said)} <span className={styles.none}>{visible(value)}</span>
+			</>
+		);
+	}
+	if (Array.isArray(value)) {
+		if (value.length === 1) return <Value card={card} path={path} value={value[0]} />;
+		return (
+			<ul className={value.some(isRecord) ? styles.things : styles.values}>
+				{value.map((one, place) => (
+					// biome-ignore lint/suspicious/noArrayIndexKey: what a call passes on never changes
+					<li key={place}>
+						{isRecord(one) ? (
+							<Thing card={card} number={place + 1} path={path} value={one} />
+						) : (
+							<Value card={card} path={path} value={one} />
+						)}
+					</li>
+				))}
+			</ul>
+		);
+	}
+	if (isRecord(value)) return <Fields card={card} path={path} value={value} />;
+	return String(value);
+}
+
+function Thing({
+	card,
+	number,
+	path,
+	value,
+}: Of & { readonly number: number; readonly path: string; readonly value: Record<string, unknown> }) {
+	const { t } = useMessages(messages);
+	return (
+		<Collapsible.Root>
+			<Collapsible.Trigger className={styles.thing}>
+				<span className={styles.thingName}>{nameOf(value, card) || t("item", number)}</span>
+				<ExpandMoreIcon />
+			</Collapsible.Trigger>
+			<Collapsible.Panel className={styles.thingOpen}>
+				<Fields card={card} path={path} value={value} />
+			</Collapsible.Panel>
+		</Collapsible.Root>
+	);
+}
+
+/** The call as it goes out, to the letter. What can't be seen is written as JSON writes it. */
+export function Exact({
+	args,
+	host,
+	tool,
+}: {
+	readonly args: Readonly<Record<string, unknown>>;
+	readonly host: string;
+	readonly tool: string;
+}) {
+	const { t } = useMessages(messages);
+	const code = JSON.stringify(args, null, 2).replace(/[^\P{C}\n]|\p{Zl}|\p{Zp}/gu, (one) =>
+		one
+			.split("")
+			.map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`)
+			.join(""),
+	);
+	return (
+		<Collapsible.Root>
+			<Collapsible.Trigger className={styles.advanced}>
+				{t("details")} <ExpandMoreIcon />
+			</Collapsible.Trigger>
+			<Collapsible.Panel>
+				<p className={styles.quiet}>{[tool, host].filter(Boolean).join(" · ")}</p>
+				<pre className={styles.exact}>
+					<CodeText code={code} language="json" />
+				</pre>
+			</Collapsible.Panel>
+		</Collapsible.Root>
+	);
+}

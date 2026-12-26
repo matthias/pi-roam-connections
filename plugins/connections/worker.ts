@@ -2,7 +2,7 @@ import { defineFacet, withTicks } from "@earendil-works/pi-roam/v1";
 import { againAll, againWhen, thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import { Accounts, ConnectionsKind, PersonalKind } from "./contract.ts";
 import { Authors } from "./worker/authors.ts";
-import { privateTool, type Source, serviceTools } from "./worker/tools.ts";
+import { privateTool, type Source, serviceTools, skillLines, skillTool } from "./worker/tools.ts";
 
 export default defineFacet((_host, self) => {
 	const authors = new Authors();
@@ -20,28 +20,27 @@ export default defineFacet((_host, self) => {
 		});
 		if (held.length === 0) return {};
 		const shut = held.some(({ use }) => use.shut.value);
+		const sources = () =>
+			held.map(
+				({ ref, use }): Source => ({
+					connections: use.connections.value,
+					authors,
+					live: async () => {
+						const now = ref.state.value.kind === "live" ? withTicks(ref, "use") : undefined;
+						if (!now) throw new Error("This connection is no longer available here");
+						return now;
+					},
+				}),
+			);
+		const now = sources();
 		return {
-			tools: [
-				...(shut ? [privateTool()] : []),
-				...serviceTools(
-					held.map(
-						({ ref, use }): Source => ({
-							connections: use.connections.value,
-							authors,
-							live: async () => {
-								const now = ref.state.value.kind === "live" ? withTicks(ref, "use") : undefined;
-								if (!now) throw new Error("This connection is no longer available here");
-								return now;
-							},
-						}),
-					),
-				),
-			],
+			tools: [...(shut ? [privateTool()] : []), ...skillTool(now), ...serviceTools(now)],
 			prompt: [
 				{
 					key: "connections-shut",
 					render: () => (held.some(({ use }) => use.shut.value) ? SHUT : undefined),
 				},
+				{ key: "connections-skills", render: () => skillLines(sources()) },
 			],
 			again: againAll(
 				...held.map(({ use }) =>

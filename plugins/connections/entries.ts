@@ -1,3 +1,4 @@
+import type { View } from "./pack.ts";
 import { connectionsPlugin } from "./plugin.ts";
 import type { ServiceId } from "./services.ts";
 
@@ -13,3 +14,6 @@ export const UnclearNote = connectionsPlugin.entry<{ readonly service: ServiceId
 
 /** Says that personal accounts need a private chat, with Pi's own Share a press away. Names nobody. */
 export const PrivateNote = connectionsPlugin.entry<Record<string, never>>("private");
+
+/** Shows what a service gave back, as its pack draws it. The agent has the whole answer. */
+export const ResultNote = connectionsPlugin.entry<View>("result");

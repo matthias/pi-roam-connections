@@ -13,7 +13,9 @@ import { OneThing, PersonsRemoved, serveRequestTypes, thingServer } from "@earen
 import { CredentialFlows } from "@earendil-works/pi-roam/v1/server/auth";
 import { SessionRemoved } from "@earendil-works/pi-roam/v1/server/sessions";
 import { type AccountId, KEPT_LINES } from "./activity.ts";
+import { Packs } from "./contract.server.ts";
 import { ConnectionsKind, Mine, PersonalKind } from "./contract.ts";
+import { PACKS } from "./packs/files.ts";
 import { connectionsPlugin } from "./plugin.ts";
 import { ApprovalRequest, ConsentRequest } from "./requests.ts";
 import { decide } from "./rules.ts";
@@ -23,6 +25,7 @@ import { Book, PERSONAL, type PlaceId, serveBook } from "./server/book.ts";
 import { EARLIER, serveEarlier } from "./server/earlier.ts";
 import { Log, serveLog } from "./server/log.ts";
 import { clientOf, managing } from "./server/manage.ts";
+import { byHost } from "./server/packs.ts";
 import { copySecret, dropSecrets, Loosened, serveSecrets } from "./server/secret.ts";
 import { connectSignIn } from "./server/sign-in.ts";
 import { mayEdit, SignIns, serveSignIns } from "./server/sign-ins.ts";
@@ -32,6 +35,8 @@ const SHOWN = 5 * KEPT_LINES;
 
 export default defineFacet((host, facet) => {
 	serveRequestTypes(facet, [ApprovalRequest, ConsentRequest]);
+	host.serve(Packs, { compose: (table, context) => byHost(table, context, connectionsPlugin.name) });
+	facet.contribute(Packs, PACKS);
 	serveLog(host);
 	serveBook(host);
 	serveSecrets(host);
@@ -116,6 +121,7 @@ export default defineFacet((host, facet) => {
 						},
 						ctx,
 					),
+				skill: (args, ctx) => accounts.skill(args, ctx),
 				takeBack: async ({ account }, ctx) => {
 					const row = await own(account, ctx);
 					if (!row.claimed || row.by !== person())
@@ -150,6 +156,7 @@ export default defineFacet((host, facet) => {
 					if (caller.kind !== "agent") throw forbidden("connections: only an agent calls");
 					return accounts.call({ by: { who: "agent", id: "", session: caller.session }, call }, ctx);
 				},
+				skill: (args, ctx) => accounts.skill(args, ctx),
 			};
 		},
 	});

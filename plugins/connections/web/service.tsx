@@ -1,8 +1,9 @@
 // One service: its accounts, what agents may do with each, and what happened last.
-import { Button, Collapsible, IconButton } from "@earendil-works/elanor-react";
+import { Button, Collapsible, CopyButton, IconButton } from "@earendil-works/elanor-react";
 import type { PersonId } from "@earendil-works/pi-roam/v1";
 import {
 	AddIcon,
+	ChatBubbleIcon,
 	CheckIcon,
 	ConfirmSheet,
 	ErrorLine,
@@ -25,6 +26,7 @@ import { messages } from "../messages.ts";
 import { decideTool, type Rule } from "../rules.ts";
 import { builtIn, kindsOf, PROVIDER_TITLES, SAVED_ANSWERS, SERVICES, type ServiceId } from "../services.ts";
 import { Activity } from "./activity.tsx";
+import { useWords } from "./drawn.tsx";
 import { troubleOf } from "./overview.tsx";
 import { Back, Progress, Tile, Titled, useServiceWords } from "./parts.tsx";
 import { PlaceChoice } from "./place-choice.tsx";
@@ -76,6 +78,8 @@ export function ServicePage({
 	const words = useServiceWords();
 	const known = builtIn(service);
 	const { line, title } = words(service, accounts[0]?.added);
+	const say = useWords();
+	const prompts = accounts.find(({ status }) => status === "connected")?.pack?.prompts ?? [];
 	const saved = known ? SAVED_ANSWERS[SERVICES[known].provider] : undefined;
 	return (
 		<div className={styles.page}>
@@ -120,6 +124,18 @@ export function ServicePage({
 					) : null}
 				</ul>
 			</Titled>
+			{prompts.length > 0 ? (
+				<Titled icon={<ChatBubbleIcon />} title={t("tryThis")}>
+					<ul className={styles.box}>
+						{prompts.map((prompt) => (
+							<li className={`${styles.item} ${styles.plain}`} key={prompt.en}>
+								<span className={styles.words}>{say(prompt)}</span>
+								<CopyButton aria-label={t("copy")} copiedLabel={t("copied")} value={say(prompt)} />
+							</li>
+						))}
+					</ul>
+				</Titled>
+			) : null}
 			{activity ? <Activity accounts={accounts} lines={activity} service={service} /> : null}
 			{manage && known && (onClient || saved) ? (
 				<Collapsible.Root>
