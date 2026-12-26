@@ -36,6 +36,7 @@ import _context7 from "./logos/context7.svg?url";
 import _coursera from "./logos/coursera.svg?url";
 import _datacamp from "./logos/datacamp.svg?url";
 import _datocms from "./logos/datocms.svg?url";
+import _deepgram from "./logos/deepgram.svg?url";
 import _depositphotos from "./logos/depositphotos.svg?url";
 import _doordash from "./logos/doordash.svg?url";
 import _dovetail from "./logos/dovetail.svg?url";
@@ -72,6 +73,7 @@ import _klook from "./logos/klook.svg?url";
 import _krea from "./logos/krea.svg?url";
 import _langfuse from "./logos/langfuse.svg?url";
 import _linear from "./logos/linear.svg?url";
+import _linkedin from "./logos/linkedin.svg?url";
 import _linktree from "./logos/linktree.svg?url";
 import _llamaindex from "./logos/llamaindex.svg?url";
 import _loops from "./logos/loops.svg?url";
@@ -119,7 +121,6 @@ import _shortcut from "./logos/shortcut.svg?url";
 import _sigma_computing from "./logos/sigma-computing.svg?url";
 import _similarweb from "./logos/similarweb.svg?url";
 import _sketchup from "./logos/sketchup.svg?url";
-import _skillshare from "./logos/skillshare.svg?url";
 import _slack from "./logos/slack.svg?url";
 import _solana from "./logos/solana.svg?url";
 import _sourcegraph from "./logos/sourcegraph.svg?url";
@@ -148,6 +149,7 @@ import _vercel from "./logos/vercel.svg?url";
 import _virgin_atlantic from "./logos/virgin-atlantic.svg?url";
 import _webflow from "./logos/webflow.svg?url";
 import _wix from "./logos/wix.svg?url";
+import _x from "./logos/x.svg?url";
 import _yelp from "./logos/yelp.svg?url";
 import _zomato from "./logos/zomato.svg?url";
 import _zoom from "./logos/zoom.svg?url";
@@ -195,6 +197,7 @@ export const LOGO_FILES: Readonly<Record<string, readonly [url: string, kind: Lo
 	"coursera.org": [_coursera, "picture"],
 	"datacamp.com": [_datacamp, "picture"],
 	"datocms.com": [_datocms, "picture"],
+	"deepgram.com": [_deepgram, "picture"],
 	"depositphotos.com": [_depositphotos, "outline"],
 	"doordash.com": [_doordash, "picture"],
 	"dovetail.com": [_dovetail, "outline"],
@@ -232,6 +235,7 @@ export const LOGO_FILES: Readonly<Record<string, readonly [url: string, kind: Lo
 	"krea.ai": [_krea, "outline"],
 	"langfuse.com": [_langfuse, "mixed"],
 	"linear.app": [_linear, "picture"],
+	"linkedin.com": [_linkedin, "picture"],
 	"linktr.ee": [_linktree, "picture"],
 	"llamaindex.ai": [_llamaindex, "outline"],
 	"loops.so": [_loops, "picture"],
@@ -281,7 +285,6 @@ export const LOGO_FILES: Readonly<Record<string, readonly [url: string, kind: Lo
 	"sigmacomputing.com": [_sigma_computing, "outline"],
 	"similarweb.com": [_similarweb, "outline"],
 	"sketchup.com": [_sketchup, "picture"],
-	"skillshare.com": [_skillshare, "picture"],
 	"slack.com": [_slack, "picture"],
 	"solana.com": [_solana, "mixed"],
 	"sourcegraph.com": [_sourcegraph, "picture"],
@@ -314,6 +317,7 @@ export const LOGO_FILES: Readonly<Record<string, readonly [url: string, kind: Lo
 	"virginatlantic.com": [_virgin_atlantic, "picture"],
 	"webflow.com": [_webflow, "picture"],
 	"wix.com": [_wix, "picture"],
+	"x.com": [_x, "outline"],
 	"yelp.com": [_yelp, "picture"],
 	"zomato.com": [_zomato, "picture"],
 	"zoom.com": [_zoom, "picture"],

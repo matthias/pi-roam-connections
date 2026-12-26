@@ -129,7 +129,17 @@ export function BuiltInRules({
 	);
 }
 
-export function AddedRules({ manage, one }: { readonly manage: Manage | undefined; readonly one: Connection }) {
+export function AddedRules({
+	manage,
+	one,
+	onSending,
+}: {
+	readonly manage: Manage | undefined;
+	readonly one: Connection;
+	/** Goes to the service's page for the permission to send. */
+	readonly onSending: () => void;
+}) {
+	const [wanted, setWanted] = useState(false);
 	const { t } = useMessages(messages);
 	const { account, added, service, toolRules, tools } = one;
 	const reading = tools.filter(({ reads }) => reads);
@@ -147,9 +157,13 @@ export function AddedRules({ manage, one }: { readonly manage: Manage | undefine
 				line={more.length > 0 ? `${line} · ${t("mixed")}` : line}
 				name={name}
 				of={manage}
-				onPick={async (rule, ctx) =>
-					manage?.setToolRule({ account, tools: about.map((tool) => tool.name), rule }, ctx)
-				}
+				onPick={async (rule, ctx) => {
+					// Sending is a permission of its own there: first the person gives it on the service's page.
+					const first = one.sends === false && rule === "ask" && about.some(({ group }) => group === "send");
+					setWanted(first);
+					if (first) return;
+					await manage?.setToolRule({ account, tools: about.map((tool) => tool.name), rule }, ctx);
+				}}
 				rule={more.length > 0 ? undefined : only}
 			/>
 		);
@@ -161,6 +175,26 @@ export function AddedRules({ manage, one }: { readonly manage: Manage | undefine
 				{others.length > 0 ? row(t("doOther"), t("toolCount", others.length), others) : null}
 				{sending.length > 0 ? row(t("doPublish"), t("publishLine"), sending) : null}
 			</ul>
+			{manage && wanted && one.sends === false ? (
+				<div className={styles.need}>
+					<strong>{t("publishTitle", added?.title ?? "")}</strong>
+					<p>{t("publishWhy")}</p>
+					<div className={styles.actions}>
+						<Button hierarchy="tertiary" onClick={() => setWanted(false)}>
+							{t("cancel")}
+						</Button>
+						<Button
+							hierarchy="primary"
+							onClick={() => {
+								setWanted(false);
+								onSending();
+							}}
+						>
+							{t("toProvider", added?.title ?? "")} <OpenInNewIcon />
+						</Button>
+					</div>
+				</div>
+			) : null}
 			{reading.length > 0 ? <p className={styles.quiet}>{t(added?.pack ? "piReads" : "itsWord")}</p> : null}
 			<Collapsible.Root>
 				<Collapsible.Trigger className={styles.advanced}>

@@ -146,7 +146,10 @@ describe("gSales, on a real server", () => {
 		const services = await as(owner, async (ctx) =>
 			until((await ctx.get(Mine, {})).services, (all) => all.length > 0, within("the services", ctx)),
 		);
-		assert.deepEqual(services, [{ pack: "gsales", mcp: false, title: "gSales", url: "", onlyReads: true }]);
+		assert.deepEqual(
+			services.filter(({ pack }) => pack === "gsales"),
+			[{ pack: "gsales", mcp: false, title: "gSales", url: "", onlyReads: true, notes: [] }],
+		);
 		const { added, unfit } = await look();
 		assert.deepEqual([unfit, added.url, added.signIn], ["", URL_, "key"]);
 		assert.equal(

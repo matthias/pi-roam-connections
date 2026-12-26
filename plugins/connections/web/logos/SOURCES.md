@@ -47,6 +47,7 @@ license is the one the collection states for the drawing.
 | coursera.org | coursera | CC0-1.0 | @thesvg/icons | https://www.coursera.org/ |
 | datacamp.com | datacamp | CC0-1.0 | @thesvg/icons | https://www.datacamp.com |
 | datocms.com | datocms | CC0-1.0 | @thesvg/icons | https://www.datocms.com/company/brand-assets |
+| deepgram.com | deepgram | CC0-1.0 | @thesvg/icons | https://deepgram.com/company/newsroom |
 | depositphotos.com | depositphotos | CC0-1.0 | @thesvg/icons | https://blog.depositphotos.com |
 | doordash.com | doordash | CC0-1.0 | @thesvg/icons | https://www.doordash.com/about/ |
 | dovetail.com | dovetail | CC0-1.0 | @thesvg/icons | https://dovetail.com/help/press-kit |
@@ -84,6 +85,7 @@ license is the one the collection states for the drawing.
 | krea.ai | krea | MIT | @thesvg/icons | https://krea.ai |
 | langfuse.com | langfuse | MIT | @thesvg/icons | https://langfuse.com |
 | linear.app | linear | CC0-1.0 | @thesvg/icons | https://linear.app/ |
+| linkedin.com | linkedin | MIT | @thesvg/icons | https://www.linkedin.com/ |
 | linktr.ee | linktree | CC0-1.0 | @thesvg/icons | https://linktr.ee |
 | llamaindex.ai | llamaindex | MIT | @thesvg/icons | https://llamaindex.ai |
 | loops.so | loops | CC0-1.0 | @thesvg/icons | https://app.loops.so/loops.svg |
@@ -133,7 +135,6 @@ license is the one the collection states for the drawing.
 | sigmacomputing.com | sigma-computing | CC0-1.0 | @thesvg/icons | https://www.sigmacomputing.com |
 | similarweb.com | similarweb | CC0-1.0 | @thesvg/icons | https://www.similarweb.com |
 | sketchup.com | sketchup | CC0-1.0 | @thesvg/icons | https://www.sketchup.com |
-| skillshare.com | skillshare | CC0-1.0 | @thesvg/icons | https://www.skillshare.com |
 | slack.com | slack | MIT | @thesvg/icons | https://www.slack.com |
 | solana.com | solana | CC0-1.0 | @thesvg/icons | https://solana.com/ |
 | sourcegraph.com | sourcegraph | MIT | @thesvg/icons | https://about.sourcegraph.com/ |
@@ -166,6 +167,7 @@ license is the one the collection states for the drawing.
 | virginatlantic.com | virgin-atlantic | CC0-1.0 | @thesvg/icons | https://www.virginatlantic.com |
 | webflow.com | webflow | CC0-1.0 | @thesvg/icons | https://www.webflow.com |
 | wix.com | wix | CC0-1.0 | @thesvg/icons | https://www.wix.com/about/design-assets |
+| x.com | x | CC0-1.0 | @thesvg/icons | https://x.com |
 | yelp.com | yelp | CC0-1.0 | @thesvg/icons | https://www.yelp.com/brand |
 | zomato.com | zomato | CC0-1.0 | @thesvg/icons | https://www.zomato.com/business/apps |
 | zoom.com | zoom | CC0-1.0 | @thesvg/icons | https://zoom.us/ |

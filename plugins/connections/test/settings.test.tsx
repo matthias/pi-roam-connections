@@ -134,8 +134,8 @@ it("goes on after the window that started it is closed, and tells the one still 
 	const back = new URL(searchParams.get("redirect_uri")!);
 	back.search = new URLSearchParams({ error: "access_denied", state: searchParams.get("state")! }).toString();
 	await fetch(back, { mode: "no-cors" });
-	await second.findByText("Gmail isn't connected. You didn't allow it on Google's page.");
+	await second.findByText("Gmail isn't connected. You didn't allow it on that page.");
 	await page.user.click(second.getByRole("button", { name: "Try again" }));
 	await second.findByText("Connect a Gmail account");
-	second.getByText("You didn't allow it on Google's page.");
+	second.getByText("You didn't allow it on that page.");
 });

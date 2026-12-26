@@ -46,6 +46,7 @@ Any other file makes Pi refuse the pack. `plugin.json` and `mcp.json` follow the
 - `links`: the exact hosts a result may link to. A link to any other host isn't shown.
 - `prompts`: up to 5, shown on the service's page. Real work a person would hand over, not something done with a click.
 
+- `notes`: up to 4 lines a person should read before they connect, such as what the service costs.
 - `app`: for a service that only lets in apps a person registers there (optional).
 
 ```json
@@ -63,6 +64,7 @@ Any other file makes Pi refuse the pack. `plugin.json` and `mcp.json` follow the
 | `steps` | Up to 8, what to choose there. The return address stands under them by itself |
 | `secret` | `none`, `optional` or `needed`: whether the service gives the app a client secret |
 | `scopes` | What Pi asks for when the person signs in |
+| `sendScopes` | What sending needs beyond them. Pi asks for it only when the person switches sending on, with a second sign-in |
 | `authorize`, `token`, `pkce` | Only without `mcp.json`: the addresses of the service's OAuth 2.0, and whether it knows PKCE. An MCP server says so itself |
 
 Without a pack Pi finds out by itself that a service wants an app, and shows the page without steps.
@@ -75,7 +77,7 @@ Words for people are `{ "en": "…", "de": "…" }`; only `en` is needed.
 { "mcpServers": { "notion": { "type": "streamable-http", "url": "https://mcp.notion.com/mcp" } } }
 ```
 
-The pack is used for every connected service on the same host. It doesn't add the service: a person does that.
+The pack is used for every connected service on the same host. It doesn't add the service: a person does that. With `app` in `plugin.json` the service shows among those to add, and Pi always uses the address here, whatever address on that host the person typed.
 
 ### cards.json
 
@@ -112,6 +114,7 @@ The key is the tool's name as the service lists it. For each:
 | `fields[].as` | `markdown`, `date`, `link` and the others in `As` in `plugins/connections/pack.ts` |
 | `fields[].values` | Words for fixed values; the value itself stays beside them |
 | `fields[].minor` | `true` for a field nobody decides by, such as a sort order: it stands in one small line under the others |
+| `facts` | Up to 5 short lines under the fields. Each reads the text at `path`: `count` (`characters`, or `x` as X counts them) with `max` says how long it is; `words` stand as they are, `withLink` instead of them when the text has a link in it |
 | `rule` | `ask`: nobody can set the tool to Allow. `never`: agents don't get it |
 | `result.view` | `page`, `list`, `table` or `record` |
 | `result.items` | The list in the answer. Leave it out when the answer is the one thing |
@@ -198,13 +201,13 @@ For a service with an API but no MCP server, or whose server lacks an action. `a
 | `server.check` | A reading action without required inputs. It runs while connecting, so a wrong key shows at once. |
 | `server.accept`, `server.headers` | The `Accept` header, and fixed ones such as a version. |
 | `group` | `read`, `write`, `send` (goes out to others) or `delete`. |
-| `inputs` | Each goes `in` the `path`, the `query` or the `body`, under `name`, with its type, limits (`min`, `max`, `date`, `values`) and what stands around it (`as`). |
+| `inputs` | Each goes `in` the `path`, the `query` or the `body`, under `name`, with its type, limits (`min`, `max`, `date`, `values`, `count`) and what stands around it (`as`). |
 | `query`, `body` | What always goes along. |
-| `answer` | What is passed on: the list (`items`), how many there are (`total`), the names to keep (`fields`) and a page at the service (`link`), which becomes `url`. |
+| `answer` | What is passed on: the list (`items`), how many there are (`total`), where the one thing is (`thing`), the names to keep (`fields`) and its page (`link`, a path at the service or a whole https address), which becomes `url`. |
 
 What holds, whatever a pack says:
 
-- `GET` reads, and only `GET` does. `write` asks each time. `send` is off until the person switches it on, then asks each time. `delete` never runs.
+- `GET` reads, and only `GET` does. `write` asks each time. `send` is off until the person switches it on, then asks each time, and works only from a personal account, never from a shared one. `delete` never runs.
 - A call goes to the one host the person confirmed, over https. Redirects aren't followed. Nobody but Pi's server sees the key.
 - Inputs are checked before anything goes out. They can't change the host, leave the path or add a header, and one the pack doesn't name is refused.
 - A private address (10.x, 172.16–31.x, 192.168.x, 100.64–127.x, fd…) works only for a service with an address of one's own, and only after the person confirmed that very host. This computer itself and link-local addresses never work. The server needs a certificate Pi's computer trusts.

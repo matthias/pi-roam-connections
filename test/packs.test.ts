@@ -126,6 +126,7 @@ describe("a pack", () => {
 			[
 				["pack gsales", "gsales"],
 				["mcp.notion.com", "notion"],
+				["api.x.com", "x"],
 				["open.example.com", "notes"],
 			],
 		);

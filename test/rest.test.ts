@@ -115,7 +115,9 @@ describe("a pack's actions", () => {
 
 	it("are found by the pack's name, beside packs found by their host", () => {
 		const packs = byHost([{ plugin: "a", value: [files()] }] as never, { report: () => {} }, "a");
-		assert.deepEqual(servicesOf(packs), [{ pack: "books", mcp: false, title: "Books", url: "", onlyReads: false }]);
+		assert.deepEqual(servicesOf(packs), [
+			{ pack: "books", mcp: false, title: "Books", url: "", onlyReads: false, notes: [] },
+		]);
 		assert.equal(packFor(packs, added)?.name, "books");
 		assert.equal(packFor(packs, { url: added.url }), undefined, "its host alone says nothing");
 	});

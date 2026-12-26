@@ -130,6 +130,6 @@ it("changes no stored shape without a new version", () => {
 		"rule, version 1": "b379813b40de",
 		"tool rule, version 1": "340ac69ed836",
 		"approval, version 3": "a2cae52f47b1",
-		"consent, version 7": "f7414e882f98",
+		"consent, version 8": "f1af18f7745c",
 	});
 });

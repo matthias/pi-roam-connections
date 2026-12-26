@@ -88,6 +88,7 @@ interface Choice {
 
 /** Whether a tool is there for agents at all, and whether it just reads. */
 function offered({ rules, sends, service, toolRules }: Connection, tool: ServiceTool): { reads: boolean } | undefined {
+	if (!builtIn(service) && tool.group === "send" && sends === false) return undefined;
 	if (!builtIn(service))
 		return decideTool({ [service]: toolRules }, service, tool).rule === "never" ? undefined : { reads: tool.reads };
 	const kind = kindOf(service, tool.name);

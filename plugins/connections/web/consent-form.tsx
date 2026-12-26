@@ -95,6 +95,7 @@ export function Whose({
 }
 
 function Call({ input }: { readonly input: ConsentInput }) {
+	const words = useWords();
 	const { account, arguments: given, card, mail } = input;
 	return (
 		<>
@@ -102,6 +103,11 @@ function Call({ input }: { readonly input: ConsentInput }) {
 			{mail ? <WholeMail account={account} mail={mail} /> : null}
 			{!mail && Object.keys(given).length > 0 ? (
 				<Fields card={card ?? ownCard(input.service)} value={given} />
+			) : null}
+			{!mail && card?.facts ? (
+				<p className={styles.quiet} data-facts="">
+					{card.facts.map(words).join(" · ")}
+				</p>
 			) : null}
 		</>
 	);

@@ -12,7 +12,7 @@ import {
 import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
 import type { AccountId } from "../activity.ts";
 import { type Added, hostOf, isKeyHeader } from "../added.ts";
-import type { Client, OwnApp } from "../client.ts";
+import type { Client } from "../client.ts";
 import { Packs } from "../contract.server.ts";
 import type { SignInMethod } from "../contract.ts";
 import { type Rule, rulesFor, type WorkingKind } from "../rules.ts";
@@ -23,7 +23,7 @@ import { type AccountRow, Book, PERSONAL, type PlaceId, secretThing } from "./bo
 import { isBuiltIn, plain, search } from "./directory.ts";
 import { Log } from "./log.ts";
 import { publicUrl } from "./net.ts";
-import type { AddedCredential } from "./oauth.ts";
+import type { AddedCredential, OfApp } from "./oauth.ts";
 import { type Pack, packFor } from "./packs.ts";
 import { restUrl } from "./rest.ts";
 import { dropSecrets, personalThing } from "./secret.ts";
@@ -73,14 +73,22 @@ export async function clientOf(provider: ProviderId, person: PersonId, ctx: Cont
 	return withSecret(await ctx.get(Secrets, {}), { thing: await personalThing(ctx), token }, kept, ctx);
 }
 
+const addressOf = (text: string): string => {
+	try {
+		return publicUrl(text).href;
+	} catch {
+		return "";
+	}
+};
+
 /** The app an account was signed in with: signing in again needs no new one. */
-export async function appOf(account: AccountId, ctx: Context): Promise<OwnApp | undefined> {
+export async function appOf(account: AccountId, ctx: Context): Promise<OfApp | undefined> {
 	const row = await (await ctx.get(Book, {})).read({ account }, ctx);
 	if (!row?.token) return undefined;
 	const thing = secretThing(row.place, await personalThing(ctx));
 	const kept = (bytes: Uint8Array) => {
 		const all = JSON.parse(new TextDecoder().decode(bytes)) as AddedCredential;
-		return "app" in all ? all.app : undefined;
+		return "app" in all && all.app ? { app: all.app, sends: all.sends === true } : undefined;
 	};
 	return withSecret(await ctx.get(Secrets, {}), { thing, token: row.token }, kept, ctx);
 }
@@ -134,7 +142,9 @@ export function managing(
 			ctx: Context,
 		) => {
 			if (pack === undefined) {
-				const offer = await lookAt(url, found, ctx.abortSignal);
+				// A pack that knows how to sign in there also knows the address, such as the one that only reads.
+				const at = packFor(packs.value, { url: addressOf(url) });
+				const offer = await lookAt(at?.app && at.mcp ? at.mcp : url, found, ctx.abortSignal);
 				// The pack's name for it is a checked one.
 				const known = packFor(packs.value, { url: offer.added.url });
 				return known ? { ...offer, added: { ...offer.added, title: known.title } } : offer;

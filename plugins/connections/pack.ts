@@ -39,6 +39,8 @@ export const Card = obj({
 	names: arr(str()),
 	/** In their order. A field that isn't here comes after them, under its own name. */
 	fields: arr(CardField),
+	/** What else a person should know before they say yes, such as how long it is and what it costs. */
+	facts: opt(arr(Words)),
 });
 export type Card = Static<typeof Card>;
 

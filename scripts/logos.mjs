@@ -24,7 +24,7 @@ const GILBARBARA = {
 };
 const FREE = new Set(["CC0-1.0", "MIT"]);
 /** Domains a service has beside the one in theSVG's data. */
-const ALSO = { "notion.com": "notion", "githubcopilot.com": "github" };
+const ALSO = { "notion.com": "notion", "githubcopilot.com": "github", "x.com": "x", "linkedin.com": "linkedin" };
 const FROM_GILBARBARA = { "monday.com": "monday-icon" };
 
 const WEB = join(import.meta.dirname, "../plugins/connections/web");

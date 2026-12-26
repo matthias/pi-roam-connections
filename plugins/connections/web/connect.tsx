@@ -74,9 +74,11 @@ export function ConnectPage({
 	const known = there.some(({ account }) => account === picked) || picked === ANOTHER;
 	const which = known ? picked : (there.find(({ standard }) => standard) ?? there[0])?.account;
 	const renewed = there.find(({ account }) => account === which);
-	const help = connecting.services?.find(
+	const say = useWords();
+	const about = connecting.services?.find(
 		({ mcp, pack, url }) => pack === added?.pack || (mcp && hostOf(url) === hostOf(added?.url ?? "")),
-	)?.app;
+	);
+	const help = about?.app;
 	const id = app.id.trim();
 	const secret = app.secret.trim();
 	/** An account that is there has its app already. */
@@ -113,7 +115,14 @@ export function ConnectPage({
 						: t(signIn === "key" ? "connectKeyLine" : "connectOpenLine", title)}
 				</span>
 			</div>
-			{added ? <Facts added={added} /> : null}
+			{added ? <Facts added={added} by={about?.pack} /> : null}
+			{about && about.notes.length > 0 ? (
+				<ul className={styles.notes}>
+					{about.notes.map((note) => (
+						<li key={note.en}>{say(note)}</li>
+					))}
+				</ul>
+			) : null}
 			{added?.near ? (
 				<label className={styles.choice} htmlFor={nearId}>
 					<Checkbox.Root checked={near} disabled={busy} id={nearId} onCheckedChange={(on) => setNear(on === true)}>
@@ -298,7 +307,14 @@ function Choice({ line, title, value }: { readonly line: string; readonly title:
 }
 
 /** All a directory or a server says is text by others: the server's real address stands beside it. */
-function Facts({ added: { from, pack, title, url } }: { readonly added: Added }) {
+function Facts({
+	added: { from, title, url },
+	by,
+}: {
+	readonly added: Added;
+	/** The pack that brings it. */
+	readonly by: string | undefined;
+}) {
 	const { t } = useMessages(messages);
 	return (
 		<dl className={styles.facts}>
@@ -307,7 +323,7 @@ function Facts({ added: { from, pack, title, url } }: { readonly added: Added })
 			<dt>{t("factServer")}</dt>
 			<dd>{hostOf(url) || url}</dd>
 			<dt>{t("factFrom")}</dt>
-			<dd>{pack ? t("fromPack", pack) : from ? t("fromDirectory", from) : t("fromAddress")}</dd>
+			<dd>{by ? t("fromPack", by) : from ? t("fromDirectory", from) : t("fromAddress")}</dd>
 		</dl>
 	);
 }

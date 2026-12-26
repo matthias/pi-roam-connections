@@ -79,7 +79,7 @@ export type ConsentAnswer = Static<typeof ConsentAnswer>;
 
 /** The same people answer it: with a yes to one call, or a decline. */
 export const ConsentRequest = connectionsPlugin.request("consent", {
-	version: 7,
+	version: 8,
 	migrate: OLDER,
 	input: ConsentInput,
 	answer: ConsentAnswer,

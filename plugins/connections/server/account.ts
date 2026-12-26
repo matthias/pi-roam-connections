@@ -90,6 +90,9 @@ export function serveAccounts(host: FacetHost): void {
 		const log = self.get(Log, {});
 		const packs = self.registry(Packs);
 		const packOf = ({ added }: Pick<AccountRow, "added">) => (added ? packFor(packs.value, added) : undefined);
+		/** What goes out to others in a person's name goes from their own account only. */
+		const here = (tools: ServiceTool[]) =>
+			place === PERSONAL ? tools : tools.filter(({ group }) => group !== "send");
 		const addedCalls = new AddedCalls();
 		const openCalls = new OpenCalls();
 		const statuses = self.writable<{ readonly [account: AccountId]: Status }>({});
@@ -216,14 +219,15 @@ export function serveAccounts(host: FacetHost): void {
 			if ("key" in kept) return { key: kept.key };
 			let turn: Promise<unknown> = Promise.resolve();
 			if ("tokens" in kept) {
-				const { app } = kept;
+				const { app, sends = false } = kept;
 				let { tokens } = kept;
 				return {
+					sends,
 					bearer: () => {
 						const mine = turn.then(async () => {
 							if (!runsOut(tokens)) return tokens.access;
 							const next = await renewWithApp(packOf({ added })?.app?.token ?? "", app, tokens);
-							const value = encode({ service, app, tokens: next });
+							const value = encode({ service, app, sends, tokens: next });
 							try {
 								await secrets.replace({ thing: thing(), token, value }, BACKGROUND_CONTEXT);
 							} finally {
@@ -237,14 +241,15 @@ export function serveAccounts(host: FacetHost): void {
 					},
 				};
 			}
-			const { app } = kept;
+			const { app, sends = false } = kept;
 			let { state } = kept;
 			return {
 				app,
+				sends,
 				store: {
 					load: () => structuredClone(state),
 					save: async (next) => {
-						const value = encode({ service, state: next, ...(app ? { app } : {}) });
+						const value = encode({ service, state: next, ...(app ? { app, sends } : {}) });
 						try {
 							await secrets.replace({ thing: thing(), token, value }, BACKGROUND_CONTEXT);
 						} finally {
@@ -302,14 +307,11 @@ export function serveAccounts(host: FacetHost): void {
 			set(account, { status: "connecting", problem: "", tools: [] });
 			const current = () => !context.abortSignal?.aborted && wantedOf(account) === wanted;
 			try {
-				const listed = await listAdded(
-					row.added,
-					await opensOf(row, wanted),
-					packOf(row)?.rest,
-					context.abortSignal,
-				);
-				const tools = under(packOf(row), listed);
-				if (current()) set(account, { status: "connected", problem: "", tools });
+				const opens = await opensOf(row, wanted);
+				const pack = packOf(row);
+				const tools = here(under(pack, await listAdded(row.added, opens, pack?.rest, context.abortSignal)));
+				const sends = pack?.app?.sendScopes && opens && "sends" in opens ? { sends: opens.sends === true } : {};
+				if (current()) set(account, { status: "connected", problem: "", tools, ...sends });
 			} catch (error) {
 				if (!current()) return;
 				if (error instanceof Closed) return set(account, AGAIN);
@@ -333,7 +335,7 @@ export function serveAccounts(host: FacetHost): void {
 			const wanted = wantedOf(account);
 			if (!row || !one || !wanted) throw invalid("args", "connections: this service isn't connected");
 			const listed = (found: ServiceTool[]) => {
-				const tools = under(packOf(row), found);
+				const tools = here(under(packOf(row), found));
 				// A pack's own action asks no server for its list.
 				if (one.pack === undefined && packOf(row)?.rest?.actions[call.tool]) return tools;
 				const now = statusOf(account);

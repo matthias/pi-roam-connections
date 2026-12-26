@@ -8,7 +8,7 @@ import { CONNECT_FLOW, type SignInMethod } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { type BuiltInId, builtIn, type ProviderId, SERVICES, type ServiceId } from "../services.ts";
 import { SignInProblem } from "./come-back.ts";
-import { type AddedCredential, signInAtService } from "./oauth.ts";
+import { type AddedCredential, type OfApp, signInAtService } from "./oauth.ts";
 import { signInWithApp } from "./own-app.ts";
 import type { Pack } from "./packs.ts";
 import { type Credential, PROVIDERS } from "./providers.ts";
@@ -34,22 +34,36 @@ async function askForApp({ prompt, signal }: CredentialInteraction): Promise<Own
 interface AppOf {
 	readonly kept: OwnApp | undefined;
 	readonly pack: Pack | undefined;
+	/** Whether to ask for sending too. */
+	readonly sending: boolean;
 }
 async function signInAdded(
 	{ service, signIn, title, url }: Added,
-	{ kept, pack }: AppOf,
+	{ kept, pack, sending }: AppOf,
 	interaction: CredentialInteraction,
 ): Promise<AddedCredential> {
 	if (signIn === "app") {
 		const app = kept ?? (await askForApp(interaction));
-		const { authorize, token } = pack?.app ?? {};
+		const { authorize, sendScopes, token } = pack?.app ?? {};
+		const sends = sending && sendScopes !== undefined;
+		const scopes = pack?.app && [...pack.app.scopes, ...(sends ? sendScopes : [])];
+		const mine = { service, app, ...(sends ? { sends } : {}) };
 		if (pack?.app && authorize !== undefined && token !== undefined)
 			return {
-				service,
-				app,
-				tokens: await signInWithApp(title, { ...pack.app, authorize, token }, app, interaction),
+				...mine,
+				tokens: await signInWithApp(
+					title,
+					{ ...pack.app, scopes: scopes ?? [], authorize, token },
+					app,
+					interaction,
+				),
 			};
-		return { service, app, state: await signInAtService(url, interaction, { app, scopes: pack?.app?.scopes }) };
+		const state = await signInAtService(url, interaction, { app, scopes });
+		// A service that names what it allowed has the last word.
+		const allowed = state.tokens?.scope?.split(" ");
+		if (sends && allowed && !sendScopes.every((scope) => allowed.includes(scope)))
+			throw new SignInProblem("untickedSend");
+		return { ...mine, state };
 	}
 	if (signIn === "key") return { service, key: await askForKey(interaction) };
 	if (signIn === "oauth") return { service, state: await signInAtService(url, interaction) };
@@ -80,7 +94,7 @@ export const connectSignIn = (
 	clientOf: (provider: ProviderId, person: PersonId, ctx: Ctx<PiRoamPrincipal>) => Promise<Client | undefined>,
 	sendsAt: (account: AccountId, service: BuiltInId, ctx: Ctx<PiRoamPrincipal>) => Promise<boolean>,
 	addedOf: (account: AccountId, ctx: Ctx<PiRoamPrincipal>) => Promise<Added | undefined>,
-	appOf: (account: AccountId, ctx: Ctx<PiRoamPrincipal>) => Promise<OwnApp | undefined>,
+	appOf: (account: AccountId, ctx: Ctx<PiRoamPrincipal>) => Promise<OfApp | undefined>,
 	packOf: (added: Added) => Pack | undefined,
 ): CredentialFlow => ({
 	flow: CONNECT_FLOW,
@@ -100,8 +114,10 @@ export const connectSignIn = (
 		if (!service) {
 			const added = wanted.added ?? (wanted.account && (await addedOf(wanted.account, ctx)));
 			if (!added) throw new SignInProblem("unfinished");
-			const kept = wanted.account && method !== "client" ? await appOf(wanted.account, ctx) : undefined;
-			return done(await signInAdded(added, { kept, pack: packOf(added) }, interaction));
+			const before = wanted.account ? await appOf(wanted.account, ctx) : undefined;
+			const kept = method === "client" ? undefined : before?.app;
+			const sending = method === "send" || before?.sends === true;
+			return done(await signInAdded(added, { kept, pack: packOf(added), sending }, interaction));
 		}
 		const { provider } = SERVICES[service];
 		const known = method === "client" ? undefined : await clientOf(provider, wanted.person, ctx);

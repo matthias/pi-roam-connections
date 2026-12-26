@@ -18,6 +18,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { type Added, hostOf, isKeyHeader, KeyHeader } from "../added.ts";
 import type { ServiceTool } from "../contract.ts";
+import { counted } from "../count.ts";
 import { isRecord } from "../json.ts";
 import { at } from "../pack.ts";
 import { plain } from "./directory.ts";
@@ -39,6 +40,8 @@ const Input = obj({
 	/** The least and the most: of a number itself, of a text its length. */
 	min: opt(num()),
 	max: opt(num()),
+	/** How the length of a text is counted, when that isn't by its letters. */
+	count: opt(oneOf("x")),
 	/** A day, as 2026-01-31. */
 	date: opt(bool()),
 	/** The words to choose from, and what the service gets for each. */
@@ -61,12 +64,14 @@ const RestAction = obj({
 	/** What of the answer is passed on; all of it when this is left out. */
 	answer: opt(
 		obj({
+			/** Where the one thing is in it. */
+			thing: opt(str({ min: 1, max: 200 })),
 			/** The list in it, and how many there are in all. */
 			items: opt(str({ min: 1, max: 200 })),
 			total: opt(str({ min: 1, max: 200 })),
 			/** The names to keep of each thing. */
 			fields: opt(arr(str({ min: 1, max: 100 }), { max: 100 })),
-			/** A thing's page at the service, such as `/invoices/{id}`: it becomes the thing's `url`. */
+			/** A thing's page, such as `/invoices/{id}`, or a whole https address: it becomes the thing's `url`. */
 			link: opt(str({ min: 1, max: 300 })),
 		}),
 	),
@@ -140,7 +145,8 @@ export function wrongIn({ actions, server }: Rest): string | undefined {
 			if (input.values && input.type !== "string") return no(`${key} has words to choose from, so it is a string`);
 			if (/(^|\.)(__proto__|constructor|prototype)(\.|$)/.test(input.name ?? key)) return no(`${key}.name`);
 		}
-		if (answer?.link !== undefined && !/^\/(?!\/)[^\\\s]*$/.test(answer.link)) return no("a link is a path");
+		if (answer?.link !== undefined && !/^(https:\/\/[a-z0-9.-]+)?\/(?!\/)[^\\\s]*$/.test(answer.link))
+			return no("a link is a path");
 	}
 	if (check !== undefined) {
 		const one = Object.hasOwn(actions, check) ? actions[check] : undefined;
@@ -172,12 +178,12 @@ const homeOf = (rest: Rest, added: Pick<Added, "url">): string =>
 		? baseOf(rest, added).slice(0, -(rest.server.path ?? "").length || undefined)
 		: new URL(rest.server.url).origin;
 
-const schemaOf = ({ date, description, max, min, type, values }: Input): JsonValue => ({
+const schemaOf = ({ count, date, description, max, min, type, values }: Input): JsonValue => ({
 	type,
 	description: date ? `${description} A day as YYYY-MM-DD.` : description,
 	...(values ? { enum: Object.keys(values) } : {}),
 	...(type === "string"
-		? { ...(min === undefined ? {} : { minLength: min }), ...(max === undefined ? {} : { maxLength: max }) }
+		? { ...(min === undefined ? {} : { minLength: min }), ...(max === undefined || count ? {} : { maxLength: max }) }
 		: { ...(min === undefined ? {} : { minimum: min }), ...(max === undefined ? {} : { maximum: max }) }),
 });
 
@@ -207,14 +213,15 @@ function checked(key: string, input: Input, value: unknown): string | number | b
 	const no = (why: string): never => {
 		throw new WrongInput(`${key} ${why}`);
 	};
-	const { date, max, min, type, values } = input;
+	const { count, date, max, min, type, values } = input;
 	if (type === "string") {
 		if (typeof value !== "string") return no("is a text");
 		if (values) return Object.hasOwn(values, value) ? value : no(`is one of ${Object.keys(values).join(", ")}`);
 		if (date && !(/^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(value).toJSON()?.startsWith(value)))
 			return no("is a day as YYYY-MM-DD");
-		if (value.length < (min ?? 0) || value.length > (max ?? MOST_INPUT))
-			return no(`has ${min ?? 0} to ${max ?? MOST_INPUT} characters`);
+		const long = count ? counted(value, count) : value.length;
+		if (long < (min ?? 0) || long > (max ?? MOST_INPUT))
+			return no(`has ${min ?? 0} to ${max ?? MOST_INPUT} characters${count ? `, and this one ${long}` : ""}`);
 		return value;
 	}
 	if (type === "boolean") return typeof value === "boolean" ? value : no("is true or false");
@@ -361,7 +368,7 @@ export function answerOf({ answer }: RestAction, text: string, home: string): Re
 		const ids = new Map(spots(link).map((name) => [name, Object.hasOwn(one, name) ? one[name] : undefined]));
 		if (![...ids.values()].every((id) => typeof id === "number" || typeof id === "string")) return some;
 		const path = link.replace(/\{(\w+)\}/g, (_all, name: string) => encodeURIComponent(String(ids.get(name))));
-		return { ...some, url: `${home}${path}` };
+		return { ...some, url: path.startsWith("https://") ? path : `${home}${path}` };
 	};
 	let out: Record<string, unknown>;
 	if (answer?.items !== undefined) {
@@ -373,7 +380,10 @@ export function answerOf({ answer }: RestAction, text: string, home: string): Re
 			...(typeof total === "number" ? { total } : {}),
 			...(list.length > MOST_ITEMS ? { left_out: list.length - MOST_ITEMS } : {}),
 		};
-	} else out = isRecord(data) ? (kept(data) as Record<string, unknown>) : { value: data };
+	} else {
+		const one = answer?.thing === undefined ? data : at(data, answer.thing)[0];
+		out = isRecord(one) ? (kept(one) as Record<string, unknown>) : { value: one ?? null };
+	}
 	const whole = JSON.stringify(out);
 	if (whole.length > MOST_ANSWER) return failed("The answer is too long. Ask for less at a time.");
 	return said(whole, { structuredContent: out });

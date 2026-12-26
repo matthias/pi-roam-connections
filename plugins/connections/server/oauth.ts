@@ -30,9 +30,14 @@ export const PI_CLIENT = { clientName: "Pi", clientMetadataDocuments: DOCUMENTS 
 /** What Secrets keeps for an added service. `app`: the person's own, which alone can renew the sign-in. */
 export type AddedCredential = { readonly service: string } & (
 	| { readonly key: string }
-	| { readonly state: McpOAuthState; readonly app?: OwnApp }
-	| { readonly tokens: AppTokens; readonly app: OwnApp }
+	| ({ readonly state: McpOAuthState } & Partial<OfApp>)
+	| ({ readonly tokens: AppTokens } & OfApp)
 );
+export interface OfApp {
+	readonly app: OwnApp;
+	/** Whether the person let it send too, where that is a permission of its own. */
+	readonly sends?: boolean;
+}
 /** How Pi says who it is: with the person's app, or by itself. */
 export const settingsOf = (app: OwnApp | undefined): Parameters<typeof startMcpSignIn>[0]["settings"] =>
 	app ? { clientId: app.id, callbackPort: RETURN_PORT, ...(app.secret ? { clientSecret: app.secret } : {}) } : {};

@@ -117,6 +117,29 @@ export class FakeWeb {
 			case "key.example.com":
 				if (pathname !== "/mcp") return json({}, 404);
 				return request.headers["x-key"] === this.key ? this.#mcp(body, response, json) : json({}, 401);
+			case "api.x.com": {
+				if (pathname === "/2/tweets") {
+					if (!this.access.has(bearer)) return json({}, 401);
+					const { body: answer, cut, status } = this.rest[pathname] ?? { status: 404 };
+					return cut ? void request.socket.destroy() : json(answer, status);
+				}
+				if (pathname.startsWith("/.well-known/oauth-protected-resource"))
+					return json({ resource: "https://api.x.com/mcp", authorization_servers: ["https://api.x.com"] });
+				if (pathname === "/.well-known/oauth-authorization-server")
+					return json({
+						issuer: "https://api.x.com",
+						authorization_endpoint: "https://x.com/i/oauth2/authorize",
+						token_endpoint: "https://api.x.com/2/oauth2/token",
+						response_types_supported: ["code"],
+						code_challenge_methods_supported: ["S256"],
+						token_endpoint_auth_methods_supported: ["none", "client_secret_basic"],
+					});
+				if (pathname === "/2/oauth2/token") return this.#token(new URLSearchParams(body), json);
+				if (pathname !== "/mcp") return json({}, 404);
+				if (this.access.has(bearer)) return this.#mcp(body, response, json);
+				const where = "https://api.x.com/.well-known/oauth-protected-resource/mcp";
+				return json({}, 401, { "www-authenticate": `Bearer resource_metadata="${where}"` });
+			}
 			case "own.example.com":
 			case "sign.example.com": {
 				const auth = host === "own.example.com" ? "https://own-auth.example.com" : "https://auth.example.com";
@@ -148,18 +171,7 @@ export class FakeWeb {
 				const form = new URLSearchParams(body);
 				if (host === "own-auth.example.com" && form.get("client_id") !== this.app)
 					return json({ error: "invalid_client" }, 401);
-				if (form.get("grant_type") === "refresh_token") {
-					this.refreshes++;
-					if (form.get("refresh_token") !== `refresh-${this.#count}`) return json({ error: "invalid_grant" }, 400);
-				}
-				const access = `access-${++this.#count}`;
-				this.access.add(access);
-				return json({
-					access_token: access,
-					token_type: "Bearer",
-					expires_in: 3600,
-					refresh_token: `refresh-${this.#count}`,
-				});
+				return this.#token(form, json);
 			}
 			case "192.168.1.20":
 			case "books.example.com": {
@@ -184,6 +196,22 @@ export class FakeWeb {
 				console.error(`No test may reach ${host}`);
 				return void response.writeHead(502).end();
 		}
+	}
+
+	/** Hands out a sign-in; the renewal before it no longer works then. */
+	#token(form: URLSearchParams, json: (value: unknown, status?: number) => void) {
+		if (form.get("grant_type") === "refresh_token") {
+			this.refreshes++;
+			if (form.get("refresh_token") !== `refresh-${this.#count}`) return json({ error: "invalid_grant" }, 400);
+		}
+		const access = `access-${++this.#count}`;
+		this.access.add(access);
+		return json({
+			access_token: access,
+			token_type: "Bearer",
+			expires_in: 3600,
+			refresh_token: `refresh-${this.#count}`,
+		});
 	}
 
 	#mcp(body: string, response: ServerResponse, json: (value: unknown, status?: number) => void) {

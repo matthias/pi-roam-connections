@@ -37,9 +37,9 @@ const CALL_MS = 15 * 60_000;
 /** What opens a service: nothing, a key, or what signing in gave. */
 export type Opens =
 	| { readonly key: string }
-	| { readonly store: McpOAuthServerStore; readonly app?: OwnApp | undefined }
+	| { readonly store: McpOAuthServerStore; readonly app?: OwnApp | undefined; readonly sends?: boolean }
 	/** The token to send now, renewed if need be. */
-	| { readonly bearer: () => Promise<string> }
+	| { readonly bearer: () => Promise<string>; readonly sends?: boolean }
 	| undefined;
 
 /** The service wants a sign-in, or another one. */

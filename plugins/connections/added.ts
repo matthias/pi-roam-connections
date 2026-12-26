@@ -81,6 +81,8 @@ export const PackService = obj({
 	/** It has an MCP server and is added by its address. */
 	mcp: bool(),
 	app: opt(AppHelp),
+	/** What to know before connecting it. */
+	notes: arr(Words),
 	title: str(),
 	/** Its address, `""` when everybody has one of their own. */
 	url: str(),

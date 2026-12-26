@@ -128,7 +128,7 @@ it("asks for the address of a service of one's own, and for a yes to a private o
 	const url = "https://192.168.1.20/api";
 	const { looked, screen, started, user } = await pages({
 		offer: offer({ title: "Books", url, from: "", pack: "books", near: true }),
-		services: [{ pack: "books", mcp: false, title: "Books", url: "", onlyReads: true }],
+		services: [{ pack: "books", mcp: false, title: "Books", url: "", onlyReads: true, notes: [] }],
 	});
 	await user.click(await screen.findByRole("button", { name: "Connect Books" }));
 	await user.type(screen.getByRole("textbox", { name: "Address of your Books" }), "192.168.1.20");
@@ -153,10 +153,11 @@ it("says how to register an app of one's own, with the address to enter there", 
 	};
 	const { screen, started, user } = await pages({
 		offer: offer({ title: "Own", url, from: "", signIn: "app" }),
-		services: [{ pack: "own", mcp: true, title: "Own", url, onlyReads: false, app }],
+		services: [{ pack: "own", mcp: true, title: "Own", url, onlyReads: false, notes: [{ en: "Costs money" }], app }],
 	});
 	await user.click(await screen.findByRole("button", { name: "Connect Own" }));
 	await screen.findByText("Create an app of the type Native App");
+	screen.getByText("Costs money");
 	screen.getByText("http://127.0.0.1:21847/callback");
 	assert.equal(screen.getByRole("link", { name: /Open Own's page for apps/ }).getAttribute("href"), app.console);
 	assert.equal(screen.queryByLabelText("Client secret"), null, "none where the service gives none");

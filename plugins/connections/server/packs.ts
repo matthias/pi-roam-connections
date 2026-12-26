@@ -21,6 +21,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { type Added, hostOf, type PackService } from "../added.ts";
 import type { ServiceTool } from "../contract.ts";
+import { counted, hasLink } from "../count.ts";
 import { isRecord } from "../json.ts";
 import { As, at, type Card, CardField, type PackInfo, spoken, type View, type ViewItem, Words } from "../pack.ts";
 import { same } from "../requests.ts";
@@ -56,6 +57,8 @@ const Ours = obj({
 	links: opt(arr(str({ max: 200 }), { max: 20 })),
 	/** Work to ask for, as a person would say it. */
 	prompts: opt(arr(Words, { max: 5 })),
+	/** What a person should know before they connect it, such as what it costs. */
+	notes: opt(arr(Words, { max: 4 })),
 	/** For a service that only lets in apps a person registers there: how that goes, and what Pi asks for with it. */
 	app: opt(
 		obj({
@@ -63,6 +66,8 @@ const Ours = obj({
 			steps: arr(Words, { max: 8 }),
 			secret: oneOf("none", "optional", "needed"),
 			scopes: arr(str({ min: 1, max: 200 }), { max: 30 }),
+			/** What sending needs beyond them: asked for only when a person switches it on. */
+			sendScopes: opt(arr(str({ min: 1, max: 200 }), { min: 1, max: 30 })),
 			/** Where one signs in, for a service without an MCP server that says so itself. */
 			authorize: opt(str({ max: 2000 })),
 			token: opt(str({ max: 2000 })),
@@ -89,12 +94,34 @@ const Result = obj({
 	inside: opt(str({ min: 1, max: 40 })),
 	fields: opt(arr(obj({ path: Path, label: Words, as: opt(As), values: opt(map(Words)) }), { max: 12 })),
 });
+/** One line under a call: how long a text of it is, or words that hold for it. */
+const Fact = obj({
+	path: Path,
+	count: opt(oneOf("characters", "x")),
+	max: opt(int({ min: 1 })),
+	words: opt(Words),
+	/** Instead of `words` when the text has a link in it. */
+	withLink: opt(Words),
+});
+function factOf({ count, max, path, withLink, words }: Static<typeof Fact>, args: unknown): Words[] {
+	const [text] = at(args, path);
+	if (typeof text !== "string") return [];
+	const said = withLink && hasLink(text) ? withLink : words;
+	if (!count) return said ? [said] : [];
+	const long = counted(text, count);
+	return [
+		max === undefined
+			? { en: `${long} characters`, de: `${long} Zeichen` }
+			: { en: `${long} of ${max} characters`, de: `${long} von ${max} Zeichen` },
+	];
+}
 const Action = obj({
 	title: opt(Words),
 	/** Stricter than what the person may choose without a pack. There is no word for looser. */
 	rule: opt(oneOf("ask", "never")),
 	names: opt(arr(Path, { max: 10 })),
 	fields: opt(arr(CardField, { max: 100 })),
+	facts: opt(arr(Fact, { max: 5 })),
 	result: opt(Result),
 });
 type Action = Static<typeof Action>;
@@ -119,6 +146,7 @@ export interface Pack {
 	readonly app?: PackApp;
 	readonly links: readonly string[];
 	readonly prompts: readonly Words[];
+	readonly notes: readonly Words[];
 	readonly actions: { readonly [tool: string]: Action };
 	readonly skills: readonly Skill[];
 }
@@ -174,6 +202,7 @@ export function readPack(files: PackFiles): Pack {
 	const {
 		app,
 		links = [],
+		notes = [],
 		prompts = [],
 		title = name,
 	} = checked(extensions[EXTENSION], `plugin.json: ${EXTENSION}`, Ours);
@@ -197,7 +226,8 @@ export function readPack(files: PackFiles): Pack {
 	if (app) {
 		const plain = [app.console, app.authorize, app.token].every((url) => url === undefined || isPublic(url));
 		if (!plain) no("plugin.json: the app's addresses are public https ones");
-		if (app.scopes.some((scope) => /\s/.test(scope))) no("plugin.json: each of the app's scopes stands alone");
+		if ([...app.scopes, ...(app.sendScopes ?? [])].some((scope) => /\s/.test(scope)))
+			no("plugin.json: each of the app's scopes stands alone");
 		const alone = mcp === "";
 		if (alone !== (app.authorize !== undefined) || alone !== (app.token !== undefined))
 			no("plugin.json: the app names where one signs in when there is no MCP server that does");
@@ -219,6 +249,7 @@ export function readPack(files: PackFiles): Pack {
 		hosts,
 		mcp,
 		links,
+		notes,
 		prompts,
 		actions,
 		skills,
@@ -238,12 +269,13 @@ export const packFor = (
 export const servicesOf = (packs: ReadonlyMap<string, Pack>): PackService[] =>
 	[...packs]
 		.filter(([key, { app, mcp, name }]) => key === named(name) || (app !== undefined && key === hostOf(mcp)))
-		.map(([, { app, mcp, name, rest, title }]) => ({
+		.map(([, { app, mcp, name, notes, rest, title }]) => ({
 			pack: name,
 			mcp: mcp !== "",
 			title,
 			url: mcp || (rest?.server.url ?? ""),
 			onlyReads: rest?.server.onlyReads === true,
+			notes: [...notes],
 			...(app ? { app: { console: app.console, steps: [...app.steps], secret: app.secret } } : {}),
 		}));
 
@@ -365,12 +397,14 @@ export function cardOf(
 	const own = tool.title || spoken(bare ? tool.name.slice(first.length + 1) : tool.name);
 	const fields = (action?.fields ?? []).filter(({ path }) => at(args, path).length > 0);
 	const known = new Set(fields.map(({ path }) => path));
+	const facts = (action?.facts ?? []).flatMap((fact) => factOf(fact, args));
 	return {
 		title,
 		host: hostOf(url),
 		heading: action?.title ?? { en: own.slice(0, 200) },
 		names: [...(action?.names ?? NAMES)],
 		fields: [...fields, ...titles(tool.inputSchema, args).filter(({ path }) => !known.has(path))],
+		...(facts.length > 0 ? { facts } : {}),
 	};
 }
 

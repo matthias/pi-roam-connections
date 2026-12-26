@@ -216,6 +216,13 @@ img[data-logo] {
 .item .progress {
 	padding: 0 16px 14px 60px;
 }
+.notes {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding-left: 18px;
+	list-style: disc;
+}
 .inline {
 	display: flex;
 	flex-wrap: wrap;

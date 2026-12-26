@@ -332,9 +332,9 @@ function AccountRow({
 				<div className={styles.rules}>
 					{unclaimed ? null : known ? (
 						<BuiltInRules manage={manage} one={one} onSending={onSending} service={known} />
-					) : (
-						<AddedRules manage={manage} one={one} />
-					)}
+					) : status === "connected" || one.tools?.length ? (
+						<AddedRules manage={manage} one={one} onSending={onSending} />
+					) : null}
 				</div>
 			</Collapsible.Panel>
 			{asking === "off" && manage ? (

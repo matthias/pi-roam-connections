@@ -22,6 +22,7 @@ import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
 import { AccountId } from "../activity.ts";
 import { Added } from "../added.ts";
 import type { Client } from "../client.ts";
+import { Packs } from "../contract.server.ts";
 import { CONNECT_FLOW, type ConnectionsId, ConnectionsKind, SignInMethod, SignInNow } from "../contract.ts";
 import { connectionsPlugin } from "../plugin.ts";
 import { reasonIn, type SignInProblemKey, signInProblemOf } from "../problems.ts";
@@ -30,6 +31,7 @@ import { decode } from "./account.ts";
 import { Book, PERSONAL, PlaceId, secretThing } from "./book.ts";
 import { isFresh } from "./google.ts";
 import { Log } from "./log.ts";
+import { packFor } from "./packs.ts";
 import { PROVIDERS } from "./providers.ts";
 import { dropSecrets, personalThing, runsPi } from "./secret.ts";
 import type { SignedIn, Wanted } from "./sign-in.ts";
@@ -134,6 +136,8 @@ interface Going {
 async function keep(
 	{ attempt, owner, place, sending, workspace }: Going,
 	person: PersonId,
+	/** The actions of a service that send, where its pack says so. */
+	sendTools: (added: Added) => string[],
 	ctx: Context,
 ): Promise<AccountId> {
 	if (place !== PERSONAL && !(workspace && (await mayEdit({ person, thing: place, workspace }, ctx))))
@@ -171,7 +175,12 @@ async function keep(
 	const known = builtIn(service);
 	if (known && client) await keepClient(SERVICES[known].provider, client, person, ctx);
 	await claim(kept.account, service, address, ctx);
-	if (sending) await book.setRules({ account: kept.account, rules: { send: "ask" } }, ctx);
+	if (sending) {
+		const row = await book.read({ account: kept.account }, ctx);
+		const ask = { rule: "ask", mark: "" } as const;
+		const toolRules = Object.fromEntries((row?.added ? sendTools(row.added) : []).map((tool) => [tool, ask]));
+		await book.setRules({ account: kept.account, ...(known ? { rules: { send: "ask" } } : { toolRules }) }, ctx);
+	}
 	return kept.account;
 }
 
@@ -181,6 +190,11 @@ export function serveSignIns(host: FacetHost<PiRoamPrincipal>): void {
 		({ person }, self) => {
 			const { attempt } = self.get(CredentialSignIns, { person });
 			const now = self.writable<SignInNow | null>(null);
+			const packs = self.registry(Packs);
+			const sendTools = (added: Added) =>
+				Object.entries(packFor(packs.value, added)?.rest?.actions ?? {}).flatMap(([name, { group }]) =>
+					group === "send" ? [name] : [],
+				);
 			const live = Promise.withResolvers<Context>();
 			self.onLive(async (ctx) => {
 				live.resolve(ctx);
@@ -205,7 +219,7 @@ export function serveSignIns(host: FacetHost<PiRoamPrincipal>): void {
 					return end(id, why === "stopped" ? null : { status: "failed", why });
 				}
 				void live.promise
-					.then((ctx) => keep(mine, person, ctx))
+					.then((ctx) => keep(mine, person, sendTools, ctx))
 					.then(
 						(account) => end(id, { status: "done", account }),
 						(error: unknown) =>
