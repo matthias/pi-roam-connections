@@ -125,6 +125,6 @@ npm test
 npm run test:page
 ```
 
-Needs Pi Roam 1.12 and Node 26.15.1. The tests use a fake Google, a fake directory and fake servers, and no real account.
+Needs Pi Roam 1.11 or newer and Node 26.15.1; the tests need 1.12. The tests use a fake Google, a fake directory and fake servers, and no real account.
 
 MIT. Parts are adapted from howaboua-agent-stuff, see `THIRD-PARTY-NOTICES`.
