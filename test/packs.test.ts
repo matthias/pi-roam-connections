@@ -125,6 +125,8 @@ describe("a pack", () => {
 			[...packs].map(([host, { name }]) => [host, name]),
 			[
 				["pack gsales", "gsales"],
+				["api.linkedin.com", "linkedin"],
+				["pack linkedin", "linkedin"],
 				["mcp.notion.com", "notion"],
 				["api.x.com", "x"],
 				["open.example.com", "notes"],

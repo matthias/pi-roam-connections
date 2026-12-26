@@ -64,6 +64,8 @@ A pack makes a service better to work with. It gives the approval card its words
 
 **X** has one as well: agents search and read posts, and can publish one after you switch that on. X asks you a second time for it, and it works only from your own account, never from a shared one. Before each post you see its text, its length and its price. X charges for reading too, and you need an app of your own there.
 
+**LinkedIn** can only publish posts on your own profile, with the same rules. It can't read, and it can't post for a company page. LinkedIn ends the sign-in after 60 days; you then sign in again.
+
 Packs are data, without scripts or HTML. They can make rules stricter, never looser, and can't hide a field. How to write one, and what isn't built yet: `docs/connector-packs.md`.
 
 ## Rules and Activity

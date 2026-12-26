@@ -8,7 +8,7 @@ Without a pack a service works too: its card shows every field under a spoken na
 | --- | --- |
 | Packs for MCP services, built into Connections | Built |
 | Packs from another plugin, through `Packs` | Built, tested with files only, no such plugin exists yet |
-| Actions for a REST API without an MCP server | **Not built**, planned below |
+| Actions for a REST API, without an MCP server or beside one | Built |
 | An agent in Pi writes a pack and a person adds it in the settings | **Not built**, planned below |
 
 ## The folder
@@ -199,11 +199,12 @@ For a service with an API but no MCP server, or whose server lacks an action. `a
 | `server.key` | The header the key goes in, and what stands before it there. Left out: no key. |
 | `server.onlyReads` | The key may do more than Pi does with it. Nothing but `GET` ever goes out, and the connect page says so. |
 | `server.check` | A reading action without required inputs. It runs while connecting, so a wrong key shows at once. |
+| `server.me` | Where the service says who signed in: a `path` to `GET` and the `field` with the ID. `{me}` in an action's fixed `body` becomes that ID; a `{me}` in an input stays text. Pi also asks it while connecting. |
 | `server.accept`, `server.headers` | The `Accept` header, and fixed ones such as a version. |
 | `group` | `read`, `write`, `send` (goes out to others) or `delete`. |
-| `inputs` | Each goes `in` the `path`, the `query` or the `body`, under `name`, with its type, limits (`min`, `max`, `date`, `values`, `count`) and what stands around it (`as`). |
+| `inputs` | Each goes `in` the `path`, the `query` or the `body`, under `name`, with its type, limits (`min`, `max`, `date`, `values`, `count`) what stands around it (`as`) and how the service wants a text written (`format`: `linkedin` for its "little text"). |
 | `query`, `body` | What always goes along. |
-| `answer` | What is passed on: the list (`items`), how many there are (`total`), where the one thing is (`thing`), the names to keep (`fields`) and its page (`link`, a path at the service or a whole https address), which becomes `url`. |
+| `answer` | What is passed on: the list (`items`), how many there are (`total`), where the one thing is (`thing`), what stands in a header instead (`headers`, such as `{ "id": "x-restli-id" }`), the names to keep (`fields`) and its page (`link`, a path at the service or a whole https address), which becomes `url`. |
 
 What holds, whatever a pack says:
 

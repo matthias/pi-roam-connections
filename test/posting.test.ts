@@ -1,4 +1,4 @@
-// X on a real server, with a simulated X: read with an app of one's own, and one post published after a yes to all of it.
+// X and LinkedIn on a real server, both simulated: an app of one's own, and one post published after a yes to all of it.
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -39,7 +39,7 @@ import { countedByX, hasLink } from "../plugins/connections/count.ts";
 import type { Card, View } from "../plugins/connections/pack.ts";
 import { PACKS } from "../plugins/connections/packs/files.ts";
 import { cardOf, readPack } from "../plugins/connections/server/packs.ts";
-import { requestOf, restTools } from "../plugins/connections/server/rest.ts";
+import { littleText, requestOf, restTools } from "../plugins/connections/server/rest.ts";
 import type { ServiceId } from "../plugins/connections/services.ts";
 import { follow } from "./connect.ts";
 import { FakeWeb, tool } from "./fake-web.ts";
@@ -47,6 +47,7 @@ import { sessions } from "./session.ts";
 
 const ROOT = fileURLToPath(new URL("../plugins/connections/", import.meta.url));
 const x = PACKS.map(readPack).find(({ name }) => name === "x")!;
+const linkedin = PACKS.map(readPack).find(({ name }) => name === "linkedin")!;
 const POST = "publish-post";
 
 describe("the X pack", () => {
@@ -89,7 +90,43 @@ describe("the X pack", () => {
 	});
 });
 
-describe("X, on a real server", () => {
+describe("the LinkedIn pack", () => {
+	const added = { url: "https://api.linkedin.com" };
+	it("writes a text so that LinkedIn shows what the person read", () => {
+		assert.equal(
+			littleText("Ab 9. Jänner: 3 + 4 = 7, 100 % & mehr!\nNeu"),
+			"Ab 9. Jänner: 3 + 4 = 7, 100 % & mehr!\nNeu",
+		);
+		assert.equal(
+			littleText("a_b *c* (d) [e] {f} <g> h|i ~j \\k"),
+			"a\\_b \\*c\\* \\(d\\) \\[e\\] \\{f\\} \\<g\\> h\\|i \\~j \\\\k",
+		);
+		assert.equal(
+			littleText("@[Anna](urn:li:person:1)"),
+			"\\@\\[Anna\\]\\(urn:li:person:1\\)",
+			"no mention by the back door",
+		);
+		assert.equal(
+			littleText("Neu #Bau_2027, #Österreich #1"),
+			"Neu {hashtag|\\#|Bau\\_2027}, {hashtag|\\#|Österreich} \\#1",
+		);
+		assert.equal(littleText("https://a.at/b#teil"), "https://a.at/b\\#teil");
+	});
+
+	it("puts the author in by itself, and only there", () => {
+		const args = { text: "Von {me}", visibility: "connections" };
+		const { body, url } = requestOf(linkedin.rest!, added, POST, args, "abc-1");
+		assert.equal(url.href, "https://api.linkedin.com/rest/posts");
+		assert.deepEqual(
+			[body?.author, body?.commentary, body?.visibility],
+			["urn:li:person:abc-1", "Von \\{me\\}", "CONNECTIONS"],
+		);
+		assert.throws(() => requestOf(linkedin.rest!, added, POST, { ...args, author: "x" }), /no input author/);
+		assert.throws(() => requestOf(linkedin.rest!, added, POST, { text: "a" }), /visibility is missing/);
+	});
+});
+
+describe("posting, on a real server", () => {
 	let web: FakeWeb;
 	let t: TestServer;
 	let owner: PagePerson;
@@ -109,7 +146,11 @@ describe("X, on a real server", () => {
 			);
 			return all.find(enough)!;
 		});
-	const signIn = (method: SignInMethod, which: { added: Added } | { account: AccountId; service: ServiceId }) =>
+	const signIn = (
+		method: SignInMethod,
+		which: { added: Added } | { account: AccountId; service: ServiceId },
+		secret = "added" in which && which.added.pack === "linkedin" ? "made-up" : "",
+	) =>
 		as(async (ctx) => {
 			const service = "added" in which ? which.added.service : which.service;
 			const attempt = await (await ctx.get(Mine, {})).startSignIn({ method, ...which, service }, ctx);
@@ -118,7 +159,7 @@ describe("X, on a real server", () => {
 				attempt,
 				async ({ notices, prompt }) => {
 					if (prompt!.type === "secret")
-						return sign.answer({ prompt: prompt!.prompt, value: '{"id":"my-app","secret":""}' }, ctx);
+						return sign.answer({ prompt: prompt!.prompt, value: `{"id":"my-app","secret":"${secret}"}` }, ctx);
 					const page = new URL(notices.find((notice) => notice.type === "auth_url")!.url);
 					pages.push(page);
 					const back = new URLSearchParams({ code: "c", state: page.searchParams.get("state")! });
@@ -221,6 +262,59 @@ describe("X, on a real server", () => {
 
 		assert.equal(await signIn("page", { account: one.account, service: one.service }), undefined);
 		assert.match(scopes()!, /tweet\.write/, "signing in again keeps the permission");
+	});
+
+	it("publishes on the person's own LinkedIn profile, and asks them to sign in again when that has run out", async () => {
+		web.rest = {
+			"/v2/userinfo": { body: { sub: "abc-1", name: "Anna" } },
+			"/rest/posts": { status: 201, headers: { "x-restli-id": "urn:li:share:77" } },
+		};
+		const { added, unfit } = await as(async (ctx) =>
+			(await ctx.get(Mine, {})).look({ url: "https://api.linkedin.com", pack: "linkedin" }, ctx),
+		);
+		assert.deepEqual([unfit, added.signIn, added.title], ["", "app", "LinkedIn"]);
+		assert.equal(await signIn("client", { added }), undefined);
+		const one = await account(({ status }) => status === "connected");
+		assert.equal(`${pages[0]!.origin}${pages[0]!.pathname}`, "https://www.linkedin.com/oauth/v2/authorization");
+		assert.equal(scopes(), "openid profile w_member_social");
+		assert.equal(pages[0]!.searchParams.get("code_challenge"), null);
+		assert.deepEqual([one.sends, one.tools.map(({ name }) => name)], [undefined, [POST]]);
+
+		const code = `return await tools.mcp__linkedin_${one.service.slice(-4)}__publish_post({ account: "LinkedIn", text: "Neu: #Shop (Graz)", visibility: "everyone" });`;
+		const before = await chat(owner, false, code);
+		await says(owner, before);
+		await told(before, owner);
+		assert.equal(
+			web.hits.filter(({ path }) => path === "/rest/posts").length,
+			0,
+			"off until the person switches it on",
+		);
+		await as(async (ctx) =>
+			(await ctx.get(Mine, {})).setToolRule({ account: one.account, tools: [POST], rule: "ask" }, ctx),
+		);
+		const session = await chat(owner, false, code);
+		await says(owner, session);
+		await yes(await askedOf(owner));
+		assert.match(await told(session, owner), /urn:li:share:77/);
+		const posts = web.hits.filter(({ path }) => path === "/rest/posts");
+		assert.deepEqual(
+			posts.map(({ body, headers }) => {
+				const { author, commentary, visibility } = JSON.parse(body);
+				return [headers["linkedin-version"], author, commentary, visibility];
+			}),
+			[["202611", "urn:li:person:abc-1", "Neu: {hashtag|\\#|Shop} \\(Graz\\)", "PUBLIC"]],
+		);
+		const entries = await as((ctx) => entriesOf(session, ctx));
+		const { data } = entries.find(({ kind }) => kind === "wizards.connections.result") as unknown as { data: View };
+		assert.equal(data.items[0]!.link, "https://www.linkedin.com/feed/update/urn:li:share:77/");
+
+		web.access.clear();
+		const late = await chat(owner, false, code);
+		await says(owner, late);
+		await yes(await askedOf(owner));
+		assert.match(await told(late, owner), /sign in again/);
+		await account(({ status }) => status !== "connected");
+		assert.equal(web.hits.filter(({ path }) => path === "/rest/posts").length, 1);
 	});
 
 	it("never repeats a post nobody knows about, and posts from no shared account", async () => {

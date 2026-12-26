@@ -19,6 +19,8 @@ export function ResultEntry({ entry }: EntryRendererProps<View>) {
 	const { count, cut, heading, host, items, service, title, view } = entry.data;
 	const [only] = items;
 	const one = view === "page" || view === "record" ? only : undefined;
+	/** A thing the service gave no name, such as a post it only answers with an ID: what happened says enough. */
+	const nameless = one !== undefined && view === "record" && visible(one.title) === "";
 	const many = view === "list" || view === "table";
 	return (
 		<section aria-label={words(heading)} className={styles.result}>
@@ -27,10 +29,14 @@ export function ResultEntry({ entry }: EntryRendererProps<View>) {
 					<Logo host={host} service={service as ServiceId} />
 				</span>
 				<span className={`${styles.words} ${styles.oneLine}`}>
-					<strong className={styles.thingName}>{one ? nameIn(one, t("untitled")) : words(heading)}</strong>
-					<span className={styles.quiet}>
-						{one ? words(heading) : count === 0 ? t("resultNone") : t("resultCount", count)}
-					</span>
+					<strong className={styles.thingName}>
+						{one && !nameless ? nameIn(one, t("untitled")) : words(heading)}
+					</strong>
+					{nameless ? null : (
+						<span className={styles.quiet}>
+							{one ? words(heading) : count === 0 ? t("resultNone") : t("resultCount", count)}
+						</span>
+					)}
 				</span>
 				{one?.link ? <Open link={one.link} title={title} /> : null}
 			</header>

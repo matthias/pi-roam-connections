@@ -106,6 +106,8 @@ describe("a pack's actions", () => {
 		for (const name of ["Authorization", "x-key", "Host", "Content-Length"])
 			assert.match(wrong(ACTIONS, { headers: { [name]: "x" } }), /can't set/, name);
 		assert.match(wrong(ACTIONS, { check: "get-book" }), /needs nothing/);
+		assert.match(wrong(ACTIONS, { me: { path: "/../me", field: "id" } }), /server\.me\.path/);
+		assert.match(wrong(one({ method: "POST", group: "write", body: { by: "{me}" } })), /needs server\.me/);
 		assert.match(wrong(one({ surprise: true })), /surprise/);
 		const mcp = JSON.stringify({ mcpServers: { a: { type: "streamable-http", url: "https://a.example.com/mcp" } } });
 		const url = (host: string) => ({ path: undefined, url: `https://${host}/v2` });

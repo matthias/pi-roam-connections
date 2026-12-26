@@ -46,6 +46,8 @@ const Input = obj({
 	date: opt(bool()),
 	/** The words to choose from, and what the service gets for each. */
 	values: opt(map(str({ max: 200 }))),
+	/** How the service wants a text written, so that it shows as the person read it. */
+	format: opt(oneOf("linkedin")),
 	/** What stands around it at the service, such as `status_id is {value}`. */
 	as: opt(str({ min: 1, max: 200 })),
 });
@@ -69,6 +71,8 @@ const RestAction = obj({
 			/** The list in it, and how many there are in all. */
 			items: opt(str({ min: 1, max: 200 })),
 			total: opt(str({ min: 1, max: 200 })),
+			/** What stands in a header instead of the body: the name it gets, and the header's. */
+			headers: opt(map(str({ min: 1, max: 100 }))),
 			/** The names to keep of each thing. */
 			fields: opt(arr(str({ min: 1, max: 100 }), { max: 100 })),
 			/** A thing's page, such as `/invoices/{id}`, or a whole https address: it becomes the thing's `url`. */
@@ -90,6 +94,8 @@ export const Actions = obj({
 		headers: opt(map(str({ max: 200 }))),
 		/** The sign-in may do more than Pi does with it: only reading ever goes out. */
 		onlyReads: opt(bool()),
+		/** Where the service says who signed in: `{me}` in an action's fixed `body` becomes that. Also tells whether the sign-in works. */
+		me: opt(obj({ path: str({ min: 1, max: 300 }), field: str({ min: 1, max: 100 }) })),
 		/** A reading action that tells whether the key works. */
 		check: opt(str({ max: 64 })),
 	}),
@@ -104,7 +110,7 @@ const spots = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map(([, name]) 
 
 /** What is wrong with a pack's actions beyond their form, `undefined` for nothing. */
 export function wrongIn({ actions, server }: Rest): string | undefined {
-	const { check, headers = {}, key, onlyReads, path, url } = server;
+	const { check, headers = {}, key, me, onlyReads, path, url } = server;
 	if ((url === undefined) === (path === undefined)) return "server has either a url or a path";
 	if (path !== undefined && path !== "" && (!PATH.test(path) || dotted(path) || spots(path).length > 0))
 		return "server.path is a plain path";
@@ -123,6 +129,8 @@ export function wrongIn({ actions, server }: Rest): string | undefined {
 			name.toLowerCase() === key?.name.toLowerCase()
 		)
 			return `server.headers can't set ${name}`;
+	if (me && (!PATH.test(me.path) || dotted(me.path) || spots(me.path).length > 0))
+		return "server.me.path is a plain path";
 	if (Object.keys(actions).length === 0) return "there are no actions";
 	for (const [name, action] of Object.entries(actions)) {
 		const { answer, group, inputs = {}, method, path } = action;
@@ -136,12 +144,14 @@ export function wrongIn({ actions, server }: Rest): string | undefined {
 		const wanted = spots(path);
 		if (new Set(wanted).size !== wanted.length || [...wanted].sort().join() !== inPath.sort().join())
 			return no("the path's {inputs} are its path inputs");
+		if (!me && JSON.stringify(action.body ?? {}).includes("{me}")) return no("{me} needs server.me");
 		if (method === "GET" && (action.body || Object.values(inputs).some((one) => one.in === "body")))
 			return no("GET has no body");
 		for (const [key, input] of Object.entries(inputs)) {
 			if (!NAME.test(key) || key === "account") return no(`${key} can't be an input's name`);
 			if (input.in === "path" && !input.required) return no(`${key} is in the path, so it is required`);
 			if (input.as !== undefined && input.as.split("{value}").length !== 2) return no(`${key}.as has one {value}`);
+			if (input.format && input.type !== "string") return no(`${key} has a format, so it is a string`);
 			if (input.values && input.type !== "string") return no(`${key} has words to choose from, so it is a string`);
 			if (/(^|\.)(__proto__|constructor|prototype)(\.|$)/.test(input.name ?? key)) return no(`${key}.name`);
 		}
@@ -231,8 +241,32 @@ function checked(key: string, input: Input, value: unknown): string | number | b
 	return value;
 }
 
+/**
+ * LinkedIn's "little text": reserved characters get a backslash, and a hashtag is written as one, so that the post says
+ * what the person read. A mention isn't made: `@` stays a letter.
+ * https://learn.microsoft.com/linkedin/marketing/community-management/shares/little-text-format
+ */
+export function littleText(text: string): string {
+	const plainly = (part: string) => part.replace(/[\\|{}@[\]()<>#*_~]/g, "\\$&");
+	return text
+		.split(/(?<![\p{L}\p{N}_&/#])(#[\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*)/u)
+		.map((part, at) => (at % 2 ? `{hashtag|\\#|${plainly(part.slice(1))}}` : plainly(part)))
+		.join("");
+}
+
+/** `{me}` in what a pack wrote itself, never in what an agent or a person did. */
+const withMe = (value: unknown, me: string): unknown =>
+	typeof value === "string"
+		? value.split("{me}").join(me)
+		: Array.isArray(value)
+			? value.map((one) => withMe(one, me))
+			: isRecord(value)
+				? Object.fromEntries(Object.entries(value).map(([name, one]) => [name, withMe(one, me)]))
+				: value;
+const needsMe = ({ body }: RestAction) => JSON.stringify(body ?? {}).includes("{me}");
+
 /** The request for a call, from its inputs. Throws `WrongInput` for anything the pack doesn't name. */
-export function requestOf(rest: Rest, added: Pick<Added, "url">, tool: string, args: Record<string, unknown>) {
+export function requestOf(rest: Rest, added: Pick<Added, "url">, tool: string, args: Record<string, unknown>, me = "") {
 	const action = Object.hasOwn(rest.actions, tool) ? rest.actions[tool] : undefined;
 	if (!action) throw new WrongInput("There is no such action");
 	if (rest.server.onlyReads && action.method !== "GET") throw new WrongInput("Only reading is possible there");
@@ -240,7 +274,7 @@ export function requestOf(rest: Rest, added: Pick<Added, "url">, tool: string, a
 	const extra = Object.keys(args).find((key) => !Object.hasOwn(inputs, key));
 	if (extra !== undefined) throw new WrongInput(`There is no input ${plain(extra, 60)}`);
 	const query = new URLSearchParams(action.query ?? {});
-	const body = structuredClone(action.body ?? {}) as Record<string, unknown>;
+	const body = withMe(structuredClone(action.body ?? {}), me) as Record<string, unknown>;
 	const inPath = new Map<string, string>();
 	for (const [key, input] of Object.entries(inputs)) {
 		const given = Object.hasOwn(args, key) ? args[key] : undefined;
@@ -249,7 +283,11 @@ export function requestOf(rest: Rest, added: Pick<Added, "url">, tool: string, a
 			continue;
 		}
 		const plainly = checked(key, input, given);
-		const value = input.values ? (input.values[String(plainly)] ?? "") : plainly;
+		const value = input.values
+			? (input.values[String(plainly)] ?? "")
+			: input.format
+				? littleText(String(plainly))
+				: plainly;
 		// Never a pattern of its own: what is put in may hold a `$`.
 		const out = input.as === undefined ? value : input.as.split("{value}").join(String(value));
 		const name = input.name ?? key;
@@ -292,6 +330,44 @@ const failed = (text: string) => said(text, { isError: true });
 /** The service no longer takes the key. */
 export class Refused extends Error {}
 
+const headersFor = (
+	{ server }: Rest,
+	{ header }: Pick<Added, "header">,
+	key: string,
+	more: Record<string, string> = {},
+): Record<string, string> => ({
+	...server.headers,
+	accept: server.accept ?? "application/json",
+	...more,
+	...(key ? { [header.name]: `${header.before}${key}` } : {}),
+});
+
+/** Who signed in, as the service names them; `""` when it doesn't say. */
+export async function whoIs(
+	rest: Rest,
+	added: Pick<Added, "url" | "header"> & Near,
+	key: string,
+	signal?: AbortSignal,
+): Promise<string> {
+	const { me } = rest.server;
+	if (!me) return "";
+	const late = AbortSignal.timeout(ANSWER_MS);
+	const response = await publicFetch(
+		new URL(`${baseOf(rest, added)}${me.path}`),
+		{ headers: headersFor(rest, added, key), signal: signal ? AbortSignal.any([signal, late]) : late },
+		{ near: added.near === true, stays: true },
+	);
+	const text = await textOf(response);
+	if (response.status === 401) throw new Refused();
+	if (!response.ok || !text) return "";
+	try {
+		const [id] = at(JSON.parse(text), me.field);
+		return typeof id === "string" && /^[\w-]{1,200}$/.test(id) ? id : "";
+	} catch {
+		return "";
+	}
+}
+
 /** Sends one call and answers as an MCP tool does. `key` is never in what comes back. */
 export async function sendRest(
 	rest: Rest,
@@ -304,6 +380,11 @@ export async function sendRest(
 	let request: ReturnType<typeof requestOf>;
 	try {
 		request = requestOf(rest, added, tool, args);
+		if (needsMe(request.action)) {
+			const me = await whoIs(rest, added, key, signal);
+			if (me === "") return failed(`${added.title} didn't say whose account this is. Nothing was sent.`);
+			request = requestOf(rest, added, tool, args, me);
+		}
 	} catch (error) {
 		if (error instanceof WrongInput) return failed(`${error.message}. Nothing was sent.`);
 		throw error;
@@ -322,12 +403,7 @@ export async function sendRest(
 			url,
 			{
 				method: action.method,
-				headers: {
-					...rest.server.headers,
-					accept: rest.server.accept ?? "application/json",
-					...(body ? { "content-type": "application/json" } : {}),
-					...(key ? { [added.header.name]: `${added.header.before}${key}` } : {}),
-				},
+				headers: headersFor(rest, added, key, body ? { "content-type": "application/json" } : {}),
 				...(body ? { body: JSON.stringify(body) } : {}),
 				signal: signal ? AbortSignal.any([signal, late]) : late,
 			},
@@ -347,11 +423,16 @@ export async function sendRest(
 		return failed(`${title} answered ${response.status}${words ? `: ${words}` : ""}`);
 	}
 	if (text === undefined) return failed("The answer is too long. Ask for less at a time.");
-	return answerOf(action, text, homeOf(rest, added));
+	return answerOf(action, text, homeOf(rest, added), response.headers);
 }
 
 /** The part of an answer that is passed on. */
-export function answerOf({ answer }: RestAction, text: string, home: string): Record<string, unknown> {
+export function answerOf(
+	{ answer }: RestAction,
+	text: string,
+	home: string,
+	headers = new Headers(),
+): Record<string, unknown> {
 	let data: unknown;
 	try {
 		data = text === "" ? {} : JSON.parse(text);
@@ -367,7 +448,9 @@ export function answerOf({ answer }: RestAction, text: string, home: string): Re
 		if (link === undefined) return some;
 		const ids = new Map(spots(link).map((name) => [name, Object.hasOwn(one, name) ? one[name] : undefined]));
 		if (![...ids.values()].every((id) => typeof id === "number" || typeof id === "string")) return some;
-		const path = link.replace(/\{(\w+)\}/g, (_all, name: string) => encodeURIComponent(String(ids.get(name))));
+		const path = link.replace(/\{(\w+)\}/g, (_all, name: string) =>
+			encodeURIComponent(String(ids.get(name))).replaceAll("%3A", ":"),
+		);
 		return { ...some, url: path.startsWith("https://") ? path : `${home}${path}` };
 	};
 	let out: Record<string, unknown>;
@@ -381,7 +464,12 @@ export function answerOf({ answer }: RestAction, text: string, home: string): Re
 			...(list.length > MOST_ITEMS ? { left_out: list.length - MOST_ITEMS } : {}),
 		};
 	} else {
-		const one = answer?.thing === undefined ? data : at(data, answer.thing)[0];
+		const thing = answer?.thing === undefined ? data : at(data, answer.thing)[0];
+		const beside = Object.entries(answer?.headers ?? {}).flatMap(([name, header]) => {
+			const value = plain(headers.get(header) ?? "", 200);
+			return value ? [[name, value]] : [];
+		});
+		const one = isRecord(thing) ? { ...thing, ...Object.fromEntries(beside) } : thing;
 		out = isRecord(one) ? (kept(one) as Record<string, unknown>) : { value: one ?? null };
 	}
 	const whole = JSON.stringify(out);

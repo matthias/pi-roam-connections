@@ -48,6 +48,8 @@ export class FakeWeb {
 	found: unknown = { results: [] };
 	directoryDown = false;
 	/** What a REST API answers, by its path: a status, a body and headers. */
+	/** How many seconds LinkedIn's sign-in holds. */
+	lasts = 5_184_000;
 	rest: { [path: string]: { status?: number; body?: unknown; headers?: Record<string, string>; cut?: true } } = {};
 	key = "good-key";
 	/** The access tokens that count at the service with a sign-in. */
@@ -139,6 +141,25 @@ export class FakeWeb {
 				if (this.access.has(bearer)) return this.#mcp(body, response, json);
 				const where = "https://api.x.com/.well-known/oauth-protected-resource/mcp";
 				return json({}, 401, { "www-authenticate": `Bearer resource_metadata="${where}"` });
+			}
+			case "www.linkedin.com": {
+				if (pathname !== "/oauth/v2/accessToken") return json({}, 404);
+				const form = new URLSearchParams(body);
+				if (form.get("client_id") !== this.app || !form.get("client_secret"))
+					return json({ error: "invalid_client" }, 401);
+				// Sixty days and no way to renew, as for apps anybody can register there.
+				const access = `access-${++this.#count}`;
+				this.access.add(access);
+				return json({ access_token: access, expires_in: this.lasts, scope: "openid,profile,w_member_social" });
+			}
+			case "api.linkedin.com": {
+				if (pathname === "/") return json({}, 404);
+				if (!this.access.has(bearer)) return json({}, 401);
+				const { body: answer, cut, headers, status } = this.rest[pathname] ?? { status: 404 };
+				if (cut) return void request.socket.destroy();
+				return answer === undefined
+					? void response.writeHead(status ?? 200, headers).end()
+					: json(answer, status, headers);
 			}
 			case "own.example.com":
 			case "sign.example.com": {

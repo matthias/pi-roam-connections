@@ -24,7 +24,7 @@ import { NotReached, publicFetch, publicUrl } from "./net.ts";
 import { PI_CLIENT, settingsOf } from "./oauth.ts";
 import { AppGone } from "./own-app.ts";
 import type { Pack } from "./packs.ts";
-import { baseOf, Refused, type Rest, restTools, restUrl, sendRest } from "./rest.ts";
+import { baseOf, Refused, type Rest, restTools, restUrl, sendRest, whoIs } from "./rest.ts";
 
 const MOST_TOOLS = 300;
 const MOST_ABOUT = 4000;
@@ -138,8 +138,11 @@ async function callRest(
 	args: Record<string, unknown>,
 	signal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
+	return orClosed(async () => sendRest(rest, added, await keyOf(added, opens), tool, args, signal));
+}
+async function orClosed<T>(work: () => Promise<T>): Promise<T> {
 	try {
-		return await sendRest(rest, added, await keyOf(added, opens), tool, args, signal);
+		return await work();
 	} catch (error) {
 		throw error instanceof Refused || error instanceof AppGone || error instanceof McpOAuthAuthorizationRequiredError
 			? new Closed()
@@ -158,6 +161,7 @@ export async function listAdded(
 		return withOwn(own, await connected(added, opens, (client) => toolsOf(client, signal)));
 	if (!rest) throw new Error("connections: its pack isn't there");
 	baseOf(rest, added);
+	if (rest.server.me) await orClosed(async () => whoIs(rest, added, await keyOf(added, opens), signal));
 	if (rest.server.check !== undefined) await callRest(rest, added, opens, rest.server.check, {}, signal);
 	return own;
 }
