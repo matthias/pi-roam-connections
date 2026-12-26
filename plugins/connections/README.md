@@ -4,7 +4,7 @@ Gmail, Google Drive and other services for Pi's agents.
 
 It needs Pi Roam 1.11 or newer.
 
-**In the Mac app**, and wherever Pi has no npm: open **Plugins**, choose **Add plugin** and enter `git:github.com/matthias/pi-roam-connections@plugin`. This needs git; a Mac without it offers to install it.
+**In the Mac app**, and wherever Pi has no npm: open **Plugins**, choose **Add plugin** and enter `git:github.com/matthias/pi-roam-connections@plugin`. This needs git. On a Mac without Apple's Command Line Tools, run `xcode-select --install` in Terminal first.
 
 **With npm:**
 
