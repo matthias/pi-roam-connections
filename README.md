@@ -1,8 +1,12 @@
 # Connections
 
-The package is `@wizards/pi-roam-connections`.
-
 Gmail, Google Drive and other services for Pi's agents.
+
+```bash
+pi-roam plugin install npm:@getwizards/pi-roam-connections
+```
+
+This is an early version. gSales, LinkedIn and X have only been tested against simulated services so far, not with real accounts.
 
 Gmail and Drive go through Google's own MCP servers: agents search, read and write drafts there. Sending mail is off until a person switches it on, and then a person sees every mail before it goes out. Agents can't delete, share, label or change anything. Any other service with a public MCP server can be added.
 
@@ -94,7 +98,7 @@ The card names the account and shows what goes out as plain text: from, to, cc, 
 Server code of another plugin reaches a service through `Calls`, by the same rules, questions and log:
 
 ```ts
-import { Calls } from "@wizards/pi-roam-connections/contract";
+import { Calls } from "@getwizards/pi-roam-connections/contract";
 
 const calls = self.get(Calls, { connections });
 const round = await calls.call(
@@ -110,11 +114,11 @@ const round = await calls.call(
 - Check first that whoever you act for may use this connections thing. `Calls` can't know.
 - `limits` can only narrow the connection's rules; a kind it doesn't name is refused. The kind of every added service's tool is `tool`.
 - `complete` has the result, `refused` says why nothing was done. `unclear` means nobody knows whether a mail went out: never send it again without asking a person.
-- `ask` means a person has to allow it: raise a `ConsentRequest` (`@wizards/pi-roam-connections/requests`) with the service, the account's name as `account`, the tool, arguments, `line` and the round's `card` and `mail` where it has them, then send the same call with `line` and the request's id as `approval`.
+- `ask` means a person has to allow it: raise a `ConsentRequest` (`@getwizards/pi-roam-connections/requests`) with the service, the account's name as `account`, the tool, arguments, `line` and the round's `card` and `mail` where it has them, then send the same call with `line` and the request's id as `approval`.
 - `view` beside `complete` is the result as a pack shows it, for the chat.
 - `input` means the service asks something: send the same call with `line` and `answers`, or without `answers` when nobody answered.
 
-A plugin can bring connector packs of its own through `Packs` (`@wizards/pi-roam-connections/contract.server`), see `docs/connector-packs.md`.
+A plugin can bring connector packs of its own through `Packs` (`@getwizards/pi-roam-connections/contract.server`), see `docs/connector-packs.md`.
 
 ## Work on it
 

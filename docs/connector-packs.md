@@ -157,7 +157,7 @@ What they don't cover:
 From another plugin's server code, give the files as text:
 
 ```ts
-import { Packs } from "@wizards/pi-roam-connections/contract.server";
+import { Packs } from "@getwizards/pi-roam-connections/contract.server";
 
 self.contribute(Packs, [{ "plugin.json": "…", "mcp.json": "…", "cards.json": "…" }]);
 ```

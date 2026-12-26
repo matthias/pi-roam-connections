@@ -1,15 +1,15 @@
 {
-	"name": "@wizards/pi-roam-connections",
+	"name": "@getwizards/pi-roam-connections",
 	"version": "0.1.0",
 	"description": "Connects services such as Gmail and Google Drive, so Pi's agents can work with your mail and files.",
 	"keywords": [
 		"pi-roam-plugin"
 	],
-	"homepage": "https://github.com/wizards-hq/pi-roam-connections#readme",
-	"bugs": "https://github.com/wizards-hq/pi-roam-connections/issues",
+	"homepage": "https://github.com/matthias/pi-roam-connections#readme",
+	"bugs": "https://github.com/matthias/pi-roam-connections/issues",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/wizards-hq/pi-roam-connections.git"
+		"url": "git+https://github.com/matthias/pi-roam-connections.git"
 	},
 	"license": "MIT",
 	"type": "module",
