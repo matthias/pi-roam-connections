@@ -15,6 +15,7 @@
 - Notion: pages found, read or created show in the chat with a link to Notion, agents know how to work there, and its page in the settings has example prompts. If you had set its search or read to Allow, choose Allow once more.
 - Connector packs: data files that give a service such words, results and skills. How to write one is in `docs/connector-packs.md`.
 - gSales: agents search and read customers, offers, invoices, contracts and articles, with tables in the chat. You give the address of your gSales and a REST key. Pi only reads there, whatever the key may do.
+- Gmail and Google Drive: agents have instructions for searching, answering with sources and writing mail in your tone, and their pages show what you can ask. They have no new rights.
 - LinkedIn: agents publish a post on your own profile, after you have read it whole and said yes. Posting is off until you switch it on, and shared accounts can't post. Reading and company pages aren't included: LinkedIn doesn't open them to such an app. You need an app of your own there, and sign in again every 60 days.
 - X: agents search and read posts through X's own server. Posting is off until you switch it on, with a permission of its own; then you see each post whole, how long it is and what it costs, before you say yes. Shared accounts can't post. You need an app and credits at X.
 - Services that only let registered apps in: the page shows the return address to enter there and takes the client ID, and the secret if there is one. You do that once per account.

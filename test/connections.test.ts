@@ -24,6 +24,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 import { type ConnectionsId, ConnectionsKind } from "../plugins/connections/contract.ts";
+import { kindOf } from "../plugins/connections/services.ts";
 import { connecting } from "./connect.ts";
 import { CLIENT, FakeGoogle, question, text } from "./fake-google.ts";
 
@@ -183,6 +184,20 @@ describe("a call", () => {
 		}, context);
 		assert.notEqual(tried, "answered");
 		assert.equal(google.calls.length, 1);
+	});
+
+	it("gives agents the skills for a connected service, and no right with them", async () => {
+		const { pack, tools } = await statusIs("gmail", "connected");
+		assert.deepEqual(
+			pack?.skills.map(({ id }) => id),
+			["gmail:gmail-search", "gmail:gmail-write"],
+		);
+		await script(`return await tools.mcp__pi_connections__read_skill({ skill: "gmail:gmail-write" });`);
+		assert.match(JSON.stringify(h.results()[0]), /A draft is the normal way/);
+		await script(`return await tools.mcp__pi_connections__read_skill({ skill: "google-drive:drive-files" });`);
+		assert.equal(h.results().at(-1)!.isError, true, "Drive isn't connected");
+		for (const { name } of tools) assert.ok(kindOf("gmail", name), `${name} is one of the tools agents may use`);
+		assert.equal(google.calls.length, 0);
 	});
 
 	it("never reaches Google with a tool agents may not use", async () => {

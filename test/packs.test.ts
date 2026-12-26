@@ -124,6 +124,8 @@ describe("a pack", () => {
 		assert.deepEqual(
 			[...packs].map(([host, { name }]) => [host, name]),
 			[
+				["gmailmcp.googleapis.com", "gmail"],
+				["drivemcp.googleapis.com", "google-drive"],
 				["pack gsales", "gsales"],
 				["api.linkedin.com", "linkedin"],
 				["pack linkedin", "linkedin"],

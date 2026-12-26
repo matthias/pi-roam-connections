@@ -60,7 +60,7 @@ A service may ask a person something while its call is out. That call waits up t
 
 ## Connector packs
 
-A pack makes a service better to work with. It gives the approval card its words, shows results in the chat with a link to the service, and brings skills that agents read when they work there. Notion comes with one; its page in **Connections** also has example prompts.
+A pack makes a service better to work with. It gives the approval card its words, shows results in the chat with a link to the service, and brings skills that agents read when they work there. Notion comes with one; its page in **Connections** also has example prompts. Gmail and Google Drive have skills and example prompts too; what agents may do there stays as described here.
 
 **X** has one as well: agents search and read posts, and can publish one after you switch that on. X asks you a second time for it, and it works only from your own account, never from a shared one. Before each post you see its text, its length and its price. X charges for reading too, and you need an app of your own there.
 

@@ -90,6 +90,11 @@ export function serveAccounts(host: FacetHost): void {
 		const log = self.get(Log, {});
 		const packs = self.registry(Packs);
 		const packOf = ({ added }: Pick<AccountRow, "added">) => (added ? packFor(packs.value, added) : undefined);
+		/** A built-in service has a pack for its skills and prompts alone: what its calls may do stands in `services.ts`. */
+		const aboutOf = ({ added, service }: Pick<AccountRow, "added" | "service">, all: typeof packs.value) => {
+			const known = builtIn(service);
+			return known ? packFor(all, SERVICES[known]) : added ? packFor(all, added) : undefined;
+		};
 		/** What goes out to others in a person's name goes from their own account only. */
 		const here = (tools: ServiceTool[]) =>
 			place === PERSONAL ? tools : tools.filter(({ group }) => group !== "send");
@@ -416,7 +421,7 @@ export function serveAccounts(host: FacetHost): void {
 			connections: self.derive([rows, statuses, packs], ([{ rows }, now, packs]) =>
 				rows.map(({ added, claimed, place: _place, since: _since, token: _token, ...row }) => ({
 					...row,
-					...packed(added ? packFor(packs, added) : undefined),
+					...packed(aboutOf({ added, service: row.service }, packs)),
 					...(claimed ? (now[row.account] ?? OFF) : { ...OFF, status: "unclaimed" as const }),
 					...(added ? { added } : {}),
 				})),
@@ -507,7 +512,7 @@ export function serveAccounts(host: FacetHost): void {
 			},
 			skill: async ({ id }) => {
 				for (const row of rows.value.rows)
-					for (const skill of packOf(row)?.skills ?? []) if (skill.id === id) return skill.text;
+					for (const skill of aboutOf(row, packs.value)?.skills ?? []) if (skill.id === id) return skill.text;
 				throw invalid("args", "connections: no such skill here");
 			},
 			setToolRule: async ({ account, rule, tools }, ctx) => {

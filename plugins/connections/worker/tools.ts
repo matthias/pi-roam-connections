@@ -428,7 +428,8 @@ export function skillsOf(sources: readonly Source[]) {
 			const { added, pack, status } = connection;
 			if (status !== "connected" || !pack || !connection.tools.some((tool) => offered(connection, tool))) continue;
 			for (const { description, id } of pack.skills)
-				if (!skills.has(id)) skills.set(id, { description, title: added?.title ?? "", source });
+				if (!skills.has(id))
+					skills.set(id, { description, title: titleOf(connection.service, added?.title), source });
 		}
 	return skills;
 }

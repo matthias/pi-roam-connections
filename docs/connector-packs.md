@@ -77,7 +77,7 @@ Words for people are `{ "en": "…", "de": "…" }`; only `en` is needed.
 { "mcpServers": { "notion": { "type": "streamable-http", "url": "https://mcp.notion.com/mcp" } } }
 ```
 
-The pack is used for every connected service on the same host. It doesn't add the service: a person does that. With `app` in `plugin.json` the service shows among those to add, and Pi always uses the address here, whatever address on that host the person typed.
+The pack is used for every connected service on the same host. For Gmail and Google Drive, which are built in, only its skills and prompts count. It doesn't add the service: a person does that. With `app` in `plugin.json` the service shows among those to add, and Pi always uses the address here, whatever address on that host the person typed.
 
 ### cards.json
 
