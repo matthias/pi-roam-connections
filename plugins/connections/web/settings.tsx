@@ -1,4 +1,4 @@
-// The connections pages, twice: a person's own in their settings, and those shared with a place in that place's.
+// The connections page: in a person's own settings, and in a place's with what is shared there.
 
 import { Button } from "@earendil-works/elanor-react";
 import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
@@ -18,16 +18,23 @@ import {
 import { MeModalRoute, meRoute } from "@earendil-works/pi-roam/v1/web/chrome";
 import { openModalRoute } from "@earendil-works/pi-roam/v1/web/kit";
 import type { PreferenceSectionProps } from "@earendil-works/pi-roam/v1/web/preferences";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { AccountId, Line } from "../activity.ts";
 import type { Added } from "../added.ts";
-import { type Connection, type ConnectionsKind, Mine, type SignInNow } from "../contract.ts";
+import {
+	type Connection,
+	type ConnectionsId,
+	ConnectionsKind,
+	Mine,
+	type PersonalKind,
+	type SignInNow,
+} from "../contract.ts";
 import { messages } from "../messages.ts";
 import { builtIn, type ProviderId, SERVICES, type ServiceId } from "../services.ts";
 import { AddPage, foundOf, KeySheet, lookAtPack, useLook } from "./add.tsx";
 import { ConnectPage } from "./connect.tsx";
-import { Overview, SECTION, ToMine } from "./overview.tsx";
-import { useServiceWords } from "./parts.tsx";
+import { type Here, Overview, SECTION } from "./overview.tsx";
+import { Back, useServiceWords } from "./parts.tsx";
 import { type At, type Edit, type Manage, MINE, usePlaces } from "./places.ts";
 import { ServicePage } from "./service.tsx";
 import { Setup } from "./setup.tsx";
@@ -40,6 +47,11 @@ type Page =
 	| { readonly kind: "connect"; readonly service: ServiceId; readonly another?: true }
 	| { readonly kind: "add" };
 const OVERVIEW: Page = { kind: "overview" };
+/** The place whose settings a page is in. */
+interface InHere extends Here {
+	/** Goes to the account a sign-in brought when that is one of this place or the person's own. */
+	readonly takes: (signIn: SignInNow) => boolean;
+}
 /** The page's own segments of the address: anything unknown is the first page. */
 const shape: RouteShape<Page> = {
 	parse: ([kind, service, ...rest]) => {
@@ -61,6 +73,65 @@ const shape: RouteShape<Page> = {
 /** The section "Connections" in the person's own settings. */
 export function MyConnections({ onPiece, piece }: PreferenceSectionProps) {
 	const route = useHostedRoute(shape, piece, onPiece);
+	return <Own onPage={route.replace} page={route.value} />;
+}
+
+/** The settings of the thing all people's own accounts hang on, which every place has. */
+export const PersonalSettings = ({ workspace }: ThingSettingsProps<typeof PersonalKind>) => (
+	<InPlace readOnly={false} workspace={workspace} />
+);
+
+/** The settings of a place's connections. */
+export function ConnectionsSettings({ held, readOnly, thing, workspace }: ThingSettingsProps<typeof ConnectionsKind>) {
+	const connections = useWatch(held.can.read?.connections);
+	return connections ? <InPlace list={{ thing, connections }} readOnly={readOnly} workspace={workspace} /> : null;
+}
+
+/** The same page as in the person's own settings, and what is shared with this place. */
+function InPlace({ list, readOnly, workspace }: Pick<Here, "list" | "workspace"> & { readonly readOnly: boolean }) {
+	/** The shared connections it shows, `undefined` while it shows the person's own or the first page. */
+	const [thing, setThing] = useState<ConnectionsId>();
+	const [page, setPage] = useState(OVERVIEW);
+	const onShared = (to: ConnectionsId, service: ServiceId) => {
+		setThing(to);
+		setPage({ kind: "service", service });
+	};
+	const here: InHere = {
+		workspace,
+		list,
+		onShared,
+		takes: (one) => {
+			if (one.thing && one.workspace !== workspace) return false;
+			setThing(one.thing || undefined);
+			setPage({ kind: "service", service: one.service });
+			return true;
+		},
+	};
+	if (thing === undefined) return <Own here={here} onPage={setPage} page={page} />;
+	return (
+		<Shared
+			here={here}
+			key={thing}
+			onPage={(to) => {
+				setPage(to);
+				if (to.kind === "overview") setThing(undefined);
+			}}
+			page={page}
+			readOnly={readOnly}
+			thing={thing}
+		/>
+	);
+}
+
+function Own({
+	here,
+	onPage,
+	page,
+}: {
+	readonly here?: InHere;
+	readonly onPage: (page: Page) => void;
+	readonly page: Page;
+}) {
 	const hold = useHeld(Mine, {}, ["connections", "clients", "activity"]);
 	if (hold.kind === "failed") return <ErrorLine text={hold.error} />;
 	if (hold.kind !== "ready") return null;
@@ -71,45 +142,65 @@ export function MyConnections({ onPiece, piece }: PreferenceSectionProps) {
 			at={MINE}
 			clients={data.clients}
 			connections={data.connections}
+			here={here}
 			manage={plain}
-			onPage={route.replace}
-			page={route.value}
+			onPage={onPage}
+			page={page}
 			place={undefined}
 			takeBack={undefined}
 		/>
 	);
 }
 
-/** The settings of the thing all people's own accounts hang on: whose they are isn't told there. */
-export function PersonalSettings() {
-	const { t } = useMessages(messages);
-	return (
-		<div className={styles.page}>
-			<p className={styles.quiet}>{t("toMineAll")}</p>
-			<ToMine />
-		</div>
-	);
-}
-
-/** The settings of a place's connections. */
-export function ConnectionsSettings({ held, readOnly, thing, workspace }: ThingSettingsProps<typeof ConnectionsKind>) {
+function Shared({
+	here,
+	onPage,
+	page,
+	readOnly,
+	thing,
+}: {
+	readonly here: InHere;
+	readonly onPage: (page: Page) => void;
+	readonly page: Page;
+	readonly readOnly: boolean;
+	readonly thing: ConnectionsId;
+}) {
 	const names = useNames();
-	const [page, setPage] = useState(OVERVIEW);
-	const here = useWorkspace(workspace, ["info"]);
-	const connections = useWatch(held.can.read?.connections);
-	const edit = readOnly ? undefined : held.can.edit;
+	const { workspace } = here;
+	const place = useWorkspace(workspace, ["info"]);
+	const hold = useHeld(ConnectionsKind.contract, { workspace, thing }, []);
+	const can = hold.kind === "ready" ? hold.held.can : undefined;
+	const connections = useWatch(can?.read?.connections);
+	const edit = readOnly ? undefined : can?.edit;
 	const clients = useWatch(edit?.clients);
 	const activity = useWatch(edit?.activity);
+	const service = page.kind === "service" ? page.service : undefined;
+	const there = connections?.some((one) => one.service === service);
+	/** Whether its accounts were here: one just connected can come after its page. */
+	const had = useRef<ServiceId>(undefined);
+	const back = useEffectEvent(() => onPage(OVERVIEW));
+	useEffect(() => {
+		if (there) had.current = service;
+		else if (service !== undefined && had.current === service) back();
+	}, [service, there]);
+	if (hold.kind === "failed")
+		return (
+			<div className={styles.page}>
+				<Back onBack={() => onPage(OVERVIEW)} />
+				<ErrorLine text={hold.error} />
+			</div>
+		);
 	if (!connections || (edit && !clients)) return null;
-	const info = here.kind === "ready" ? here.held.data.info : undefined;
+	const info = place.kind === "ready" ? place.held.data.info : undefined;
 	return (
 		<Pages
 			activity={activity}
 			at={{ kind: "shared", workspace, thing }}
 			clients={clients ?? []}
 			connections={connections}
+			here={here}
 			manage={edit}
-			onPage={setPage}
+			onPage={onPage}
 			page={page}
 			place={{ workspace, name: info ? names.place(info.kind, info.name) : "" }}
 			takeBack={edit?.takeBack}
@@ -122,6 +213,7 @@ function Pages({
 	at,
 	clients,
 	connections,
+	here,
 	manage,
 	onPage,
 	page,
@@ -132,6 +224,7 @@ function Pages({
 	readonly at: At;
 	readonly clients: readonly ProviderId[];
 	readonly connections: readonly Connection[];
+	readonly here: InHere | undefined;
 	readonly manage: Manage | undefined;
 	readonly onPage: (page: Page) => void;
 	readonly page: Page;
@@ -151,7 +244,9 @@ function Pages({
 	const wordsOf = useServiceWords();
 	const [landed, setLanded] = useState<AccountId>();
 	/** To the page an account is on: it shows by itself what came last. */
-	const toAccount = ({ thing, workspace }: SignInNow) => {
+	const toAccount = (signIn: SignInNow) => {
+		if (here?.takes(signIn)) return;
+		const { thing, workspace } = signIn;
 		// What is left behind doesn't offer to connect it again.
 		onPage(OVERVIEW);
 		if (thing && workspace) links.open({ kind: "thing", workspace, thing }, { kind: "settings" });
@@ -254,7 +349,7 @@ function Pages({
 					onSetup={(to) => setSetup({ at: to, service })}
 					places={places}
 					service={service}
-					start={place?.workspace}
+					start={here?.workspace}
 				/>
 			);
 		}
@@ -289,10 +384,12 @@ function Pages({
 				/>
 			);
 		}
+		// Shared accounts have no first page of their own: they stand on the person's.
+		if (place) return null;
 		return (
 			<Overview
 				connections={connections}
-				mine={mine}
+				here={here}
 				onAdd={(text) => {
 					setPack(undefined);
 					setWords(text);
@@ -308,7 +405,6 @@ function Pages({
 					onPage({ kind: "add" });
 				}}
 				onSignIn={signIn}
-				place={place?.name}
 				places={places}
 				problem={
 					looking.at ? (
@@ -321,7 +417,6 @@ function Pages({
 						news()
 					)
 				}
-				readOnly={!manage}
 				services={connecting.services}
 			/>
 		);

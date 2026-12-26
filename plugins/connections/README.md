@@ -25,7 +25,7 @@ A chat in a shared place is open to the people there. For personal accounts it h
 
 ## Connect
 
-1. In Pi, open your own settings, then **Connections**. Shared connections are also in the settings of their place.
+1. In Pi, open your own settings, then **Connections**, or **Connections** in a place's settings. It is the same page: there it also shows what is shared with the place. Your private accounts are seen only by you.
 2. Press **Connect** beside a service and choose **Only me** or **Share with the team**. The first time with Google, Pi walks you through the Google client: turn on the services in your Google project, create a client of the type **Desktop app**, and give Pi its file. Pi keeps it in its Secrets, once for all accounts.
 3. The service's page opens. Allow the access there.
 

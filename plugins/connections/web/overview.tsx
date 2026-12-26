@@ -1,5 +1,7 @@
-// The first page: what is connected, whose it is, and what could be added.
+// The first page, the same in a person's settings and in a place's: what is connected, whose it is, and what could be
+// added. In a place's it shows of the shared ones those of the place.
 import { Button } from "@earendil-works/elanor-react";
+import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	ChevronRightIcon,
 	GroupIcon,
@@ -8,10 +10,8 @@ import {
 	useLinks,
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
-import { MeModalRoute, meRoute } from "@earendil-works/pi-roam/v1/web/chrome";
-import { useModalRouteHref } from "@earendil-works/pi-roam/v1/web/kit";
 import { FEATURED, type PackService } from "../added.ts";
-import type { Connection } from "../contract.ts";
+import type { Connection, ConnectionsId } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { SERVICE_IDS, type ServiceId } from "../services.ts";
 import { useWords } from "./drawn.tsx";
@@ -39,29 +39,32 @@ export const troubleOf = ({ added, status }: Connection) =>
 					? ("notSignedIn" as const)
 					: undefined;
 
+/** The place whose settings show this page: what is shared there opens on it. */
+export interface Here {
+	readonly workspace: WorkspaceId;
+	/** The connections opened there, which can also come from a place above. */
+	readonly list?: { readonly thing: ConnectionsId; readonly connections: readonly Connection[] } | undefined;
+	readonly onShared: (thing: ConnectionsId, service: ServiceId) => void;
+}
+
 export function Overview({
 	connections,
-	mine,
+	here,
 	onAdd,
 	onConnect,
 	onLook,
 	onOpen,
 	onPack,
 	onSignIn,
-	place,
 	places,
 	problem,
-	readOnly,
 	services = [],
 }: {
-	/** The person's own, or the place's. */
+	/** The person's own. */
 	readonly connections: readonly Connection[];
-	/** The person's own, on a place's page too. */
-	readonly mine: readonly Connection[];
-	/** The place these are shared with, `undefined` on the person's own page. */
-	readonly place: string | undefined;
+	/** The place whose settings this is in, `undefined` in the person's own. */
+	readonly here: Here | undefined;
 	readonly places: readonly Place[] | undefined;
-	readonly readOnly: boolean;
 	readonly onAdd: (words: string) => void;
 	readonly onConnect: (service: ServiceId) => void;
 	readonly onLook: (one: (typeof FEATURED)[number]) => void;
@@ -77,7 +80,13 @@ export function Overview({
 	const say = useWords();
 	const links = useLinks();
 	const own = byService(connections);
-	const shared = place === undefined ? (places ?? []).filter((one) => one.connections.length > 0) : [];
+	const list = here?.list;
+	const shared = [
+		...(here && list ? [{ ...list, name: "", workspace: here.workspace }] : []),
+		...(places ?? []).filter(
+			({ thing, workspace }) => !here || (here.workspace === workspace && thing !== list?.thing),
+		),
+	].filter((one) => one.connections.length > 0);
 	const has = (url: string) => connections.some(({ added }) => added?.url === url);
 	const offered = services.filter(
 		({ pack, url }) => !has(url) && !connections.some(({ added }) => added?.pack === pack),
@@ -100,10 +109,10 @@ export function Overview({
 						)}
 					</span>
 					{accounts.length > 1 ? <span className={styles.count}>{t("accounts", accounts.length)}</span> : null}
-					{lapsed && !readOnly ? <span className={styles.room} /> : null}
+					{lapsed ? <span className={styles.room} /> : null}
 					<ChevronRightIcon />
 				</button>
-				{lapsed && !readOnly ? (
+				{lapsed ? (
 					<span className={styles.over}>
 						<Button hierarchy="secondary" onClick={() => onSignIn(lapsed)}>
 							{t(lapsed.status === "failed" ? "retry" : "signInAgain")}
@@ -115,30 +124,18 @@ export function Overview({
 	});
 	return (
 		<div className={styles.page}>
-			{readOnly ? null : (
-				<SearchField
-					autoFocus={false}
-					clearLabel={t("clearSearch")}
-					onChange={onAdd}
-					placeholder={t("findPlaceholder")}
-					value=""
-				/>
-			)}
+			<SearchField
+				autoFocus={false}
+				clearLabel={t("clearSearch")}
+				onChange={onAdd}
+				placeholder={t("findPlaceholder")}
+				value=""
+			/>
 			{problem}
 			{rows.length > 0 ? (
-				<Titled
-					icon={place === undefined ? <LockIcon /> : <GroupIcon />}
-					quiet={t(place === undefined ? "onlyYouLine" : "withTeamLine")}
-					title={t(place === undefined ? "onlyYou" : "withTeam")}
-				>
+				<Titled icon={<LockIcon />} quiet={t("onlyYouLine")} title={t("onlyYou")}>
 					<ul className={styles.box}>{rows}</ul>
 				</Titled>
-			) : null}
-			{place !== undefined && rows.length === 0 ? (
-				<>
-					<p className={styles.quiet}>{t("nothingShared", place)}</p>
-					{mine.length > 0 ? <ToMine mine={mine} /> : null}
-				</>
 			) : null}
 			{shared.length > 0 ? (
 				<Titled icon={<GroupIcon />} quiet={t("withTeamLine")} title={t("withTeam")}>
@@ -148,24 +145,39 @@ export function Overview({
 								const [first] = accounts as [Connection];
 								const { title } = words(first.service, first.added);
 								const trouble = accounts.map(troubleOf).find(Boolean);
+								const row = (
+									<>
+										<Tile name={title} service={first.service} url={first.added?.url} />
+										<span className={styles.words}>
+											<span>{title}</span>
+											{trouble ? (
+												<span className={styles.warning}>{t(trouble)}</span>
+											) : (
+												<Addresses accounts={accounts} title={title} />
+											)}
+										</span>
+										{here ? null : <span className={styles.count}>{t("inPlace", name)}</span>}
+										<ChevronRightIcon />
+									</>
+								);
 								return (
 									<li className={styles.item} key={`${thing} ${first.service}`}>
-										<a
-											className={styles.row}
-											href={links.href({ kind: "thing", workspace, thing: thing! }, { kind: "settings" })}
-										>
-											<Tile name={title} service={first.service} url={first.added?.url} />
-											<span className={styles.words}>
-												<span>{title}</span>
-												{trouble ? (
-													<span className={styles.warning}>{t(trouble)}</span>
-												) : (
-													<Addresses accounts={accounts} title={title} />
-												)}
-											</span>
-											<span className={styles.count}>{t("inPlace", name)}</span>
-											<ChevronRightIcon />
-										</a>
+										{here ? (
+											<button
+												className={styles.row}
+												onClick={() => here.onShared(thing!, first.service)}
+												type="button"
+											>
+												{row}
+											</button>
+										) : (
+											<a
+												className={styles.row}
+												href={links.href({ kind: "thing", workspace, thing: thing! }, { kind: "settings" })}
+											>
+												{row}
+											</a>
+										)}
 									</li>
 								);
 							}),
@@ -173,80 +185,43 @@ export function Overview({
 					</ul>
 				</Titled>
 			) : null}
-			{place === undefined && rows.length === 0 && shared.length === 0 && !readOnly ? (
-				<p className={styles.quiet}>{t("friendly")}</p>
-			) : null}
-			{readOnly ? null : (
-				<Titled
-					end={
-						<button className={styles.linkButton} onClick={() => onAdd("")} type="button">
-							{t("browseAll")}
-						</button>
-					}
-					title={t("addHeading")}
-				>
-					<ul className={styles.two}>
-						{SERVICE_IDS.filter((service) => !connections.some((one) => one.service === service)).map(
-							(service) => (
-								<Offered
-									key={service}
-									onConnect={() => onConnect(service)}
-									service={service}
-									{...words(service)}
-								/>
-							),
-						)}
-						{offered.map((one) => (
-							<Offered
-								key={one.pack}
-								line={one.line ? say(one.line) : t(one.url ? "withOwnApp" : "ownAddressLine")}
-								onConnect={() => onPack(one)}
-								service=""
-								title={one.title}
-								url={one.url}
-							/>
-						))}
-						{FEATURED.filter(({ url }) => !has(url)).map((one) => (
-							<Offered
-								key={one.url}
-								line={t(featuredLine(one.name))}
-								onConnect={() => onLook(one)}
-								service=""
-								title={one.name}
-								url={one.url}
-							/>
-						))}
-					</ul>
-				</Titled>
-			)}
-			{place === undefined ? (
-				shared.length === 0 ? (
-					<p className={styles.quiet}>{t("toShared")}</p>
-				) : null
-			) : rows.length === 0 && mine.length > 0 ? null : (
-				<ToMine mine={mine} />
-			)}
+			{rows.length === 0 && shared.length === 0 ? <p className={styles.quiet}>{t("friendly")}</p> : null}
+			<Titled
+				end={
+					<button className={styles.linkButton} onClick={() => onAdd("")} type="button">
+						{t("browseAll")}
+					</button>
+				}
+				title={t("addHeading")}
+			>
+				<ul className={styles.two}>
+					{SERVICE_IDS.filter((service) => !connections.some((one) => one.service === service)).map((service) => (
+						<Offered key={service} onConnect={() => onConnect(service)} service={service} {...words(service)} />
+					))}
+					{offered.map((one) => (
+						<Offered
+							key={one.pack}
+							line={one.line ? say(one.line) : t(one.url ? "withOwnApp" : "ownAddressLine")}
+							onConnect={() => onPack(one)}
+							service=""
+							title={one.title}
+							url={one.url}
+						/>
+					))}
+					{FEATURED.filter(({ url }) => !has(url)).map((one) => (
+						<Offered
+							key={one.url}
+							line={t(featuredLine(one.name))}
+							onConnect={() => onLook(one)}
+							service=""
+							title={one.name}
+							url={one.url}
+						/>
+					))}
+				</ul>
+			</Titled>
+			{here || shared.length === 0 ? <p className={styles.quiet}>{t(here ? "toMineAll" : "toShared")}</p> : null}
 		</div>
-	);
-}
-
-/** The way from a place's connections to one's own, which are never listed there. */
-export function ToMine({ mine = [] }: { readonly mine?: readonly Connection[] }) {
-	const { t } = useMessages(messages);
-	const words = useServiceWords();
-	const names = [...new Set(mine.map(({ added, service }) => words(service, added).title))].join(", ");
-	const modalHref = useModalRouteHref();
-	return (
-		<a className={styles.pointer} href={modalHref(MeModalRoute, meRoute.format({ kind: "section", name: SECTION }))}>
-			<LockIcon />
-			<span className={styles.words}>
-				<span>{t("toMine")}</span>
-				<span className={styles.quiet}>
-					{mine.length > 0 ? t("toMineCount", mine.length, names) : t("toMineLine")}
-				</span>
-			</span>
-			<ChevronRightIcon />
-		</a>
 	);
 }
 

@@ -272,12 +272,14 @@ export const ConnectionsKind = connectionsPlugin.thing("list", {
 });
 export type ConnectionsId = IdOf<typeof ConnectionsKind>;
 
+/** What a place's list calls the page with everything. Pi keeps a name as one text for all languages. */
+export const PERSONAL_NAME = "Connections";
 /** Everybody's own accounts: one thing in Pi, which gives a session's agents those of the one person in it. */
 export const PersonalKind = connectionsPlugin.thing("personal", {
 	implements: Accounts,
 	version: 1,
 	ticks: {},
-	seed: { name: "Personal connections", input: {} },
+	seed: { name: PERSONAL_NAME, input: {} },
 });
 export type PersonalId = IdOf<typeof PersonalKind>;
 

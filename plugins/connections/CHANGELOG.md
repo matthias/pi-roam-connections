@@ -18,6 +18,7 @@
 - Gmail and Google Drive: agents have instructions for searching, answering with sources and writing mail in your tone, and their pages show what you can ask. They have no new rights.
 - LinkedIn: agents publish a post on your own profile, after you have read it whole and said yes. Posting is off until you switch it on, and shared accounts can't post. Reading and company pages aren't included: LinkedIn doesn't open them to such an app. You need an app of your own there, and sign in again every 60 days.
 - X: agents search and read posts through X's own server. Posting is off until you switch it on, with a permission of its own; then you see each post whole, how long it is and what it costs, before you say yes. Shared accounts can't post. You need an app and credits at X.
+- **Connections** in a place's settings is the same page as in your own: your private accounts, what is shared with the place, and **Add**. It is in Global right after installing.
 - gSales, LinkedIn and X stand on the first page, under **Add**.
 - Services that only let registered apps in: the page shows the return address to enter there and takes the client ID, and the secret if there is one. You do that once per account.
 - Connector packs can describe calls to a REST API, for services without an MCP server, also at an address of your own. Pi asks before each call, what goes out to others is off at first, and nothing is ever deleted.

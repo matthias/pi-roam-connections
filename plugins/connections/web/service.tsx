@@ -398,7 +398,7 @@ function Share({
 			onClose={onClose}
 			onConfirm={(context) =>
 				host.root(async (ctx) => {
-					const at = await settled(atPlace(place, t("pageTitle")), ctx as never);
+					const at = await settled(atPlace(place, t("sharedName")), ctx as never);
 					if (at.kind !== "shared") return;
 					const { thing, workspace } = at;
 					await (await ctx.get(Mine, {})).share({ account, workspace, thing, everyone: true }, ctx);

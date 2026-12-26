@@ -1,11 +1,14 @@
 // The connections page, opened in two windows of one person, here twice on one page.
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, it } from "node:test";
+import { BACKGROUND_CONTEXT, withTicks } from "@earendil-works/pi-roam/v1";
 import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { useHeld } from "@earendil-works/pi-roam/v1/web";
 import { waitFor, within } from "@testing-library/dom";
-import { ConnectionsKind } from "../contract.ts";
-import { ConnectionsSettings } from "../web/settings.tsx";
+import { BEARER } from "../added.ts";
+import { ConnectionsKind, Mine } from "../contract.ts";
+import type { ServiceId } from "../services.ts";
+import { ConnectionsSettings, PersonalSettings } from "../web/settings.tsx";
 
 const FILE = JSON.stringify({ installed: { client_id: "a.apps.googleusercontent.com", client_secret: "s" } });
 
@@ -64,7 +67,7 @@ async function windows() {
 	const first = within(await page.screen.findByRole("region", { name: "first" }));
 	const second = within(await page.screen.findByRole("region", { name: "second" }));
 	await second.findByRole("button", { name: "Connect Gmail" });
-	return { page, first, second, close: () => show(false) };
+	return { page: Object.assign(page, { thing }), first, second, close: () => show(false) };
 }
 
 it("offers what a pack brings on the first page, and asks for an address of one's own at once", async () => {
@@ -75,6 +78,43 @@ it("offers what a pack brings on the first page, and asks for an address of one'
 	first.getByRole("button", { name: "Connect X" });
 	await page.user.click(connect);
 	await first.findByRole("textbox", { name: "Address of your gSales" });
+});
+
+it("shows a person's own accounts and the place's on one page, whichever entry of the place it is opened on", async () => {
+	const { first, page } = await windows();
+	const added = (title: string) => ({
+		service: `added-${title.toLowerCase()}` as ServiceId,
+		title,
+		url: `https://${title.toLowerCase()}.invalid/mcp`,
+		from: "",
+		signIn: "none" as const,
+		header: BEARER,
+	});
+	await page.host.root(async (ctx) => (await ctx.get(Mine, {})).add(added("Diary"), ctx), BACKGROUND_CONTEXT);
+	const row = (name: string) => first.findByRole("button", { name: new RegExp(`^${name}`) });
+	await row("Diary");
+	const only = first.getByRole("region", { name: "Only for you" });
+	within(only).getByRole("button", { name: /^Diary/ });
+	assert.equal(first.queryByRole("region", { name: "Shared with the team" }), null);
+	const place = { workspace: page.team, thing: page.thing };
+	await page.host.root(async (ctx) => {
+		const held = withTicks(await ctx.get(ConnectionsKind.contract, place), "edit")!;
+		return held.add(added("Wiki"), ctx);
+	}, BACKGROUND_CONTEXT);
+	await row("Wiki");
+	within(first.getByRole("region", { name: "Shared with the team" })).getByRole("button", { name: /^Wiki/ });
+	first.getByRole("button", { name: "Connect Gmail" });
+
+	page.render(
+		<PersonalSettings {...({ workspace: page.team } as unknown as Parameters<typeof PersonalSettings>[0])} />,
+	);
+	const { screen, user } = page;
+	await screen.findByRole("button", { name: /^Diary/ });
+	await user.click(await screen.findByRole("button", { name: /^Wiki/ }));
+	await screen.findByRole("region", { name: "Shared accounts" });
+	await user.click(screen.getByRole("button", { name: "Back" }));
+	await user.click(await screen.findByRole("button", { name: /^Diary/ }));
+	await screen.findByRole("region", { name: "Your accounts" });
 });
 
 /** From the first page to Google's sign-in, for the person alone. */

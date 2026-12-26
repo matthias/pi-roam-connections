@@ -9,12 +9,12 @@ import {
 	type PersonId,
 	type PiRoamPrincipal,
 } from "@earendil-works/pi-roam/v1";
-import { OneThing, PersonsRemoved, serveRequestTypes, thingServer } from "@earendil-works/pi-roam/v1/server";
+import { OneThing, PersonsRemoved, serveRequestTypes, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { CredentialFlows } from "@earendil-works/pi-roam/v1/server/auth";
 import { SessionRemoved } from "@earendil-works/pi-roam/v1/server/sessions";
 import { type AccountId, KEPT_LINES } from "./activity.ts";
 import { Packs } from "./contract.server.ts";
-import { ConnectionsKind, Mine, PersonalKind } from "./contract.ts";
+import { ConnectionsKind, Mine, PERSONAL_NAME, PersonalKind } from "./contract.ts";
 import { PACKS } from "./packs/files.ts";
 import { connectionsPlugin } from "./plugin.ts";
 import { ApprovalRequest, ConsentRequest } from "./requests.ts";
@@ -30,6 +30,8 @@ import { copySecret, dropSecrets, Loosened, serveSecrets } from "./server/secret
 import { connectSignIn } from "./server/sign-in.ts";
 import { mayEdit, SignIns, serveSignIns } from "./server/sign-ins.ts";
 
+/** What earlier versions named the thing personal accounts hang on. */
+const EARLIER_NAME = "Personal connections";
 /** The most lines shown at once. */
 const SHOWN = 5 * KEPT_LINES;
 
@@ -57,6 +59,17 @@ export default defineFacet((host, facet) => {
 		});
 	});
 
+	contribute(host, connectionsPlugin.id("name"), (self) => {
+		const { thing } = self.get(OneThing, { kind: PersonalKind.name });
+		const name = async (ctx: Ctx<PiRoamPrincipal>) => {
+			const things = await ctx.get(Things, {});
+			// A name somebody gave it stays.
+			if (thing.value !== "" && (await things.nameOf({ thing: thing.value }, ctx)) === EARLIER_NAME)
+				await things.rename({ thing: thing.value, name: PERSONAL_NAME }, ctx);
+		};
+		self.on(thing, (_now, ctx) => name(ctx));
+		self.onLive(name);
+	});
 	contribute(host, connectionsPlugin.id("sign-in"), (self) => {
 		const packs = self.registry(Packs);
 		self.contribute(CredentialFlows, [

@@ -62,7 +62,7 @@ export function ConnectPage({
 	const [near, setNear] = useState(false);
 	const { by, title } = words(service, added);
 	const place = chosen ?? open.find(({ workspace }) => workspace === start) ?? open[0];
-	const at = !shared ? MINE : place ? atPlace(place, t("pageTitle")) : undefined;
+	const at = !shared ? MINE : place ? atPlace(place, t("sharedName")) : undefined;
 	const busy = connecting.now !== undefined;
 	const signIn = added?.signIn ?? "oauth";
 	/** A built-in service says whose account it is. For any other only the person knows whether it is there already. */

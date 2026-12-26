@@ -238,6 +238,7 @@ export const messages = connectionsPlugin.messages({
 		withheldWhy: (why: string) => `Google's reason: ${why}`,
 
 		pageTitle: "Connections",
+		sharedName: "Shared connections",
 		findPlaceholder: "Find a service, such as Notion",
 		clearSearch: "Clear",
 		onlyYou: "Only for you",
@@ -254,9 +255,7 @@ export const messages = connectionsPlugin.messages({
 		addHeading: "Add",
 		browseAll: "Browse all",
 		friendly: "Nothing connected yet. Pick a service your agents should work with.",
-		toMine: "Your own connections",
-		toMineAll: "Each person here has their own. Nobody sees the others' accounts, not even Admins.",
-		toMineLine: "Only you and your own chats",
+		toMineAll: "Private accounts are seen only by the person they belong to. Admins don't see them either.",
 		toShared: "Connections shared with a place are in that place's settings.",
 		gmailLine: "Search and read mail, write drafts, send",
 		driveLine: "Search and read files",
@@ -347,10 +346,6 @@ export const messages = connectionsPlugin.messages({
 		nowConnected: (name: string) => `${name} is connected.`,
 		show: "Show",
 		didntConnect: (name: string) => `${name} isn't connected.`,
-		nothingShared: (place: string) =>
-			place ? `Nothing is shared with ${place} yet.` : "Nothing is shared here yet.",
-		toMineCount: (count: number, names: string) =>
-			`${count === 1 ? "1 account" : `${count} accounts`} only for you: ${names}`,
 		otherAccount: "That was another account. Sign in with the same one, or connect it as another account.",
 		noAddress: "The service didn't say which account this is. Try again.",
 	},
@@ -594,6 +589,7 @@ export const messages = connectionsPlugin.messages({
 		withheldWhy: (why: string) => `Grund laut Google: ${why}`,
 
 		pageTitle: "Verbindungen",
+		sharedName: "Geteilte Verbindungen",
 		findPlaceholder: "Dienst suchen, z. B. Notion",
 		clearSearch: "Leeren",
 		onlyYou: "Nur für dich",
@@ -610,9 +606,7 @@ export const messages = connectionsPlugin.messages({
 		addHeading: "Hinzufügen",
 		browseAll: "Alle durchsuchen",
 		friendly: "Noch nichts verbunden. Such dir einen Dienst aus, mit dem deine Agenten arbeiten sollen.",
-		toMine: "Deine eigenen Verbindungen",
-		toMineAll: "Hier hat jede Person ihre eigenen. Niemand sieht die Konten der anderen, auch Admins nicht.",
-		toMineLine: "Nur für dich und deine eigenen Chats",
+		toMineAll: "Private Konten sieht nur, wem sie gehören. Auch Admins sehen sie nicht.",
 		toShared: "Mit einem Ort geteilte Verbindungen stehen in den Einstellungen des Ortes.",
 		gmailLine: "Mails suchen und lesen, Entwürfe schreiben, senden",
 		driveLine: "Dateien suchen und lesen",
@@ -704,10 +698,6 @@ export const messages = connectionsPlugin.messages({
 		nowConnected: (name: string) => `${name} ist verbunden.`,
 		show: "Anzeigen",
 		didntConnect: (name: string) => `${name} ist nicht verbunden.`,
-		nothingShared: (place: string) =>
-			place ? `Mit ${place} ist noch nichts geteilt.` : "Hier ist noch nichts geteilt.",
-		toMineCount: (count: number, names: string) =>
-			`${count === 1 ? "1 Konto" : `${count} Konten`} nur für dich: ${names}`,
 		otherAccount: "Das war ein anderes Konto. Melde dich mit demselben an oder verbinde es als weiteres Konto.",
 		noAddress: "Der Dienst sagt nicht, welches Konto das ist. Versuch es nochmal.",
 	},

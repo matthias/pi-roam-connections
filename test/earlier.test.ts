@@ -16,7 +16,7 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import type { AccountId, CallId, Line } from "../plugins/connections/activity.ts";
-import { type ConnectionsId, ConnectionsKind, Mine } from "../plugins/connections/contract.ts";
+import { type ConnectionsId, ConnectionsKind, Mine, PersonalKind } from "../plugins/connections/contract.ts";
 import { START_RULES } from "../plugins/connections/rules.ts";
 import { Earlier, RuleBook, SignIns } from "../plugins/connections/server/earlier.ts";
 import { Log } from "../plugins/connections/server/log.ts";
@@ -179,4 +179,25 @@ it("takes an interrupted pass up again without doubling anything", async () => {
 	await again();
 	await later("me@example.com");
 	assert.equal(await as(owner, async (ctx) => (await ctx.get(Mine, {})).connections.value.length), 1);
+});
+
+it("calls the page with everything Connections, also where an earlier version named it, and keeps a person's name", async () => {
+	const named = (rename?: string) =>
+		t.host.root(async (ctx) => {
+			const things = await ctx.get(Things, {});
+			const one = await ctx.get(OneThing, { kind: PersonalKind.name });
+			const thing = await until(one.thing, (id) => id !== "", within("the thing", ctx));
+			if (rename) await things.rename({ thing, name: rename }, ctx);
+			return things.nameOf({ thing }, ctx);
+		}, context);
+	assert.equal(await named(), "Connections");
+	await named("Personal connections");
+	t = await t.restart(context);
+	for (let tries = 0; tries < 100 && (await named()) !== "Connections"; tries++)
+		await new Promise((go) => setTimeout(go, 20));
+	assert.equal(await named(), "Connections");
+	await named("My accounts");
+	t = await t.restart(context);
+	await new Promise((go) => setTimeout(go, 300));
+	assert.equal(await named(), "My accounts");
 });
