@@ -5,6 +5,12 @@
 	"keywords": [
 		"pi-roam-plugin"
 	],
+	"homepage": "https://github.com/wizards-hq/pi-roam-connections#readme",
+	"bugs": "https://github.com/wizards-hq/pi-roam-connections/issues",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/wizards-hq/pi-roam-connections.git"
+	},
 	"license": "MIT",
 	"type": "module",
 	"exports": {
