@@ -9,7 +9,7 @@ import { messages } from "../messages.ts";
 import { readQuestion, type ServiceQuestion, YES } from "../question.ts";
 import { type ApprovalAnswer, type ApprovalInput, ApprovalRequest } from "../requests.ts";
 import { builtIn, PROVIDER_TITLES, SERVICES, titleOf } from "../services.ts";
-import { Logo } from "./logos.tsx";
+import { Whose } from "./consent-form.tsx";
 import styles from "./styles.module.css";
 
 type Props = RequestFormProps<ApprovalInput, ApprovalAnswer>;
@@ -74,7 +74,7 @@ export function QuestionForm({ answer, canAnswer, decline, failed, input, mine, 
 	const deny = question?.deny;
 	const known = builtIn(input.service);
 	return (
-		<Stack align="stretch" gap="medium">
+		<Stack align="stretch" gap="small">
 			{question && status === "resolved" ? (
 				mine ? (
 					<Chosen choice={mine.choice} question={question} />
@@ -82,17 +82,13 @@ export function QuestionForm({ answer, canAnswer, decline, failed, input, mine, 
 					<ChosenByOther question={question} request={request} />
 				)
 			) : null}
+			<Whose input={input} />
 			<div className={styles.asks}>
-				<span className={styles.logo}>
-					<Logo host={input.host} service={input.service} />
-				</span>
 				{question ? (
 					<Stack align="stretch" gap="small">
 						{known ? (
 							<span className={styles.quiet}>{t("theirs", PROVIDER_TITLES[SERVICES[known].provider])}</span>
 						) : null}
-						{input.account ? <span className={styles.quiet}>{t("withAccount", input.account)}</span> : null}
-						{input.host ? <span className={styles.quiet}>{t("asksAt", input.host)}</span> : null}
 						{question.message ? <Message folds={status !== "open"} text={question.message} /> : null}
 						{question.title && question.title !== question.message ? <Text>{question.title}</Text> : null}
 					</Stack>

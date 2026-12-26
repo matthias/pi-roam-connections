@@ -2,9 +2,11 @@
 // their own names. Several things of a kind stand as a list, each to be opened.
 import { Collapsible } from "@earendil-works/elanor-react";
 import { CodeText, ExpandMoreIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { type ReactNode, useId, useState } from "react";
 import { isRecord } from "../json.ts";
 import { messages } from "../messages.ts";
 import { at, type Card, spoken, visible } from "../pack.ts";
+import type { ConsentInput } from "../requests.ts";
 import { Drawn, useWords } from "./drawn.tsx";
 import styles from "./styles.module.css";
 
@@ -23,6 +25,15 @@ const isEmpty = (value: unknown) =>
 	value === undefined ||
 	value === "" ||
 	(Array.isArray(value) ? value.length === 0 : isRecord(value) && Object.keys(value).length === 0);
+
+/** What fits beside its name. */
+const isShort = (value: unknown): boolean =>
+	Array.isArray(value) && value.length === 1
+		? isShort(value[0])
+		: isEmpty(value) ||
+			typeof value === "number" ||
+			typeof value === "boolean" ||
+			(typeof value === "string" && value.length <= 200 && !value.trim().includes("\n"));
 
 /** The one list of things in a call, if that is what it is about. */
 export const thingsIn = (args: Readonly<Record<string, unknown>>): readonly unknown[] =>
@@ -53,19 +64,30 @@ export function Fields({
 		const { here, said } = named(row.here, only[0]);
 		return lone({ here, inner: only[1], said: `${row.said} · ${said}` });
 	}
-	return (
-		<dl className={styles.fields}>
-			{rows
-				.sort((a, b) => a.place - b.place)
-				.map(({ here, inner, name, said }) => (
-					<div data-field={name} key={name}>
-						<dt>{said}</dt>
-						<dd>
-							<Value card={card} path={here} value={inner} />
+	rows.sort((a, b) => a.place - b.place);
+	const isMinor = ({ inner, place }: (typeof rows)[number]) => fields[place]?.minor === true && isShort(inner);
+	const main = rows.find(({ here }) => card?.names.includes(here));
+	const draw = (some: typeof rows, className: string | undefined) =>
+		some.length === 0 ? null : (
+			<dl className={className}>
+				{some.map((row) => (
+					<div className={isShort(row.inner) ? undefined : styles.long} data-field={row.name} key={row.name}>
+						<dt>{row.said}</dt>
+						<dd className={row === main ? styles.main : undefined}>
+							<Value card={card} path={row.here} value={row.inner} />
 						</dd>
 					</div>
 				))}
-		</dl>
+			</dl>
+		);
+	return (
+		<>
+			{draw(
+				rows.filter((row) => !isMinor(row)),
+				styles.fields,
+			)}
+			{draw(rows.filter(isMinor), styles.minor)}
+		</>
 	);
 }
 
@@ -78,12 +100,12 @@ function Value({ card, path, value }: Of & { readonly path: string; readonly val
 	if (typeof value === "string") {
 		const said = field?.values && Object.hasOwn(field.values, value) ? field.values[value] : undefined;
 		if (!said) {
-			// Without a card, as for a mail's draft, nobody said that the text could be Markdown.
-			return <Drawn as={card ? field?.as : "text"} text={value} />;
+			// Without a service's card, as for a mail's draft, nobody said that the text could be Markdown.
+			return <Drawn as={card?.host ? field?.as : "text"} text={value} />;
 		}
 		return (
 			<>
-				{words(said)} <span className={styles.none}>{visible(value)}</span>
+				{words(said)} <span className={styles.none}>({visible(value)})</span>
 			</>
 		);
 	}
@@ -128,34 +150,41 @@ function Thing({
 	);
 }
 
-/** The call as it goes out, to the letter. What can't be seen is written as JSON writes it. */
-export function Exact({
-	args,
-	host,
-	tool,
-}: {
-	readonly args: Readonly<Record<string, unknown>>;
-	readonly host: string;
-	readonly tool: string;
-}) {
+/** The call as it goes out, to the letter, under its button and the ones that answer (`children`). */
+export function Exact({ call, children }: { readonly call: ConsentInput; readonly children?: ReactNode }) {
 	const { t } = useMessages(messages);
-	const code = JSON.stringify(args, null, 2).replace(/[^\P{C}\n]|\p{Zl}|\p{Zp}/gu, (one) =>
-		one
-			.split("")
-			.map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`)
-			.join(""),
-	);
+	const [open, setOpen] = useState(false);
+	const id = useId();
+	// What can't be seen is written as JSON writes it.
+	const code = () =>
+		JSON.stringify(call.arguments, null, 2).replace(/[^\P{C}\n]|\p{Zl}|\p{Zp}/gu, (one) =>
+			one
+				.split("")
+				.map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`)
+				.join(""),
+		);
 	return (
-		<Collapsible.Root>
-			<Collapsible.Trigger className={styles.advanced}>
-				{t("details")} <ExpandMoreIcon />
-			</Collapsible.Trigger>
-			<Collapsible.Panel>
-				<p className={styles.quiet}>{[tool, host].filter(Boolean).join(" · ")}</p>
-				<pre className={styles.exact}>
-					<CodeText code={code} language="json" />
-				</pre>
-			</Collapsible.Panel>
-		</Collapsible.Root>
+		<div>
+			<div className={styles.actions}>
+				<button
+					aria-controls={open ? id : undefined}
+					aria-expanded={open}
+					className={styles.advanced}
+					onClick={() => setOpen(!open)}
+					type="button"
+				>
+					{t("details")} <ExpandMoreIcon />
+				</button>
+				{children ? <div className={styles.actions}>{children}</div> : null}
+			</div>
+			{open ? (
+				<div className={styles.exactly} id={id}>
+					<p className={styles.quiet}>{[call.tool, call.card?.host ?? call.host].filter(Boolean).join(" · ")}</p>
+					<pre className={styles.exact}>
+						<CodeText code={code()} language="json" />
+					</pre>
+				</div>
+			) : null}
+		</div>
 	);
 }

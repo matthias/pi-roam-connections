@@ -11,6 +11,6 @@
 - Add a service: any public MCP server, found in the integrations.sh directory or by its address, with a rule for each of its tools.
 - A rule per kind of action (Allow, Ask first, Never) and a list of what agents did, for each service.
 - Real logos for about 160 services, which come with the plugin.
-- Approval questions in plain words, for every service you add: what will happen, each field under a readable name, several things as a list to open, and the exact call under **Show details**.
+- Approval questions in plain words and little room, for every service you add: one heading that says what will happen, a line for each field, several things as a list to open, and the exact call under **Show details**.
 - Notion: pages found, read or created show in the chat with a link to Notion, agents know how to work there, and its page in the settings has example prompts. If you had set its search or read to Allow, choose Allow once more.
 - Connector packs: data files that give a service such words, results and skills. How to write one is in `docs/connector-packs.md`.

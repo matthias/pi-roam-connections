@@ -78,8 +78,7 @@ it("shows the whole call and its account as plain text, and says yes to exactly 
 		decline: async () => {},
 	};
 	page.render(<ConsentForm {...(props as unknown as Parameters<typeof ConsentForm>[0])} />);
-	await page.screen.findByText("Write drafts");
-	page.screen.getByText("Account: ada@example.com");
+	await page.screen.findByText("Gmail · ada@example.com");
 	page.screen.getByText("a@example.com");
 	page.screen.getByText("**Hello** ![x](https://tracker.example/p.png)");
 	await page.user.click(page.screen.getByRole("button", { name: "Allow once" }));
@@ -118,9 +117,9 @@ it("shows a mail whole, and sends exactly that", async () => {
 		decline: async () => {},
 	};
 	page.render(<ConsentForm {...(props as unknown as Parameters<typeof ConsentForm>[0])} />);
-	await page.screen.findByText("Send mail");
+	await page.screen.findByText("Gmail · me@example.com");
+	page.screen.getByText("Cc: none");
 	for (const words of [...mail.to, "hidden@example.com", "**Hi**", "list.pdf"]) page.screen.getByText(words);
-	page.screen.getByText("Account: me@example.com");
 	page.screen.getByText(`Goes to ${[...mail.to, ...mail.bcc].join(", ")}`);
 	page.screen.getByText("Goes into an existing conversation");
 	const body = page.screen.getByRole("region", { name: "Text" });

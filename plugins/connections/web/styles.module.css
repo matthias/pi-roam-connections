@@ -627,24 +627,11 @@ img[data-logo] {
 	transform: rotate(180deg);
 }
 /* A mail that waits for a yes. */
-.mail {
-	display: grid;
-	grid-template-columns: auto minmax(0, 1fr);
-	gap: 4px 12px;
-	margin: 0;
-	font: var(--semantic-typography-ui-primary);
-}
-.mail dt,
 .none {
 	color: var(--semantic-color-text-secondary);
 }
-.mail dd {
-	margin: 0;
-	white-space: pre-wrap;
-	overflow-wrap: anywhere;
-}
 .mailText {
-	padding-block-start: 12px;
+	padding-block-start: 8px;
 	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
 	font: var(--semantic-typography-ui-primary);
 	white-space: pre-wrap;
@@ -699,30 +686,79 @@ img[data-logo] {
 }
 
 /* What a call passes on, and what came back. */
-.does {
-	font: var(--semantic-typography-ui-primary);
-	font-weight: 600;
+.whose {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
 }
-.quiet + .at {
-	margin-block-start: -6px;
+.whose > .logo,
+.overRow > .logo {
+	inline-size: 20px;
+	block-size: 20px;
 }
-.fields + div > .advanced {
-	margin-inline-start: calc(-1 * var(--semantic-dimension-space-padding-small));
+.whose > .logo > *,
+.overRow > .logo > * {
+	inline-size: 20px;
+	block-size: 20px;
 }
+/* A short value stands beside its name, a long one under it. */
 .fields {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: 10px;
+	grid-template-columns: fit-content(40%) minmax(0, 1fr);
+	gap: 4px 12px;
 	margin: 0;
 	min-inline-size: 0;
 	font: var(--semantic-typography-ui-primary);
+}
+.fields > div {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	align-items: baseline;
+}
+.fields > .long {
+	display: block;
+}
+.main {
+	font-weight: 600;
+	white-space: pre-wrap;
+}
+.several {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: 14px;
+	white-space: pre-wrap;
+}
+.minor {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 14px;
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+.minor > div {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+.minor :is(dt, dd) {
+	display: inline;
+	margin: 0;
+}
+.minor dt::after {
+	content: ": ";
+}
+.minor dd > * {
+	display: inline;
 }
 .fields dt {
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
 }
 .fields dd {
-	margin: 2px 0 0;
+	margin: 0;
 	min-inline-size: 0;
 	overflow-wrap: anywhere;
 }
@@ -753,7 +789,7 @@ img[data-logo] {
 	gap: 8px;
 	box-sizing: border-box;
 	inline-size: 100%;
-	padding: 8px 12px;
+	padding: 5px 10px;
 	border: 0;
 	background: none;
 	color: var(--semantic-color-text-primary);
@@ -762,7 +798,7 @@ img[data-logo] {
 	cursor: pointer;
 }
 .overRow {
-	gap: 12px;
+	gap: 8px;
 	padding: 0;
 }
 .thing > svg,
@@ -789,10 +825,14 @@ img[data-logo] {
 	overflow-wrap: anywhere;
 }
 .thingOpen > * {
-	padding: 4px 12px 12px;
+	padding: 2px 10px 8px;
+}
+.overWords {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
 }
 .overOpen > * {
-	padding-block-start: 12px;
+	padding-block-start: 8px;
 }
 .plainText {
 	white-space: pre-wrap;
@@ -849,14 +889,14 @@ img[data-logo] {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px 12px;
-	padding: 10px 14px;
+	gap: 4px 10px;
+	padding: 8px 12px;
 }
 .resultHead > .words {
 	flex-basis: 160px;
 }
 .resultBody {
-	padding: 4px 14px 14px;
+	padding: 2px 12px 10px;
 }
 .resultList {
 	margin: 0;
@@ -864,10 +904,19 @@ img[data-logo] {
 	list-style: none;
 }
 .resultList > li {
-	display: grid;
-	gap: 2px;
-	padding: 8px 14px;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0 14px;
+	padding: 5px 12px;
 	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+.resultHead > .oneLine {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 10px;
 }
 .resultList div {
 	display: inline;
@@ -877,7 +926,7 @@ img[data-logo] {
 }
 .resultMore {
 	inline-size: 100%;
-	padding: 8px 14px;
+	padding: 5px 12px;
 	border: 0;
 	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
 	background: none;
@@ -888,7 +937,7 @@ img[data-logo] {
 }
 .resultNote {
 	margin: 0;
-	padding: 0 14px 10px;
+	padding: 0 12px 8px;
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
 }
@@ -898,4 +947,14 @@ img[data-logo] {
 
 .item.plain {
 	padding: 12px 16px;
+}
+
+.actions > .advanced {
+	margin-inline: calc(-1 * var(--semantic-dimension-space-padding-small)) auto;
+}
+.actions > .actions {
+	margin-inline-start: auto;
+}
+.exactly {
+	margin-block-start: 8px;
 }

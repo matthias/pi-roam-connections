@@ -84,11 +84,12 @@ The key is the tool's name as the service lists it. For each:
 
 | Key | Does |
 | --- | --- |
-| `title` | The card's heading |
+| `title` | The card's heading: what will happen, with the service's name in it (without it, Pi puts the name in front) |
 | `names` | Where a thing's own name is, the first that is there. Used for lists and the answered card |
 | `fields` | Labels and order. `path` goes through lists without numbers: `pages.content` is the content of every page |
 | `fields[].as` | `markdown`, `date`, `link` and the others in `As` in `plugins/connections/pack.ts` |
 | `fields[].values` | Words for fixed values; the value itself stays beside them |
+| `fields[].minor` | `true` for a field nobody decides by, such as a sort order: it stands in one small line under the others |
 | `rule` | `ask`: nobody can set the tool to Allow. `never`: agents don't get it |
 | `result.view` | `page`, `list`, `table` or `record` |
 | `result.items` | The list in the answer. Leave it out when the answer is the one thing |

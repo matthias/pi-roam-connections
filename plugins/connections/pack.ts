@@ -20,6 +20,8 @@ export const CardField = obj({
 	as: opt(As),
 	/** Words for fixed values. The value itself stays beside them. */
 	values: opt(map(Words)),
+	/** Not what a person decides by: it stands in one small line with the others of its kind. Never left out. */
+	minor: opt(bool()),
 });
 export type CardField = Static<typeof CardField>;
 

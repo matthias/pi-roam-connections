@@ -9,15 +9,25 @@ import { kindOf, titleOf } from "../services.ts";
 import { useWords } from "./drawn.tsx";
 import { Exact, Fields, nameOf, thingsIn } from "./given.tsx";
 import { Logo } from "./logos.tsx";
+import { ownCard } from "./own-cards.ts";
 import styles from "./styles.module.css";
 
 const isLong = (text: string) => text.length > 600 || text.split("\n").length > 12;
 
 type Props = RequestFormProps<ConsentInput, ConsentAnswer>;
 
+/** The card's one heading: what the call does. */
 export function ConsentDescription({ input }: Pick<Props, "input">) {
 	const { t } = useMessages(messages);
-	return input.mail ? t("mailAsk") : t("consentFrom", titleOf(input.service, input.title));
+	const words = useWords();
+	const { card, host, mail, service, tool } = input;
+	if (mail) return t("mailAsk");
+	if (!card && !host)
+		return t(kindOf(service, tool) === "draft" ? "askDraft" : service === "gmail" ? "askRead" : "askReadFiles");
+	const title = titleOf(service, input.title);
+	const what = card ? words(card.heading) : visible(spoken(tool));
+	// A service's own words never stand there as if they were Pi's.
+	return what.toLowerCase().includes(title.toLowerCase()) ? what : `${title}: ${what}`;
 }
 
 export function ConsentForm({ answer, canAnswer, decline, failed, input, pending, status }: Props) {
@@ -38,8 +48,18 @@ export function ConsentForm({ answer, canAnswer, decline, failed, input, pending
 		});
 	// Over: one line, and all of it again on a press. A mail stays as it was.
 	if (status !== undefined && status !== "open" && !canAnswer && !mail) return <Over input={input} status={status} />;
+	const buttons = canAnswer ? (
+		<>
+			<Button disabled={pending} hierarchy="secondary" onClick={() => void decline()}>
+				{t(mail ? "dontSend" : "deny")}
+			</Button>
+			<Button hierarchy="primary" onClick={send} pending={pending}>
+				{t(yes)}
+			</Button>
+		</>
+	) : null;
 	return (
-		<Stack align="stretch" gap="medium">
+		<Stack align="stretch" gap="small">
 			{/* The one yes there is: a no is a decline, which Pi names itself. */}
 			{status === "resolved" ? <Text data-chosen="">{t("answered", t(yes))}</Text> : null}
 			<Call input={input} />
@@ -48,116 +68,109 @@ export function ConsentForm({ answer, canAnswer, decline, failed, input, pending
 				<p className={styles.goesTo}>{t("mailGoesTo", [...mail.to, ...mail.cc, ...mail.bcc].join(", "))}</p>
 			) : null}
 			{failed ? <ErrorLine text={t("answerFailed")} /> : null}
-			{canAnswer ? (
-				<div className={styles.actions}>
-					<Button disabled={pending} hierarchy="secondary" onClick={() => void decline()}>
-						{t(mail ? "dontSend" : "deny")}
-					</Button>
-					<Button hierarchy="primary" onClick={send} pending={pending}>
-						{t(yes)}
-					</Button>
-				</div>
-			) : null}
+			{mail ? <div className={styles.actions}>{buttons}</div> : <Exact call={input}>{buttons}</Exact>}
 		</Stack>
 	);
 }
 
-/** What the call does, in words. */
-function useHeading({ card, host, mail, service, tool }: ConsentInput): string {
-	const { t } = useMessages(messages);
-	const words = useWords();
-	if (card) return words(card.heading);
-	if (host) return visible(spoken(tool));
-	const what = kindOf(service, tool) === "draft" ? "doDraft" : service === "gmail" ? "doRead" : "doReadFiles";
-	return t(mail ? "doSend" : what);
-}
-
-function Call({ input }: { readonly input: ConsentInput }) {
-	const { t } = useMessages(messages);
-	const { account, arguments: given, card, mail, service, tool } = input;
+/** Who it goes to: the service, the account where that says more, and the server it really is. */
+export function Whose({
+	input,
+}: {
+	readonly input: Pick<ConsentInput, "account" | "card" | "host" | "service" | "title">;
+}) {
+	const { account, card, service } = input;
 	const host = card?.host ?? input.host ?? "";
-	const heading = useHeading(input);
+	const title = titleOf(service, input.title);
 	return (
-		<div className={styles.asks}>
+		<div className={styles.whose}>
 			<span className={styles.logo}>
 				<Logo host={host} service={service} />
 			</span>
-			<Stack align="stretch" gap="small">
-				<strong className={styles.does}>{heading}</strong>
-				{account ? <span className={styles.quiet}>{t("withAccount", account)}</span> : null}
-				{host ? <span className={`${styles.quiet} ${styles.at}`}>{host}</span> : null}
-				{mail ? (
-					<WholeMail mail={mail} />
-				) : (
-					<>
-						{Object.keys(given).length > 0 ? <Fields card={card} value={given} /> : null}
-						<Exact args={given} host={host} tool={tool} />
-					</>
-				)}
-			</Stack>
+			<span className={styles.quiet}>
+				{[title, account === title ? "" : (account ?? ""), host].filter(Boolean).map(visible).join(" · ")}
+			</span>
 		</div>
+	);
+}
+
+function Call({ input }: { readonly input: ConsentInput }) {
+	const { account, arguments: given, card, mail } = input;
+	return (
+		<>
+			<Whose input={input} />
+			{mail ? <WholeMail account={account} mail={mail} /> : null}
+			{!mail && Object.keys(given).length > 0 ? (
+				<Fields card={card ?? ownCard(input.service)} value={given} />
+			) : null}
+		</>
 	);
 }
 
 function Over({ input, status }: { readonly input: ConsentInput; readonly status: Props["status"] }) {
 	const { t } = useMessages(messages);
-	const { arguments: given, card, host, service } = input;
-	const heading = useHeading(input);
+	const { arguments: given, card, service } = input;
 	const things = thingsIn(given);
 	const [first] = things;
-	const about = nameOf(given, card) || nameOf(first, card);
+	const names = card ?? ownCard(service);
+	const about = nameOf(given, names) || nameOf(first, names);
 	return (
 		<Collapsible.Root>
 			<Collapsible.Trigger className={styles.overRow}>
 				<span className={styles.logo}>
-					<Logo host={card?.host ?? host} service={service} />
+					<Logo host={card?.host ?? input.host} service={service} />
 				</span>
-				<span className={styles.words}>
-					<span>{heading}</span>
-					<span className={styles.quiet}>
-						{[
-							about && things.length > 1 ? t("andMore", about, things.length - 1) : about,
-							status === "resolved" ? t("answered", t("allowOnce")) : "",
-						]
-							.filter(Boolean)
-							.join(" · ")}
-					</span>
+				<span className={styles.overWords}>
+					{things.length > 1 && about ? t("andMore", about, things.length - 1) : about || t("details")}
+					{status === "resolved" ? (
+						<span className={styles.quiet}>{` · ${t("answered", t("allowOnce"))}`}</span>
+					) : null}
 				</span>
 				<ExpandMoreIcon />
 			</Collapsible.Trigger>
 			<Collapsible.Panel className={styles.overOpen}>
-				<Call input={input} />
+				<Stack align="stretch" gap="small">
+					<Call input={input} />
+					<Exact call={input} />
+				</Stack>
 			</Collapsible.Panel>
 		</Collapsible.Root>
 	);
 }
 
 /** Everything that goes out, as plain text. Nothing folds or scrolls away, neither before the answer nor after it. */
-function WholeMail({ mail }: { readonly mail: Mail }) {
+function WholeMail({ account, mail }: { readonly account: string | undefined; readonly mail: Mail }) {
 	const { t } = useMessages(messages);
 	const { attachments, bcc, cc, from, plain, reply, subject, text, to } = mail;
-	const list = (all: readonly string[]) =>
-		all.length === 0 ? (
-			<span className={styles.none}>{t("mailNone")}</span>
-		) : (
-			all.map((one, at) => <div key={`${at} ${one}`}>{one}</div>)
-		);
+	const rows: readonly (readonly [
+		"mailFrom" | "mailTo" | "mailCc" | "mailBcc" | "mailSubject" | "mailFiles",
+		readonly string[],
+	])[] = [
+		...(from === account ? [] : [["mailFrom", [from]] as const]),
+		["mailTo", to],
+		["mailCc", cc],
+		["mailBcc", bcc],
+		["mailSubject", subject === "" ? [] : [subject]],
+		["mailFiles", attachments],
+	];
+	const none = rows.filter(([, all]) => all.length === 0).map(([name]) => t(name));
 	return (
 		<>
-			<dl className={styles.mail}>
-				<dt>{t("mailFrom")}</dt>
-				<dd>{from}</dd>
-				<dt>{t("mailTo")}</dt>
-				<dd>{list(to)}</dd>
-				<dt>{t("mailCc")}</dt>
-				<dd>{list(cc)}</dd>
-				<dt>{t("mailBcc")}</dt>
-				<dd>{list(bcc)}</dd>
-				<dt>{t("mailSubject")}</dt>
-				<dd>{list(subject === "" ? [] : [subject])}</dd>
-				<dt>{t("mailFiles")}</dt>
-				<dd>{list(attachments)}</dd>
+			<dl className={styles.fields}>
+				{rows
+					.filter(([, all]) => all.length > 0)
+					.map(([name, all]) => (
+						<div key={name}>
+							<dt>{t(name)}</dt>
+							<dd className={name === "mailSubject" ? styles.main : styles.several}>
+								{all.map((one, at) => (
+									<span key={`${at} ${one}`}>{one}</span>
+								))}
+							</dd>
+						</div>
+					))}
 			</dl>
+			{none.length > 0 ? <span className={styles.quiet}>{t("mailNone", none.join(", "))}</span> : null}
 			{reply ? <span className={styles.quiet}>{t("mailReply")}</span> : null}
 			<section aria-label={t("mailText")} className={styles.mailText}>
 				{text}

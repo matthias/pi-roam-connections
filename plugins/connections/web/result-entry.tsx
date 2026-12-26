@@ -26,7 +26,7 @@ export function ResultEntry({ entry }: EntryRendererProps<View>) {
 				<span className={styles.logo}>
 					<Logo host={host} service={service as ServiceId} />
 				</span>
-				<span className={styles.words}>
+				<span className={`${styles.words} ${styles.oneLine}`}>
 					<strong className={styles.thingName}>{one ? nameIn(one, t("untitled")) : words(heading)}</strong>
 					<span className={styles.quiet}>
 						{one ? words(heading) : count === 0 ? t("resultNone") : t("resultCount", count)}

@@ -4,7 +4,7 @@ import { it } from "node:test";
 import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { waitFor, within } from "@testing-library/dom";
 import type { Card, View } from "../pack.ts";
-import { ConsentForm } from "../web/consent-form.tsx";
+import { ConsentDescription, ConsentForm } from "../web/consent-form.tsx";
 import { keepsAll } from "../web/drawn.tsx";
 import { ResultEntry } from "../web/result-entry.tsx";
 
@@ -41,7 +41,15 @@ async function show(args: object, card: Card | undefined, more: object = {}) {
 		decline: async () => {},
 		...more,
 	};
-	page.render(<ConsentForm {...(props as unknown as Parameters<typeof ConsentForm>[0])} />);
+	const all = props as unknown as Parameters<typeof ConsentForm>[0];
+	page.render(
+		<>
+			<h3>
+				<ConsentDescription input={all.input} />
+			</h3>
+			<ConsentForm {...all} />
+		</>,
+	);
 	return { page, given, input, screen: page.screen, user: page.user };
 }
 
@@ -55,7 +63,8 @@ it("shows every field of a service nobody described, in words, and the exact cal
 		trick: "ab\u202ecd",
 	};
 	const { screen, user } = await show(args, undefined);
-	await screen.findByText("Notion create pages");
+	await screen.findByRole("heading", { name: "Notion create pages" });
+	screen.getByText("Notion · mcp.notion.com");
 	for (const words of ["Parent page id", "p1", "Notify", "No", "empty", "Nested · Deep down · Odd name", "here too"])
 		screen.getByText(words);
 	screen.getByText("ab⟨U+202E⟩cd");
@@ -72,7 +81,7 @@ it("lists several things, opens each, draws Markdown, loads no picture and names
 		{ properties: { title: "Huber" }, content: "short" },
 	];
 	const { given, input, screen, user } = await show({ later: "x", pages }, CARD);
-	await screen.findByText("Create pages in Notion");
+	await screen.findByRole("heading", { name: "Create pages in Notion" });
 	assert.deepEqual(
 		[...document.querySelectorAll("[data-field]")].map((one) => one.getAttribute("data-field")),
 		["pages", "later"],
@@ -108,6 +117,38 @@ it("draws no Markdown that would hide a word of it", async () => {
 	await screen.findByText(/send it all/);
 });
 
+it("puts what nobody decides by in a small line, still there, and long texts under their names", async () => {
+	const card: Card = {
+		...CARD,
+		heading: { en: "Search" },
+		names: ["query"],
+		fields: [
+			{ path: "query", label: { en: "Search for" } },
+			{ path: "sort", label: { en: "Order" }, minor: true },
+			{ path: "note", label: { en: "Note" }, minor: true },
+		],
+	};
+	const { screen } = await show({ sort: "relevance", query: "offer", purge: true, note: "a\nb" }, card);
+	await screen.findByRole("heading", { name: "Notion: Search" });
+	const lists = [...document.querySelectorAll("dl")].map((one) =>
+		[...one.querySelectorAll("[data-field]")].map((row) => row.getAttribute("data-field")),
+	);
+	assert.deepEqual(lists, [["query", "note", "purge"], ["sort"]], "a field nobody described is never a small one");
+	screen.getByText("relevance");
+	const top = (words: string) => screen.getByText(words).getBoundingClientRect().top;
+	assert.ok(Math.abs(top("Search for") - top("offer")) < 8, "a short value stands beside its name");
+	assert.ok(screen.getByText(/^a\s+b$/).getBoundingClientRect().top > top("Note") + 8);
+});
+
+it("names the fields of a mail's draft, and takes none of its text for Markdown", async () => {
+	const args = { to: "a@example.com", subject: "Offer", body: "**Hello**", replyTo: "x@example.com" };
+	const { screen } = await show(args, undefined, {
+		input: { service: "gmail", account: "me@example.com", tool: "create_draft", arguments: args, line: "l1" },
+	});
+	await screen.findByRole("heading", { name: "Write a draft in Gmail" });
+	for (const words of ["To", "Subject", "Text", "**Hello**", "Reply to"]) screen.getByText(words);
+});
+
 it("folds a long text and says how long it is", async () => {
 	const { screen, user } = await show({ text: "word ".repeat(500) }, undefined);
 	await user.click(await screen.findByRole("button", { name: "Show all 2,500 characters" }));
@@ -117,8 +158,8 @@ it("folds a long text and says how long it is", async () => {
 it("keeps an answered question to one line, and all of it on a press", async () => {
 	const pages = [{ properties: { title: "Miller" } }, { properties: { title: "Huber" } }];
 	const { screen, user } = await show({ pages }, CARD, { canAnswer: false, status: "resolved" });
-	const row = await screen.findByRole("button", { name: /Create pages in Notion/ });
-	assert.match(row.textContent ?? "", /Miller and 1 more · Answer: Allow once/);
+	const row = await screen.findByRole("button", { name: /^Miller and 1 more/ });
+	assert.equal(row.textContent, "Miller and 1 more · Answer: Allow once");
 	assert.equal(screen.queryByText("Pages"), null);
 	await user.click(row);
 	await screen.findByText("Pages");
