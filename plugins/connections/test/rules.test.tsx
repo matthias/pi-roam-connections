@@ -42,6 +42,7 @@ async function shown(accounts: readonly Connection[], more: Partial<Parameters<t
 			accounts={accounts}
 			activity={[]}
 			connecting={IDLE}
+			landed={undefined}
 			manage={manage}
 			onAnother={() => {}}
 			onBack={() => {}}

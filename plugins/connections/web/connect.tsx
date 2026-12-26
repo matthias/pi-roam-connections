@@ -3,17 +3,22 @@ import { Button, Input, Radio } from "@earendil-works/elanor-react";
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useId, useState } from "react";
 import { type Added, hostOf } from "../added.ts";
+import type { Connection } from "../contract.ts";
 import { messages } from "../messages.ts";
 import type { ServiceId } from "../services.ts";
 import { Back, Progress, Tile, useServiceWords } from "./parts.tsx";
 import { PlaceChoice } from "./place-choice.tsx";
 import { type At, atPlace, MINE, type Place } from "./places.ts";
 import styles from "./styles.module.css";
-import type { Connecting } from "./use-connect.ts";
+import type { Connecting, Wanted } from "./use-connect.ts";
+
+const ANOTHER = "another";
 
 export function ConnectPage({
 	added,
+	another,
 	connecting,
+	mine,
 	onBack,
 	onConnect,
 	onSetup,
@@ -23,10 +28,14 @@ export function ConnectPage({
 }: {
 	/** What Pi found out about a service that isn't built in. */
 	readonly added: Added | undefined;
+	/** The person asked for one more account. */
+	readonly another: boolean;
 	readonly connecting: Connecting;
+	/** The person's own accounts. */
+	readonly mine: readonly Connection[];
 	readonly onBack: () => void;
 	/** In the press itself: the service's page opens with it. */
-	readonly onConnect: (at: At, key: string | undefined) => void;
+	readonly onConnect: (wanted: Pick<Wanted, "at" | "account" | "another" | "key">) => void;
 	readonly onSetup: (at: At) => void;
 	readonly places: readonly Place[] | undefined;
 	readonly service: ServiceId;
@@ -36,8 +45,11 @@ export function ConnectPage({
 	const { t } = useMessages(messages);
 	const words = useServiceWords();
 	const heading = useId();
+	const already = useId();
 	const open = (places ?? []).filter(({ mayShare }) => mayShare);
-	const [shared, setShared] = useState(false);
+	const is = (wanted: Wanted) => wanted.service === service && (!wanted.again || added !== undefined);
+	const failed = connecting.problem && is(connecting.problem) ? connecting.problem : undefined;
+	const [shared, setShared] = useState(failed !== undefined && failed.at.kind !== "mine");
 	const [chosen, setChosen] = useState<Place>();
 	const [key, setKey] = useState("");
 	const { by, title } = words(service, added);
@@ -45,6 +57,14 @@ export function ConnectPage({
 	const at = !shared ? MINE : place ? atPlace(place, t("pageTitle")) : undefined;
 	const busy = connecting.now !== undefined;
 	const signIn = added?.signIn ?? "oauth";
+	/** A built-in service says whose account it is. For any other only the person knows whether it is there already. */
+	const there =
+		added && signIn !== "none"
+			? (shared ? (place?.connections ?? []) : mine).filter((one) => one.service === service)
+			: [];
+	const [picked, setPicked] = useState<string | undefined>(another ? ANOTHER : undefined);
+	const known = there.some(({ account }) => account === picked) || picked === ANOTHER;
+	const which = known ? picked : (there.find(({ standard }) => standard) ?? there[0])?.account;
 	return (
 		<div className={styles.page}>
 			<Back
@@ -88,6 +108,23 @@ export function ConnectPage({
 					)
 				) : null}
 			</section>
+			{there.length > 0 ? (
+				<section className={styles.section}>
+					<h4 id={already}>{t("thereTitle", title)}</h4>
+					<Radio.Group
+						aria-labelledby={already}
+						className={styles.choices}
+						disabled={busy}
+						onValueChange={(value) => setPicked(String(value))}
+						value={which ?? ANOTHER}
+					>
+						{there.map(({ account, name }) => (
+							<Choice key={account} line={t("renewLine")} title={t("renew", name || title)} value={account} />
+						))}
+						<Choice line={t("addAnotherLine")} title={t("addAnother")} value={ANOTHER} />
+					</Radio.Group>
+				</section>
+			) : null}
 			{signIn === "key" ? (
 				<div className={styles.section}>
 					<Input
@@ -102,12 +139,7 @@ export function ConnectPage({
 				</div>
 			) : null}
 			{added ? <p className={styles.quiet}>{t("trustLine")}</p> : null}
-			<Progress
-				by={by}
-				connecting={connecting}
-				is={(wanted) => wanted.service === service && wanted.account === undefined}
-				onSetup={() => at && onSetup(at)}
-			/>
+			<Progress by={by} connecting={connecting} is={is} onSetup={() => at && onSetup(at)} />
 			{busy ? null : (
 				<div className={styles.actions}>
 					<Button hierarchy="tertiary" onClick={onBack}>
@@ -118,11 +150,16 @@ export function ConnectPage({
 						hierarchy="primary"
 						onClick={() => {
 							if (!at) return;
-							onConnect(at, signIn === "key" ? key : undefined);
+							const renewed = there.find(({ account }) => account === which);
+							onConnect({
+								at,
+								...(renewed ? { account: renewed.account } : there.length > 0 ? { another: true } : {}),
+								...(signIn === "key" ? { key } : {}),
+							});
 							setKey("");
 						}}
 					>
-						{signIn === "oauth" ? t("toProvider", by) : t("connect")}
+						{failed ? t("retry") : signIn === "oauth" ? t("toProvider", by) : t("connect")}
 					</Button>
 				</div>
 			)}

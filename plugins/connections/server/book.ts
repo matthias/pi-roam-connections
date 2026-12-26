@@ -91,6 +91,8 @@ const SignedIn = obj({
 	address: str(),
 	token: str(),
 	account: opt(AccountId),
+	/** The service of a new account, when it isn't built in. */
+	added: opt(Added),
 });
 
 export const Book = connectionsPlugin.local("book", {
@@ -100,7 +102,7 @@ export const Book = connectionsPlugin.local("book", {
 		accounts: queries(AccountRow, { all: obj({}), ofPlace: obj({ place: PlaceId }) }),
 		clients: queries(ClientRow, { all: obj({}) }),
 		read: method(obj({ account: AccountId }), union([AccountRow, nul()])),
-		/** Adds a service without a sign-in. */
+		/** Adds a service that needs no sign-in, or answers the one that is there. */
 		add: method(obj({ place: PlaceId, owner: Owner, by: PersonId, added: Added }), AccountId),
 		/** Keeps a sign-in: a new account, or the one it was for. The same address stays one account. */
 		signedIn: method(SignedIn, obj({ account: AccountId, loose: arr(Loose) })),
@@ -158,6 +160,10 @@ export function serveBook(host: FacetHost<PiRoamPrincipal>): void {
 			const [next] = await beside(tx, gone, gone.account);
 			if (next) tx.put(accounts, { ...next, standard: true });
 		};
+		const roomFor = async (tx: Tx, place: PlaceId, owner: PersonId | "") => {
+			if ((await all(tx, place)).filter((row) => row.owner === owner && row.added).length >= MOST_ADDED)
+				throw invalid("args", "connections: too many services");
+		};
 		const free = (title: string, others: readonly AccountRow[]) => {
 			for (let n = 1; ; n++) {
 				const name = n === 1 ? title : `${title} ${n}`;
@@ -185,9 +191,9 @@ export function serveBook(host: FacetHost<PiRoamPrincipal>): void {
 			add: ({ added, by, owner, place }, ctx) =>
 				self.tx(async (tx) => {
 					const { service, title } = added;
-					if ((await all(tx, place)).filter((row) => row.owner === owner && row.added).length >= MOST_ADDED)
-						throw invalid("args", "connections: too many services");
 					const others = await beside(tx, { place, owner, service });
+					if (others[0]) return others[0].account;
+					await roomFor(tx, place, owner);
 					const account = uuidv7() as AccountId;
 					tx.put(accounts, {
 						account,
@@ -195,9 +201,9 @@ export function serveBook(host: FacetHost<PiRoamPrincipal>): void {
 						owner,
 						by,
 						service,
-						name: free(title, others),
+						name: title,
 						token: "",
-						standard: others.length === 0,
+						standard: true,
 						claimed: true,
 						since: epochNow(),
 						added,
@@ -206,7 +212,7 @@ export function serveBook(host: FacetHost<PiRoamPrincipal>): void {
 					});
 					return account;
 				}, ctx),
-			signedIn: ({ account, address, by, owner, place, service, token }, ctx) =>
+			signedIn: ({ account, added, address, by, owner, place, service, token }, ctx) =>
 				self.tx(async (tx) => {
 					const others = await beside(tx, { place, owner, service });
 					const wanted = account === undefined ? undefined : others.find((row) => row.account === account);
@@ -218,6 +224,7 @@ export function serveBook(host: FacetHost<PiRoamPrincipal>): void {
 						tx.put(accounts, { ...old, by, token, name: old.added ? old.name : address || old.name });
 						return { account: old.account, loose: loose(old) };
 					}
+					if (added) await roomFor(tx, place, owner);
 					const fresh = uuidv7() as AccountId;
 					tx.put(accounts, {
 						account: fresh,
@@ -225,12 +232,12 @@ export function serveBook(host: FacetHost<PiRoamPrincipal>): void {
 						owner,
 						by,
 						service,
-						name: address,
+						name: added ? free(added.title, others) : address,
 						token,
 						standard: others.length === 0,
 						claimed: true,
 						since: epochNow(),
-						added: null,
+						added: added ?? null,
 						rules: START_RULES[service] ?? {},
 						toolRules: {},
 					});

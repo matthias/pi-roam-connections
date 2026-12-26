@@ -7,31 +7,25 @@ import {
 	type PiRoamPrincipal,
 	type Self,
 	type Watchable,
+	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { CredentialSignIns, saveSignInCredential } from "@earendil-works/pi-roam/v1/server/auth";
 import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
 import type { AccountId } from "../activity.ts";
 import { type Added, hostOf, isKeyHeader } from "../added.ts";
 import type { Client } from "../client.ts";
-import { CONNECT_FLOW, type SignInMethod } from "../contract.ts";
-import type { SignInProblemKey } from "../problems.ts";
+import type { SignInMethod } from "../contract.ts";
 import { type Rule, rulesFor, type WorkingKind } from "../rules.ts";
-import { builtIn, kindsOf, type ProviderId, SERVICES, type ServiceId } from "../services.ts";
-import { Accounts, decode } from "./account.ts";
+import { builtIn, kindsOf, type ProviderId, type ServiceId } from "../services.ts";
+import { Accounts } from "./account.ts";
 import { idOf, lookAt } from "./added.ts";
-import { type AccountRow, Book, PERSONAL, type PlaceId, secretThing } from "./book.ts";
+import { type AccountRow, Book, PERSONAL, type PlaceId } from "./book.ts";
 import { isBuiltIn, plain, search } from "./directory.ts";
-import { isFresh } from "./google.ts";
 import { Log } from "./log.ts";
 import { publicUrl } from "./net.ts";
-import { PROVIDERS } from "./providers.ts";
-import { dropSecrets, personalThing, runsPi } from "./secret.ts";
-import type { SignedIn, Wanted } from "./sign-in.ts";
+import { dropSecrets, personalThing } from "./secret.ts";
+import { problem, SignIns } from "./sign-ins.ts";
 
 type Context = Ctx<PiRoamPrincipal>;
-
-/** The page finds the reason in the words. */
-const problem = (key: SignInProblemKey) => invalid("args", key);
 
 /** An added service as Pi keeps it, whatever the page sent. */
 function checked({ from, header, signIn, title, url }: Added): Added {
@@ -57,54 +51,15 @@ export async function clientOf(provider: ProviderId, person: PersonId, ctx: Cont
 	return withSecret(await ctx.get(Secrets, {}), { thing: await personalThing(ctx), token }, kept, ctx);
 }
 
-/** Keeps the client a sign-in just worked with, so it outlives that sign-in. An Admin of Pi brings it for everyone. */
-async function keepClient(provider: ProviderId, client: Client, person: PersonId, ctx: Context): Promise<void> {
-	const whose = (await runsPi(person, ctx)) ? "" : person;
-	const value = new TextEncoder().encode(JSON.stringify(client));
-	try {
-		const token = await (await ctx.get(Secrets, {})).put({ thing: await personalThing(ctx), value }, ctx);
-		await dropSecrets(await (await ctx.get(Book, {})).setClient({ provider, person: whose, token }, ctx), ctx);
-	} finally {
-		value.fill(0);
-	}
-}
-
-/**
- * Accounts of an earlier version nobody was sure about: whoever signs in with the same address gets their rules. The old
- * sign-in only says which address it was, and goes.
- */
-async function claim(account: AccountId, service: ServiceId, address: string, ctx: Context): Promise<void> {
-	const known = builtIn(service);
-	if (!known) return;
-	const provider = PROVIDERS[SERVICES[known].provider];
-	const book = await ctx.get(Book, {});
-	const log = await ctx.get(Log, {});
-	const secrets = await ctx.get(Secrets, {});
-	const row = await book.read({ account }, ctx);
-	if (!row) return;
-	const all = (await book.accounts.all.page({}, 5000, ctx)).items;
-	for (const old of all.filter((one) => !one.claimed && one.service === service && one.token !== "")) {
-		try {
-			const thing = secretThing(old.place, await personalThing(ctx));
-			const kept = await withSecret(secrets, { thing, token: old.token }, decode, ctx);
-			const { access } = isFresh(kept) ? kept : await provider.renew(kept);
-			if ((await provider.account(known, access, ctx.abortSignal)).toLowerCase() !== address.toLowerCase()) continue;
-			await book.setRules({ account, rules: old.rules, toolRules: old.toolRules }, ctx);
-			const from = { connections: thing, service, from: old.account };
-			const to = { to: secretThing(row.place, await personalThing(ctx)), account, owner: row.owner };
-			await log.assign({ ...from, ...to } as Parameters<typeof log.assign>[0], ctx);
-			await dropSecrets(await book.remove({ account: old.account }, ctx), ctx);
-		} catch {
-			// It can't say whose it was: it stays off.
-			ctx.abortSignal?.throwIfAborted();
-		}
-	}
-}
-
 /** `place` and `owner` say which accounts these are, `person` who acts: nothing here reaches another's. */
 export function managing(
 	self: Pick<Self<PiRoamPrincipal>, "get" | "derive" | "liveQuery">,
-	{ owner, person, place }: { place: PlaceId; owner: PersonId | ""; person: () => PersonId },
+	{
+		owner,
+		person,
+		place,
+		workspace,
+	}: { place: PlaceId; workspace: WorkspaceId | ""; owner: PersonId | ""; person: () => PersonId },
 ) {
 	const book = self.get(Book, {});
 	const accounts = self.get(Accounts, { place });
@@ -119,7 +74,7 @@ export function managing(
 		if (!row.claimed) throw invalid("args", "connections: whoever signed in has to do it again first");
 		return row;
 	};
-	const thing = async (ctx: Context) => secretThing(place, await personalThing(ctx));
+	const signIns = (ctx: Context) => ctx.get(SignIns, { person: person() });
 	const methods = {
 		setRule: async ({ account, kind, rule }: { account: AccountId; kind: WorkingKind; rule: Rule }, ctx: Context) => {
 			const { service } = await active(account, ctx);
@@ -141,62 +96,39 @@ export function managing(
 		search: ({ words }: { words: string }, ctx: Context) => search(words, ctx.abortSignal),
 		look: ({ found, url }: { url: string; found?: Parameters<typeof lookAt>[1] }, ctx: Context) =>
 			lookAt(url, found, ctx.abortSignal),
-		add: (given: Added, ctx: Context) => book.add({ place, owner, by: person(), added: checked(given) }, ctx),
+		add: async (given: Added, ctx: Context) => {
+			const added = checked(given);
+			if (added.signIn !== "none") throw invalid("args", "connections: this one needs a sign-in");
+			const account = await book.add({ place, owner, by: person(), added }, ctx);
+			await (await signIns(ctx)).opened({ place, workspace, service: added.service, account }, ctx);
+			return account;
+		},
 		reconnect: async ({ account }: { account: AccountId }, ctx: Context) => {
 			await active(account, ctx);
 			return accounts.reconnect({ account }, ctx);
 		},
 		startSignIn: async (
-			{ account, method, service }: { service: ServiceId; account?: AccountId; method: SignInMethod },
+			{
+				account,
+				added,
+				another,
+				method,
+				service,
+			}: { service: ServiceId; account?: AccountId; added?: Added; another?: boolean; method: SignInMethod },
 			ctx: Context,
 		) => {
+			const at = { place, workspace, owner, method };
 			if (account !== undefined) {
 				if ((await active(account, ctx)).service !== service) throw invalid("args", "connections: no such account");
-			} else if (!builtIn(service)) throw invalid("args", "connections: add this service first");
-			const wanted: Wanted = { service, person: person(), ...(account === undefined ? {} : { account }) };
-			return (await ctx.get(CredentialSignIns, { person: person() })).start(
-				{
-					flow: CONNECT_FLOW,
-					method,
-					thing: await thing(ctx),
-					target: { key: account ?? service, value: JSON.stringify(wanted) },
-				},
-				ctx,
-			);
-		},
-		signIn: async ({ attempt }: { attempt: Parameters<typeof saveSignInCredential>[0]["attempt"] }, ctx: Context) => {
-			const { metadata, token } = await saveSignInCredential(
-				{ person: person(), attempt, flow: CONNECT_FLOW, thing: await thing(ctx), binding: "thing" },
-				async (given) => {
-					const { brought, credential, wanted } = given as unknown as SignedIn;
-					const known = builtIn(wanted.service);
-					const address =
-						known && "access" in credential
-							? await PROVIDERS[SERVICES[known].provider].account(known, credential.access, ctx.abortSignal)
-							: "";
-					// Without it nobody could tell two accounts apart.
-					if (known && address === "") throw problem("noAddress");
-					const client = brought && "client" in credential ? credential.client : undefined;
-					return { value: credential, metadata: { address, client, wanted } };
-				},
-				ctx,
-			);
-			const { address, client, wanted } = metadata;
-			const { service } = wanted;
-			let kept: Awaited<ReturnType<typeof book.signedIn>>;
-			try {
-				if (wanted.person !== person()) throw invalid("args", "connections: no such sign-in");
-				const at = { place, owner, by: person(), service, address, token };
-				kept = await book.signedIn(wanted.account ? { ...at, account: wanted.account } : at, ctx);
-			} catch (error) {
-				await dropSecrets([{ place, token }], ctx);
-				throw error;
+				return (await signIns(ctx)).start({ ...at, service, account }, ctx);
 			}
-			await dropSecrets(kept.loose, ctx);
-			const known = builtIn(service);
-			if (known && client) await keepClient(SERVICES[known].provider, client, person(), ctx);
-			await claim(kept.account, service, address, ctx);
-			return kept.account;
+			if (builtIn(service)) return (await signIns(ctx)).start({ ...at, service }, ctx);
+			if (!added) throw invalid("args", "connections: add this service first");
+			const known = checked(added);
+			const there = (await book.accounts.ofPlace.page({ place }, 1000, ctx)).items;
+			if (!another && there.some((one) => one.claimed && one.owner === owner && one.service === known.service))
+				throw problem("alreadyThere");
+			return (await signIns(ctx)).start({ ...at, service: known.service, added: known }, ctx);
 		},
 		disconnect: async ({ account }: { account: AccountId }, ctx: Context) => {
 			await own(account, ctx);

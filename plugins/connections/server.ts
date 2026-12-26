@@ -9,14 +9,7 @@ import {
 	type PersonId,
 	type PiRoamPrincipal,
 } from "@earendil-works/pi-roam/v1";
-import {
-	callerKey,
-	Gives,
-	OneThing,
-	PersonsRemoved,
-	serveRequestTypes,
-	thingServer,
-} from "@earendil-works/pi-roam/v1/server";
+import { OneThing, PersonsRemoved, serveRequestTypes, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { CredentialFlows } from "@earendil-works/pi-roam/v1/server/auth";
 import { SessionRemoved } from "@earendil-works/pi-roam/v1/server/sessions";
 import { type AccountId, KEPT_LINES } from "./activity.ts";
@@ -32,6 +25,7 @@ import { Log, serveLog } from "./server/log.ts";
 import { clientOf, managing } from "./server/manage.ts";
 import { copySecret, dropSecrets, Loosened, serveSecrets } from "./server/secret.ts";
 import { connectSignIn } from "./server/sign-in.ts";
+import { mayEdit, SignIns, serveSignIns } from "./server/sign-ins.ts";
 
 /** The most lines shown at once. */
 const SHOWN = 5 * KEPT_LINES;
@@ -44,6 +38,7 @@ export default defineFacet((host, facet) => {
 	serveAlone(host);
 	serveEarlier(host);
 	serveAccounts(host);
+	serveSignIns(host);
 	contribute(host, connectionsPlugin.id("forget"), (self) => {
 		const log = self.get(Log, {});
 		const book = self.get(Book, {});
@@ -92,12 +87,12 @@ export default defineFacet((host, facet) => {
 			await (await ctx.get(Book, {})).clear({ place: thing }, ctx);
 			await (await ctx.get(Log, {})).clear({ connections: thing }, ctx);
 		},
-		implement: ({ caller, self, thing }) => {
+		implement: ({ caller, self, thing, workspace }) => {
 			const person = () => {
 				if (caller.kind !== "person") throw forbidden("connections: only a person signs in");
 				return caller.person;
 			};
-			const { accounts, clients, methods, own } = managing(self, { place: thing, owner: "", person });
+			const { accounts, clients, methods, own } = managing(self, { place: thing, workspace, owner: "", person });
 			const log = self.get(Log, {});
 			return {
 				...methods,
@@ -164,6 +159,7 @@ export default defineFacet((host, facet) => {
 		(_params, _principal, { person }, self) => {
 			const { accounts, clients, methods, own } = managing(self, {
 				place: PERSONAL,
+				workspace: "",
 				owner: person,
 				person: () => person,
 			});
@@ -177,14 +173,11 @@ export default defineFacet((host, facet) => {
 					[self.liveQuery(log.lines.ofOwner, { owner: person }, { first: SHOWN })],
 					([{ rows }]) => [...rows],
 				),
+				signIn: self.get(SignIns, { person }).now,
+				seen: async (args, ctx) => (await ctx.get(SignIns, { person })).seen(args, ctx),
 				share: async ({ account, thing, workspace }, ctx) => {
 					const row = await own(account, ctx);
-					const { answers } = await ctx.get(Gives, {
-						workspace,
-						callerKey: callerKey({ kind: "person", person, name: "" }),
-					});
-					const there = answers.value[thing];
-					if (there?.kind !== ConnectionsKind.name || !there.ticks.includes("edit"))
+					if (!(await mayEdit({ person, thing, workspace }, ctx)))
 						throw forbidden("connections: you can't share with this place");
 					// Others would answer for it there: that is a choice of its own.
 					if (row.rules.send === "ask")

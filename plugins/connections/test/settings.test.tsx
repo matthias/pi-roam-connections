@@ -53,16 +53,18 @@ async function windows() {
 			</section>
 		);
 	};
-	page.render(
-		<>
-			<Window name="first" />
-			<Window name="second" />
-		</>,
-	);
+	const show = (one: boolean) =>
+		page.render(
+			<>
+				{one ? <Window key="first" name="first" /> : null}
+				<Window key="second" name="second" />
+			</>,
+		);
+	show(true);
 	const first = within(await page.screen.findByRole("region", { name: "first" }));
 	const second = within(await page.screen.findByRole("region", { name: "second" }));
 	await second.findByRole("button", { name: "Connect Gmail" });
-	return { page, first, second };
+	return { page, first, second, close: () => show(false) };
 }
 
 /** From the first page to Google's sign-in, for the person alone. */
@@ -112,8 +114,28 @@ it("says why a sign-in didn't work, and clears it with the next try", async () =
 	await page.user.type(first.getByRole("textbox"), "https://example.com/");
 	await page.user.click(first.getByRole("button", { name: "Continue" }));
 	await first.findByText("That wasn't the address of the last page.");
-	await page.user.click(first.getByRole("button", { name: "Continue to Google" }));
+	await page.user.click(first.getByRole("button", { name: "Try again" }));
 	await connect();
 	assert.equal(first.queryByText("That wasn't the address of the last page."), null);
 	await page.user.click(first.getByRole("button", { name: "Cancel" }));
+});
+
+it("goes on after the window that started it is closed, and tells the one still open how it ended", async () => {
+	sessionStorage.clear();
+	const { close, first, page, second } = await windows();
+	await toGoogle({ page, first });
+	paste(await page.screen.findByRole("textbox", { name: "or paste its contents" }), FILE);
+	await page.user.click(await page.screen.findByRole("button", { name: "Continue to Google" }));
+	await waitFor(() => assert.match(opened[0]?.location.href ?? "", /^https:\/\/accounts\.google\.com\//));
+	const { searchParams } = new URL(opened[0]!.location.href);
+	close();
+	await waitFor(() => assert.equal(page.screen.queryByRole("region", { name: "first" }), null));
+	assert.equal(opened[0]!.closed, false, "the page at Google stays");
+	const back = new URL(searchParams.get("redirect_uri")!);
+	back.search = new URLSearchParams({ error: "access_denied", state: searchParams.get("state")! }).toString();
+	await fetch(back, { mode: "no-cors" });
+	await second.findByText("Gmail isn't connected. You didn't allow it on Google's page.");
+	await page.user.click(second.getByRole("button", { name: "Try again" }));
+	await second.findByText("Connect a Gmail account");
+	second.getByText("You didn't allow it on Google's page.");
 });

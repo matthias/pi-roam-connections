@@ -1,4 +1,6 @@
 // The connections pages, twice: a person's own in their settings, and those shared with a place in that place's.
+
+import { Button } from "@earendil-works/elanor-react";
 import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	ErrorLine,
@@ -7,21 +9,25 @@ import {
 	useAction,
 	useHeld,
 	useHostedRoute,
+	useLinks,
 	useMessages,
 	useNames,
 	useWatch,
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
+import { MeModalRoute, meRoute } from "@earendil-works/pi-roam/v1/web/chrome";
+import { openModalRoute } from "@earendil-works/pi-roam/v1/web/kit";
 import type { PreferenceSectionProps } from "@earendil-works/pi-roam/v1/web/preferences";
 import { useState } from "react";
-import type { Line } from "../activity.ts";
+import type { AccountId, Line } from "../activity.ts";
 import type { Added } from "../added.ts";
-import { type Connection, type ConnectionsKind, Mine } from "../contract.ts";
+import { type Connection, type ConnectionsKind, Mine, type SignInNow } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { builtIn, type ProviderId, SERVICES, type ServiceId } from "../services.ts";
 import { AddPage, foundOf, KeySheet, useLook } from "./add.tsx";
 import { ConnectPage } from "./connect.tsx";
-import { Overview, ToMine } from "./overview.tsx";
+import { Overview, SECTION, ToMine } from "./overview.tsx";
+import { useServiceWords } from "./parts.tsx";
 import { type At, type Edit, type Manage, MINE, usePlaces } from "./places.ts";
 import { ServicePage } from "./service.tsx";
 import { Setup } from "./setup.tsx";
@@ -31,19 +37,25 @@ import { useConnect, type Wanted } from "./use-connect.ts";
 type Page =
 	| { readonly kind: "overview" }
 	| { readonly kind: "service"; readonly service: ServiceId }
-	| { readonly kind: "connect"; readonly service: ServiceId }
+	| { readonly kind: "connect"; readonly service: ServiceId; readonly another?: true }
 	| { readonly kind: "add" };
 const OVERVIEW: Page = { kind: "overview" };
 /** The page's own segments of the address: anything unknown is the first page. */
 const shape: RouteShape<Page> = {
 	parse: ([kind, service, ...rest]) => {
-		if (rest.length > 0) return undefined;
 		if (kind === undefined) return { value: OVERVIEW, inner: [] };
 		if (kind === "add" && service === undefined) return { value: { kind }, inner: [] };
+		if (kind === "connect" && service && rest.length === 1 && rest[0] === "another")
+			return { value: { kind, service, another: true }, inner: [] };
+		if (rest.length > 0) return undefined;
 		if ((kind === "service" || kind === "connect") && service) return { value: { kind, service }, inner: [] };
 		return undefined;
 	},
-	format: (page) => (page.kind === "overview" ? [] : page.kind === "add" ? ["add"] : [page.kind, page.service]),
+	format: (page) => {
+		if (page.kind === "overview") return [];
+		if (page.kind === "add") return ["add"];
+		return [page.kind, page.service, ...(page.kind === "connect" && page.another ? ["another"] : [])];
+	},
 };
 
 /** The section "Connections" in the person's own settings. */
@@ -133,17 +145,35 @@ function Pages({
 	const [offer, setOffer] = useState<Added>();
 	const [setup, setSetup] = useState<Wanted>();
 	const [keyFor, setKeyFor] = useState<Wanted & { readonly added: Added }>();
-	const connecting = useConnect((wanted, to) => {
-		const stays = to.kind === at.kind && (to.kind === "mine" || (at.kind === "shared" && to.thing === at.thing));
-		// Signing in again leaves the person where they are.
-		if (wanted.account === undefined) onPage(stays ? { kind: "service", service: wanted.service } : OVERVIEW);
+	const links = useLinks();
+	const wordsOf = useServiceWords();
+	const [landed, setLanded] = useState<AccountId>();
+	/** To the page an account is on: it shows by itself what came last. */
+	const toAccount = ({ thing, workspace }: SignInNow) => {
+		// What is left behind doesn't offer to connect it again.
+		onPage(OVERVIEW);
+		if (thing && workspace) links.open({ kind: "thing", workspace, thing }, { kind: "settings" });
+		else openModalRoute(MeModalRoute, meRoute.format({ kind: "section", name: SECTION }));
+	};
+	const connecting = useConnect({
+		at,
+		onBack: ({ again, service }) => onPage({ kind: again ? "service" : "connect", service }),
+		onElsewhere: toAccount,
+		onHere: ({ account, service }) => {
+			setLanded(account);
+			onPage({ kind: "service", service });
+		},
 	});
+	const { mine, result } = connecting;
 	const looking = useLook(manage, (added) => {
 		setOffer(added);
 		onPage({ kind: "connect", service: added.service });
 	});
 	const addedOf = (service: ServiceId) =>
-		connections.find((one) => one.service === service)?.added ?? (offer?.service === service ? offer : undefined);
+		connections.find((one) => one.service === service)?.added ??
+		(offer?.service === service ? offer : undefined) ??
+		[connecting.now, connecting.problem].find((one) => one?.service === service)?.added ??
+		mine.find((one) => one.service === service)?.added;
 	/** In the press itself. Google's client comes first, once. */
 	const connect = (wanted: Wanted) => {
 		const known = builtIn(wanted.service);
@@ -159,7 +189,33 @@ function Pages({
 		if (added?.signIn === "key") return setKeyFor({ at, service, account, added });
 		connect({ at, service, account });
 	};
-	const toService = (service: ServiceId) => onPage({ kind: "service", service });
+	const toService = (service: ServiceId) => {
+		setLanded(undefined);
+		onPage({ kind: "service", service });
+	};
+	/** How a sign-in ended that another window, or one closed since, started. */
+	const news = () => {
+		if (!result) return null;
+		const { added, service, status } = result;
+		const { title } = wordsOf(service, added ?? mine.find((one) => one.service === service)?.added);
+		if (status === "done")
+			return (
+				<output className={styles.news}>
+					<span>{t("nowConnected", title)}</span>
+					<Button hierarchy="secondary" onClick={() => connecting.show(result)}>
+						{t("show")}
+					</Button>
+				</output>
+			);
+		return (
+			<div className={styles.news}>
+				<ErrorLine text={`${t("didntConnect", title)} ${t(result.why ?? "unfinished")}`} />
+				<Button hierarchy="secondary" onClick={() => connecting.show(result)}>
+					{t("retry")}
+				</Button>
+			</div>
+		);
+	};
 	const shown = () => {
 		if (page.kind === "add" && manage)
 			return (
@@ -181,18 +237,13 @@ function Pages({
 			return (
 				<ConnectPage
 					added={added}
+					another={page.another === true}
 					connecting={connecting}
+					mine={mine}
 					onBack={() =>
 						connections.some((one) => one.service === service) ? toService(service) : onPage(OVERVIEW)
 					}
-					onConnect={(to, key) =>
-						connect({
-							at: to,
-							service,
-							...(added ? { added } : {}),
-							...(key === undefined ? {} : { key }),
-						})
-					}
+					onConnect={(wanted) => connect({ ...wanted, service, ...(added ? { added } : {}) })}
 					onSetup={(to) => setSetup({ at: to, service })}
 					places={places}
 					service={service}
@@ -210,9 +261,13 @@ function Pages({
 					accounts={accounts}
 					activity={activity}
 					connecting={connecting}
+					landed={landed}
 					manage={manage}
-					onAnother={() => onPage({ kind: "connect", service })}
-					onBack={() => onPage(OVERVIEW)}
+					onAnother={() => onPage({ kind: "connect", service, ...(known ? {} : { another: true }) })}
+					onBack={() => {
+						setLanded(undefined);
+						onPage(OVERVIEW);
+					}}
 					onClient={
 						known && main && clients.includes(SERVICES[known].provider)
 							? () => setSetup({ at, service, account: main.account })
@@ -230,6 +285,7 @@ function Pages({
 		return (
 			<Overview
 				connections={connections}
+				mine={mine}
 				onAdd={(text) => {
 					setWords(text);
 					onPage({ kind: "add" });
@@ -247,7 +303,9 @@ function Pages({
 						</p>
 					) : looking.failed ? (
 						<ErrorLine text={t(looking.failed.why)} />
-					) : null
+					) : (
+						news()
+					)
 				}
 				readOnly={!manage}
 			/>

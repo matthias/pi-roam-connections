@@ -31,6 +31,7 @@ import { Added, Found, Offer } from "./added.ts";
 import { Mail } from "./mail.ts";
 import { messages } from "./messages.ts";
 import { connectionsPlugin } from "./plugin.ts";
+import { SIGN_IN_PROBLEMS } from "./problems.ts";
 import { Rule, ToolRule, WorkingKind } from "./rules.ts";
 import { ProviderId, ServiceId } from "./services.ts";
 
@@ -137,6 +138,30 @@ export type Caller = Static<typeof Caller>;
 export const SignInMethod = oneOf("page", "client", "key", "send");
 export type SignInMethod = Static<typeof SignInMethod>;
 
+/**
+ * A person's sign-in, from the press to its result, whatever becomes of the page it started on. Pi finishes it by
+ * itself; the result stays until a page has shown it, the next one starts, or nobody looks for a while.
+ */
+export const SignInNow = obj({
+	/** The sign-in's, or the account's for a service that needed none. */
+	id: str(),
+	/** The place's connections the account is for, both `""` for the person's own. */
+	thing: str<ConnectionsId | "">(),
+	workspace: str<WorkspaceId | "">(),
+	service: ServiceId,
+	/** The account it is for; left out for a new one until that is there. */
+	account: opt(AccountId),
+	/** Whether that account was there before. */
+	again: bool(),
+	sending: bool(),
+	/** The service, when a person adds it with this. */
+	added: opt(Added),
+	status: oneOf("working", "done", "failed"),
+	/** Why it failed. */
+	why: opt(oneOf(...SIGN_IN_PROBLEMS)),
+});
+export type SignInNow = Static<typeof SignInNow>;
+
 const SESSION = "session:";
 /** An author that is another session's agent. */
 export const fromSession = (session: string) => `${SESSION}${session}`;
@@ -151,13 +176,25 @@ const MANAGE = {
 	search: method(obj({ words: str({ min: 1, max: 100 }) }), arr(Found)),
 	/** Asks the server itself what signing in to it takes. */
 	look: method(obj({ url: str({ max: 2000 }), found: opt(Found) }), Offer),
-	/** Adds a service, not signed in yet. */
+	/** Adds a service that needs no sign-in. One that is there already stays the only one. */
 	add: method(Added, AccountId),
 	setRule: method(obj({ account: AccountId, kind: WorkingKind, rule: Rule }), nul()),
 	setStandard: method(obj({ account: AccountId }), nul()),
-	/** `account`: the one to sign in to again; left out, another one of a built-in service. */
-	startSignIn: method(obj({ service: ServiceId, account: opt(AccountId), method: SignInMethod }), AttemptId),
-	signIn: method(obj({ attempt: AttemptId }), AccountId),
+	/**
+	 * `account`: the one to sign in to again; left out, a new one, of the service `added` when it isn't built in. Such a
+	 * service doesn't say whose account it is: when one is there already, a new one needs `another`, the person's word
+	 * that it is one. Pi finishes the sign-in by itself (`Mine.signIn`).
+	 */
+	startSignIn: method(
+		obj({
+			service: ServiceId,
+			account: opt(AccountId),
+			added: opt(Added),
+			another: opt(bool()),
+			method: SignInMethod,
+		}),
+		AttemptId,
+	),
 	/** Takes the account out, with its sign-in, rules and activity. */
 	disconnect: method(obj({ account: AccountId }), nul()),
 	reconnect: method(obj({ account: AccountId }), nul()),
@@ -208,7 +245,6 @@ export const ConnectionsKind = connectionsPlugin.thing("list", {
 				"setRule",
 				"setStandard",
 				"startSignIn",
-				"signIn",
 				"disconnect",
 				"reconnect",
 				"takeBack",
@@ -240,9 +276,13 @@ export const Mine = connectionsPlugin.remote("mine", {
 		connections: arr(Connection),
 		clients: arr(ProviderId),
 		activity: arr(Line),
+		/** Their sign-in, here or in a place. */
+		signIn: union([SignInNow, nul()]),
 	},
 	methods: {
 		...MANAGE,
+		/** A page has shown how the sign-in `id` ended. */
+		seen: method(obj({ id: str() }), nul()),
 		/** Gives an account to a place, to whose connections the person must have Edit. `everyone` is their yes to that. */
 		share: method(
 			obj({ account: AccountId, workspace: WorkspaceId, thing: str<ConnectionsId>(), everyone: lit(true) }),

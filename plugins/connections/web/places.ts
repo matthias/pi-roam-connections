@@ -21,7 +21,6 @@ type Managing =
 	| "setRule"
 	| "setStandard"
 	| "startSignIn"
-	| "signIn"
 	| "disconnect"
 	| "reconnect";
 /** What a person does with accounts, their own and a place's alike. */

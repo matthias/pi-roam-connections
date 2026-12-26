@@ -40,6 +40,7 @@ export const troubleOf = ({ added, status }: Connection) =>
 
 export function Overview({
 	connections,
+	mine,
 	onAdd,
 	onConnect,
 	onLook,
@@ -52,6 +53,8 @@ export function Overview({
 }: {
 	/** The person's own, or the place's. */
 	readonly connections: readonly Connection[];
+	/** The person's own, on a place's page too. */
+	readonly mine: readonly Connection[];
 	/** The place these are shared with, `undefined` on the person's own page. */
 	readonly place: string | undefined;
 	readonly places: readonly Place[] | undefined;
@@ -121,6 +124,12 @@ export function Overview({
 					<ul className={styles.box}>{rows}</ul>
 				</Titled>
 			) : null}
+			{place !== undefined && rows.length === 0 ? (
+				<>
+					<p className={styles.quiet}>{t("nothingShared", place)}</p>
+					{mine.length > 0 ? <ToMine mine={mine} /> : null}
+				</>
+			) : null}
 			{shared.length > 0 ? (
 				<Titled icon={<GroupIcon />} quiet={t("withTeamLine")} title={t("withTeam")}>
 					<ul className={styles.box}>
@@ -154,7 +163,7 @@ export function Overview({
 					</ul>
 				</Titled>
 			) : null}
-			{rows.length === 0 && shared.length === 0 && !readOnly ? (
+			{place === undefined && rows.length === 0 && shared.length === 0 && !readOnly ? (
 				<p className={styles.quiet}>{t("friendly")}</p>
 			) : null}
 			{readOnly ? null : (
@@ -194,23 +203,27 @@ export function Overview({
 				shared.length === 0 ? (
 					<p className={styles.quiet}>{t("toShared")}</p>
 				) : null
-			) : (
-				<ToMine />
+			) : rows.length === 0 && mine.length > 0 ? null : (
+				<ToMine mine={mine} />
 			)}
 		</div>
 	);
 }
 
-/** The way from a place's connections to one's own. */
-export function ToMine() {
+/** The way from a place's connections to one's own, which are never listed there. */
+export function ToMine({ mine = [] }: { readonly mine?: readonly Connection[] }) {
 	const { t } = useMessages(messages);
+	const words = useServiceWords();
+	const names = [...new Set(mine.map(({ added, service }) => words(service, added).title))].join(", ");
 	const modalHref = useModalRouteHref();
 	return (
 		<a className={styles.pointer} href={modalHref(MeModalRoute, meRoute.format({ kind: "section", name: SECTION }))}>
 			<LockIcon />
 			<span className={styles.words}>
 				<span>{t("toMine")}</span>
-				<span className={styles.quiet}>{t("toMineLine")}</span>
+				<span className={styles.quiet}>
+					{mine.length > 0 ? t("toMineCount", mine.length, names) : t("toMineLine")}
+				</span>
 			</span>
 			<ChevronRightIcon />
 		</a>

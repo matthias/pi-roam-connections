@@ -24,22 +24,36 @@ import {
 	testServer,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
-import type { Line } from "../plugins/connections/activity.ts";
+import type { AccountId, Line } from "../plugins/connections/activity.ts";
 import { type Added, BEARER, type Found, isKeyHeader } from "../plugins/connections/added.ts";
-import { type CallArgs, type CallRound, type ConnectionsId, ConnectionsKind } from "../plugins/connections/contract.ts";
+import {
+	type CallArgs,
+	type CallRound,
+	type ConnectionsId,
+	ConnectionsKind,
+	Mine,
+} from "../plugins/connections/contract.ts";
 import { readQuestion } from "../plugins/connections/question.ts";
 import { ApprovalRequest, ConsentRequest } from "../plugins/connections/requests.ts";
 import { decideTool, type Rule } from "../plugins/connections/rules.ts";
 import { idOf, lookAt } from "../plugins/connections/server/added.ts";
 import { search } from "../plugins/connections/server/directory.ts";
 import { isPublic, publicFetch, publicUrl } from "../plugins/connections/server/net.ts";
-import { connecting } from "./connect.ts";
+import { connecting, follow } from "./connect.ts";
 import { FakeGoogle } from "./fake-google.ts";
 import { entry, FakeWeb, tool } from "./fake-web.ts";
 import { sessions } from "./session.ts";
 
 const ROOT = fileURLToPath(new URL("../plugins/connections/", import.meta.url));
+const SIGN = "https://sign.example.com/mcp";
 const OPEN = "https://open.example.com/mcp";
+interface SignIn {
+	readonly again?: AccountId;
+	readonly another?: boolean;
+	readonly go?: (url: URL) => Promise<unknown>;
+	readonly mine?: boolean;
+	readonly secret?: string;
+}
 const FOUND: Found = { name: "Found", about: "", domain: "found.example", url: OPEN, header: BEARER, keyed: false };
 
 describe("added, on its own", () => {
@@ -262,10 +276,7 @@ describe("added, on a real server", () => {
 	});
 
 	const add = async (url: string, found?: Found): Promise<Added> => {
-		const { added, unfit } = await as(owner, async (ctx) =>
-			(await edit(ctx)).look({ url, ...(found ? { found } : {}) }, ctx),
-		);
-		assert.equal(unfit, "");
+		const added = await look(url, found);
 		await as(owner, async (ctx) => (await edit(ctx)).add(added, ctx));
 		return added;
 	};
@@ -301,28 +312,38 @@ describe("added, on a real server", () => {
 		yes: { account: account!, arguments: args!, line: line!, service: service!, tool: tool! },
 	});
 	/** Signs in as the page does. `go` is what the person does on the service's page. */
-	const signIn = async (service: string, method: "page" | "key", secret = "", go?: (url: URL) => Promise<unknown>) => {
-		const account = await accountOf(service);
-		return as(owner, async (ctx) => {
-			const held = await edit(ctx);
+	const signIn = async (
+		added: Added,
+		method: "page" | "key",
+		{ again, another, go, mine, secret = "" }: SignIn = {},
+	): Promise<string | undefined> =>
+		as(owner, async (ctx) => {
+			const held = mine ? await ctx.get(Mine, {}) : await edit(ctx);
+			const { service } = added;
+			const which = again ? { account: again } : { added, ...(another ? { another } : {}) };
+			const attempt = await held.startSignIn({ service, method, ...which }, ctx);
 			const sign = await ctx.get(CredentialSignIn, {});
-			const attempt = await held.startSignIn({ service, account, method }, ctx);
-			const seen = new Set<string>();
-			for (;;) {
-				const step = (await until(
-					sign.attempt,
-					(one) =>
-						one?.attempt === attempt &&
-						(one.status !== "working" || (one.prompt !== null && !seen.has(one.prompt.prompt))),
-					within("the next step", ctx),
-				))!;
-				if (step.status === "done") return void (await held.signIn({ attempt }, ctx));
-				if (step.status !== "working") return JSON.stringify(step);
-				seen.add(step.prompt!.prompt);
-				if (step.prompt!.type === "secret") await sign.answer({ prompt: step.prompt!.prompt, value: secret }, ctx);
-				else await go?.(new URL(step.notices.find((notice) => notice.type === "auth_url")!.url));
-			}
+			return follow(
+				attempt,
+				async ({ notices, prompt }) => {
+					if (prompt!.type === "secret") return sign.answer({ prompt: prompt!.prompt, value: secret }, ctx);
+					return (go ?? allow)(new URL(notices.find((notice) => notice.type === "auth_url")!.url));
+				},
+				ctx,
+			);
 		});
+	/** The person says yes there, and the browser comes back. */
+	const allow = async (url: URL) => {
+		const back = new URL(url.searchParams.get("redirect_uri")!);
+		back.search = new URLSearchParams({ code: "c", state: url.searchParams.get("state")! }).toString();
+		return (await fetch(back)).text();
+	};
+	const look = async (url: string, found?: Found): Promise<Added> => {
+		const { added, unfit } = await as(owner, async (ctx) =>
+			(await edit(ctx)).look({ url, ...(found ? { found } : {}) }, ctx),
+		);
+		assert.equal(unfit, "");
+		return added;
 	};
 
 	it("asks before each call, shows whose tool it is, and passes the service's own question on", async () => {
@@ -397,10 +418,11 @@ describe("added, on a real server", () => {
 
 	it("keeps a key in Secrets, sends it to its server alone, and says when it no longer counts", async () => {
 		const found = { ...FOUND, header: { name: "X-Key", before: "" }, keyed: true };
-		const { service } = await add("https://key.example.com/mcp", found);
+		const added = await look("https://key.example.com/mcp", found);
+		const { service } = added;
+		assert.equal(await signIn(added, "key", { secret: "bad key" }), "notAKey");
 		await statusIs(service, "off");
-		assert.match((await signIn(service, "key", "bad key")) ?? "", /notAKey/);
-		await signIn(service, "key", web.key);
+		assert.equal(await signIn(added, "key", { secret: web.key }), undefined);
 		await statusIs(service, "connected");
 		for (const { headers, host } of web.hits)
 			if (host !== "key.example.com") assert.equal(headers["x-key"], undefined);
@@ -424,14 +446,15 @@ describe("added, on a real server", () => {
 	});
 
 	it("registers itself, signs in on the service's page and renews the sign-in", async () => {
-		const { service } = await add("https://sign.example.com/mcp");
-		const failure = await signIn(service, "page", "", async (url) => {
-			assert.equal(url.origin, "https://auth.example.com");
-			assert.equal(url.searchParams.get("code_challenge_method"), "S256");
-			const back = new URL(url.searchParams.get("redirect_uri")!);
-			assert.equal(back.hostname, "127.0.0.1");
-			back.search = new URLSearchParams({ code: "c", state: url.searchParams.get("state")! }).toString();
-			await fetch(back);
+		const added = await look(SIGN);
+		const { service } = added;
+		const failure = await signIn(added, "page", {
+			go: async (url) => {
+				assert.equal(url.origin, "https://auth.example.com");
+				assert.equal(url.searchParams.get("code_challenge_method"), "S256");
+				assert.equal(new URL(url.searchParams.get("redirect_uri")!).hostname, "127.0.0.1");
+				assert.match(await allow(url), /finishes by itself/);
+			},
 		});
 		assert.equal(failure, undefined);
 		await statusIs(service, "connected");
@@ -445,6 +468,74 @@ describe("added, on a real server", () => {
 		await statusIs(service, "connected");
 		assert.equal((await call(find)).kind, "complete", "the renewed sign-in was kept");
 		assert.equal(web.refreshes, 1);
+	});
+
+	const names = (mine = false) =>
+		as(owner, async (ctx) => {
+			const held = mine ? await ctx.get(Mine, {}) : await edit(ctx);
+			return held.connections.value.map(({ name }) => name);
+		});
+
+	it("is one account until the person says there is another, and renews the one they choose", async () => {
+		const added = await look(SIGN);
+		const { service, title } = added;
+		assert.equal(await signIn(added, "page"), undefined);
+		const { account } = await statusIs(service, "connected");
+		await setRule(service, ["find"], "allow");
+		await assert.rejects(signIn(added, "page"), /alreadyThere/);
+		assert.equal(await signIn(added, "page", { again: account }), undefined);
+		assert.equal((await statusIs(service, "connected")).account, account);
+		assert.deepEqual(await names(), [title]);
+		assert.equal((await call({ service, tool: "find", arguments: {} })).kind, "complete", "its rules stay");
+		// The person's own are another matter.
+		assert.equal(await signIn(added, "page", { mine: true }), undefined);
+		await assert.rejects(signIn(added, "page", { mine: true }), /alreadyThere/);
+		assert.equal(await signIn(added, "page", { another: true }), undefined);
+		assert.deepEqual([await names(), await names(true)], [[title, `${title} 2`], [title]]);
+	});
+
+	it("finishes by itself when no page is open any more, once, and says so to the next one", async () => {
+		const added = await look(SIGN);
+		// Everything of the page that started it is gone before the person says yes there.
+		const url = await as(owner, async (ctx) => {
+			await (await edit(ctx)).startSignIn({ service: added.service, added, method: "page" }, ctx);
+			const seen = await until(
+				(await ctx.get(CredentialSignIn, {})).attempt,
+				(one) => one?.notices.some(({ type }) => type === "auth_url") === true,
+				within("the page to open", ctx),
+			);
+			return new URL(seen!.notices.find((notice) => notice.type === "auth_url")!.url);
+		});
+		await allow(url);
+		const { account } = await statusIs(added.service, "connected");
+		const over = await as(owner, async (ctx) => {
+			const mine = await ctx.get(Mine, {});
+			const now = await until(mine.signIn, (one) => one?.status === "done", within("the result", ctx));
+			await mine.seen({ id: now!.id }, ctx);
+			await until(mine.signIn, (one) => one === null, within("it seen", ctx));
+			return now!;
+		});
+		assert.deepEqual([over.account, over.thing, over.again], [account, thing, false]);
+		assert.equal((await names()).length, 1);
+	});
+
+	it("leaves nothing of a service whose sign-in was stopped, and one that needs none stays the only one", async () => {
+		const added = await look(SIGN);
+		const stop = async () => {
+			await as(owner, async (ctx) => {
+				const sign = await ctx.get(CredentialSignIn, {});
+				await sign.cancel({ attempt: sign.attempt.value!.attempt }, ctx);
+			});
+		};
+		await signIn(added, "page", { go: stop });
+		assert.deepEqual(await names(), []);
+		await add(OPEN);
+		await add(OPEN);
+		assert.equal((await names()).length, 1);
+		await assert.rejects(
+			as(owner, async (ctx) => (await edit(ctx)).add(added, ctx)),
+			/needs a sign-in/,
+		);
 	});
 
 	it("takes nothing the page makes up", async () => {

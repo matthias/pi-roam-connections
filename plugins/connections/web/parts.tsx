@@ -122,12 +122,15 @@ export function Progress({
 	by,
 	connecting,
 	is,
+	onAgain,
 	onSetup,
 }: {
 	readonly by: string;
 	readonly connecting: Connecting;
 	/** Whether a sign-in is the one shown here. */
 	readonly is: (wanted: Wanted) => boolean;
+	/** Left out where another button here does it. */
+	readonly onAgain?: (() => void) | undefined;
 	readonly onSetup: () => void;
 }) {
 	const { t } = useMessages(messages);
@@ -140,6 +143,10 @@ export function Progress({
 			{CLIENT_PROBLEMS.has(problem.why) ? (
 				<Button hierarchy="secondary" onClick={onSetup}>
 					{t("newFile")}
+				</Button>
+			) : onAgain ? (
+				<Button hierarchy="secondary" onClick={onAgain}>
+					{t("retry")}
 				</Button>
 			) : null}
 		</div>

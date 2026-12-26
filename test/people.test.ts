@@ -375,10 +375,8 @@ describe("several accounts", () => {
 		assert.equal((await mine(ada)).length, 2);
 		assert.equal((await mine(ada))[0]!.rules.read, "never", "and its rules");
 		google.address = "someone@example.com";
-		await assert.rejects(
-			connect("gmail", CLIENT.secret, undefined, "page", { who: ada, mine: true, account: first }),
-			/otherAccount/,
-		);
+		const other = await connect("gmail", CLIENT.secret, undefined, "page", { who: ada, mine: true, account: first });
+		assert.equal(other.failure, "otherAccount");
 		assert.equal((await mine(ada)).length, 2);
 	});
 });

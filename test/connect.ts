@@ -8,7 +8,7 @@ import {
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
-import { CredentialSignIn } from "@earendil-works/pi-roam/v1/auth";
+import { type Attempt, CredentialSignIn } from "@earendil-works/pi-roam/v1/auth";
 import { FileVaultKind } from "@earendil-works/pi-roam/v1/secrets";
 import { OneThing } from "@earendil-works/pi-roam/v1/server";
 import { type PagePerson, type TestServer, within } from "@earendil-works/pi-roam/v1/testing";
@@ -16,6 +16,39 @@ import type { AccountId } from "../plugins/connections/activity.ts";
 import { type ConnectionsId, ConnectionsKind, Mine, type SignInMethod } from "../plugins/connections/contract.ts";
 import type { ServiceId } from "../plugins/connections/services.ts";
 import { CLIENT, clientFile, type FakeGoogle } from "./fake-google.ts";
+
+type Working = Extract<Attempt, { status: "working" }>;
+
+/** Answers what a sign-in asks until it is over: nothing when Pi kept the account by itself, or why it didn't. */
+export async function follow(
+	attempt: string,
+	answer: (step: Working) => Promise<unknown>,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<string | undefined> {
+	const sign = await ctx.get(CredentialSignIn, {});
+	const { signIn } = await ctx.get(Mine, {});
+	await until(sign.attempt, (one) => one?.attempt === attempt, within("the sign-in", ctx));
+	const seen = new Set<string>();
+	for (;;) {
+		const step = await until(
+			sign.attempt,
+			(one) =>
+				one?.attempt !== attempt ||
+				one.status !== "working" ||
+				(one.prompt !== null && !seen.has(one.prompt.prompt)),
+			within("the sign-in's next step", ctx),
+		);
+		if (step?.attempt !== attempt || step.status !== "working") break;
+		seen.add(step.prompt!.prompt);
+		await answer(step);
+	}
+	const over = await until(
+		signIn,
+		(one) => one?.id !== attempt || one.status !== "working",
+		within("the sign-in's end", ctx),
+	);
+	return over?.id === attempt && over.status === "failed" ? (over.why ?? "unfinished") : undefined;
+}
 
 /** Whose sign-in: into the shared list of the place, or `mine`, among the person's own. */
 export type On = { readonly who?: PagePerson; readonly mine?: boolean; readonly account?: AccountId };
@@ -65,35 +98,28 @@ export function connecting(now: () => Setup) {
 			const held = mine ? await ctx.get(Mine, {}) : await edit(ctx);
 			const sign = await ctx.get(CredentialSignIn, {});
 			const attempt = await held.startSignIn({ service, method, ...(account ? { account } : {}) }, ctx);
-			const seen = new Set<string>();
-			for (;;) {
-				const step = (await until(
-					sign.attempt,
-					(one) =>
-						one?.attempt === attempt &&
-						(one.status !== "working" || (one.prompt !== null && !seen.has(one.prompt.prompt))),
-					within("the sign-in's next step", ctx),
-				))!;
-				if (step.status === "done") {
-					await held.signIn({ attempt }, ctx);
-					return undefined;
-				}
-				if (step.status !== "working") return JSON.stringify(step);
-				const prompt = step.prompt!;
-				seen.add(prompt.prompt);
-				asked.push(prompt.type);
-				if (prompt.type === "secret") await sign.answer({ prompt: prompt.prompt, value: clientFile(secret) }, ctx);
-				else {
-					const found = JSON.stringify(step).match(/https:\/\/accounts\.google\.com[^"\\]+/);
-					assert.ok(found, "the address to open");
-					const page = await now().google.allow(found[0], state);
-					if (state !== undefined) {
-						assert.equal(page.status, 404, "a return that isn't this sign-in's");
-						await sign.cancel({ attempt }, ctx);
-						return "stray";
+			let stray = false;
+			const why = await follow(
+				attempt,
+				async (step) => {
+					const prompt = step.prompt!;
+					asked.push(prompt.type);
+					if (prompt.type === "secret")
+						await sign.answer({ prompt: prompt.prompt, value: clientFile(secret) }, ctx);
+					else {
+						const found = JSON.stringify(step).match(/https:\/\/accounts\.google\.com[^"\\]+/);
+						assert.ok(found, "the address to open");
+						const page = await now().google.allow(found[0], state);
+						if (state !== undefined) {
+							assert.equal(page.status, 404, "a return that isn't this sign-in's");
+							await sign.cancel({ attempt }, ctx);
+							stray = true;
+						}
 					}
-				}
-			}
+				},
+				ctx,
+			);
+			return stray ? "stray" : why;
 		});
 		return { asked, failure };
 	}

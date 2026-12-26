@@ -17,6 +17,8 @@ A connection is **personal** unless you choose otherwise.
 
 You can share a personal account later, with a confirmation of its own, and take it back. Taking it back ends the others' use at once. When a person is removed from Pi, their personal sign-ins are deleted.
 
+Pi finishes a sign-in by itself, also when the page it was started on is closed or reloaded meanwhile. Then you are on the page the account belongs to: your own connections, or those of the place you share it with.
+
 A service can have several accounts, each with its own sign-in, rules and activity. One is the default. Agents see the accounts they may use by address. Without a name they read from the default; for drafts and sending they must name the account, and the question to you shows it.
 
 A chat in a shared place is open to the people there. For personal accounts it has to be private: when you ask for one there, the chat shows a button that opens **Share**, where **Private** is. In a Pi with only one person nothing has to be turned on.
@@ -46,6 +48,7 @@ Press **Add a service** and search, or give the address of an MCP server. Pi loo
 - The search goes to [integrations.sh](https://integrations.sh), a public directory. Pi asks it only while someone searches or looks at a result, keeps no copy, and doesn't check its entries.
 - Pi connects over https to public addresses only. It refuses private networks, also when a public name points there, and redirects to another host.
 - Sign-in: none, on the service's own page where Pi can register itself, or with a key. Keys and sign-ins are kept in Pi's Secrets and go to that server alone.
+- An added service doesn't tell Pi whose account it is. When it is connected already, Pi asks whether to renew that account or to add another one.
 - Logos come with the plugin, so nobody learns which services you use. A service gets one by its server's domain, never by its name alone; one without a logo here shows its first letter. The logos and names belong to their owners.
 - Not supported yet: services that need an app you register yourself, and services with only an API (OpenAPI, GraphQL) or a command line tool.
 - Names, descriptions and answers of an added service are text by others. Agents are told to treat them as data.

@@ -3,6 +3,7 @@ import { Button, Collapsible, IconButton } from "@earendil-works/elanor-react";
 import type { PersonId } from "@earendil-works/pi-roam/v1";
 import {
 	AddIcon,
+	CheckIcon,
 	ConfirmSheet,
 	ErrorLine,
 	ExpandMoreIcon,
@@ -16,8 +17,8 @@ import {
 	useMe,
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
-import { useState } from "react";
-import type { Line } from "../activity.ts";
+import { useEffect, useRef, useState } from "react";
+import type { AccountId, Line } from "../activity.ts";
 import type { Connection } from "../contract.ts";
 import { Mine } from "../contract.ts";
 import { messages } from "../messages.ts";
@@ -39,6 +40,7 @@ export function ServicePage({
 	accounts,
 	activity,
 	connecting,
+	landed,
 	manage,
 	onAnother,
 	onBack,
@@ -53,6 +55,8 @@ export function ServicePage({
 	readonly accounts: readonly Connection[];
 	readonly activity: readonly Line[] | undefined;
 	readonly connecting: Connecting;
+	/** The account a sign-in just brought. */
+	readonly landed: AccountId | undefined;
 	/** `undefined` where the person may only look. */
 	readonly manage: Manage | undefined;
 	readonly onAnother: () => void;
@@ -91,7 +95,9 @@ export function ServicePage({
 					{accounts.map((one) => (
 						<AccountRow
 							connecting={connecting}
-							key={one.account}
+							// Opened anew for the one just connected.
+							key={`${one.account} ${one.account === landed}`}
+							landed={one.account === landed}
 							manage={manage}
 							one={one}
 							onSending={() => onSending(one)}
@@ -102,7 +108,7 @@ export function ServicePage({
 							title={title}
 						/>
 					))}
-					{manage ? (
+					{manage && accounts[0]?.added?.signIn !== "none" ? (
 						<li className={styles.item}>
 							<button className={styles.row} onClick={onAnother} type="button">
 								<span className={styles.initial}>
@@ -163,6 +169,7 @@ function useSummary() {
 
 function AccountRow({
 	connecting,
+	landed,
 	manage,
 	one,
 	onSending,
@@ -173,6 +180,7 @@ function AccountRow({
 	title,
 }: {
 	readonly connecting: Connecting;
+	readonly landed: boolean;
 	readonly manage: Manage | undefined;
 	readonly one: Connection;
 	readonly onSending: () => void;
@@ -195,8 +203,17 @@ function AccountRow({
 	const mine = me?.kind === "person" && me.person === (by as PersonId);
 	const known = builtIn(service);
 	const { by: provider } = words(service, added);
+	const row = useRef<HTMLLIElement>(null);
+	useEffect(() => {
+		if (landed) row.current?.scrollIntoView({ block: "nearest" });
+	}, [landed]);
 	return (
-		<Collapsible.Root className={styles.item} data-account={label} defaultOpen={standard} render={<li />}>
+		<Collapsible.Root
+			className={styles.item}
+			data-account={label}
+			defaultOpen={standard || landed}
+			render={<li ref={row} />}
+		>
 			<div className={styles.account}>
 				<Collapsible.Trigger className={styles.row}>
 					<span aria-hidden="true" className={styles.initial}>
@@ -261,10 +278,16 @@ function AccountRow({
 				) : null}
 			</div>
 			{action.error ? <ErrorLine text={action.error} /> : null}
+			{landed && !trouble ? (
+				<output className={styles.landed}>
+					<CheckIcon /> {t("connected")}
+				</output>
+			) : null}
 			<Progress
 				by={provider}
 				connecting={connecting}
 				is={(wanted) => wanted.account === account}
+				onAgain={trouble ? undefined : connecting.problem?.sending ? onSending : onSignIn}
 				onSetup={onSignIn}
 			/>
 			{trouble && connecting.now?.account !== account ? (

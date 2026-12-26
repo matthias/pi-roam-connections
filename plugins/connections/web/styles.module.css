@@ -668,3 +668,32 @@ img[data-logo] {
 	font: var(--semantic-typography-ui-primary);
 	overflow-wrap: anywhere;
 }
+
+.landed {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 0 16px 12px 60px;
+	color: var(--semantic-color-text-positive);
+	font: var(--semantic-typography-ui-secondary);
+}
+.landed > svg {
+	inline-size: 16px;
+	block-size: 16px;
+}
+@container (max-width: 480px) {
+	.landed {
+		padding-inline-start: 16px;
+	}
+}
+
+.news {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 14px;
+	padding: 12px 16px;
+	border-radius: var(--semantic-dimension-radius-large, 12px);
+	background: var(--semantic-color-background-fill-secondary);
+}

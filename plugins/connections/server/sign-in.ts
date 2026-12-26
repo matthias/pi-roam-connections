@@ -36,8 +36,10 @@ async function signInAdded(
 export interface Wanted {
 	readonly service: ServiceId;
 	readonly person: PersonId;
-	/** The account to sign in to again; none: another one. */
+	/** The account to sign in to again; none: a new one. */
 	readonly account?: AccountId;
+	/** The service of a new account, when it isn't built in. */
+	readonly added?: Added;
 }
 /** What a finished sign-in brings. `brought`: with a client of the person's own. */
 export interface SignedIn {
@@ -70,7 +72,7 @@ export const connectSignIn = (
 			({ wanted, credential, brought }) satisfies SignedIn as unknown as JsonValue;
 		const service = builtIn(wanted.service);
 		if (!service) {
-			const added = wanted.account && (await addedOf(wanted.account, ctx));
+			const added = wanted.added ?? (wanted.account && (await addedOf(wanted.account, ctx)));
 			if (!added) throw new SignInProblem("unfinished");
 			return done(await signInAdded(added, interaction));
 		}

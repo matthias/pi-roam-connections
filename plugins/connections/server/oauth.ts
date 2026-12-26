@@ -12,6 +12,7 @@ import {
 import { type CredentialInteraction, returnPageHtml } from "@earendil-works/pi-roam/v1/server/auth";
 import { SignInProblem } from "./google.ts";
 import { publicFetch } from "./net.ts";
+import { RECEIVED } from "./return-page.ts";
 
 /** Pi's own description of itself, for services that read one instead of registering it. */
 const DOCUMENTS: McpClientMetadataDocuments = {
@@ -44,7 +45,7 @@ export async function signInAtService(
 	const client = { serverUrl: url, store, settings: {}, ...PI_CLIENT };
 	const { callback, redirectUrl } = await listenForLoopbackSignIn({
 		...client,
-		renderPage: ({ ok }) => returnPageHtml(ok ? "received" : "failed"),
+		renderPage: ({ ok }) => (ok ? RECEIVED : returnPageHtml("failed")),
 	});
 	try {
 		const options = { ...client, redirectUrl, signal, fetch: publicFetch };

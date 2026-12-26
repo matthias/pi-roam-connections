@@ -8,6 +8,7 @@ import { isRecord } from "../json.ts";
 import type { SignInProblemKey } from "../problems.ts";
 import { type BuiltInId, SERVICES } from "../services.ts";
 import type { Credential, Provider, Sending } from "./providers.ts";
+import { RECEIVED } from "./return-page.ts";
 
 const AUTHORIZE = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -136,7 +137,7 @@ async function listen(state: string) {
 		const ours = url.pathname === "/callback" && url.searchParams.get("state") === state;
 		const good = ours && url.searchParams.has("code");
 		response.writeHead(ours ? 200 : 404, { "Content-Type": "text/html; charset=utf-8", Connection: "close" });
-		response.end(returnPageHtml(good ? "received" : "failed"));
+		response.end(good ? RECEIVED : returnPageHtml("failed"));
 		if (ours) back.resolve(url);
 	});
 	await new Promise<void>((resolve, reject) => {
