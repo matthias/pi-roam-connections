@@ -1,0 +1,253 @@
+// The first page: what is connected, whose it is, and what could be added.
+import { Button } from "@earendil-works/elanor-react";
+import {
+	ChevronRightIcon,
+	GroupIcon,
+	LockIcon,
+	SearchField,
+	useLinks,
+	useMessages,
+} from "@earendil-works/pi-roam/v1/web";
+import { MeModalRoute, meRoute } from "@earendil-works/pi-roam/v1/web/chrome";
+import { useModalRouteHref } from "@earendil-works/pi-roam/v1/web/kit";
+import { FEATURED } from "../added.ts";
+import type { Connection } from "../contract.ts";
+import { messages } from "../messages.ts";
+import { SERVICE_IDS, type ServiceId } from "../services.ts";
+import { featuredLine, Tile, Titled, useServiceWords } from "./parts.tsx";
+import type { Place } from "./places.ts";
+import styles from "./styles.module.css";
+
+export const SECTION = "connections";
+
+/** The accounts of each service together, in the order they came. */
+export function byService(connections: readonly Connection[]): readonly (readonly Connection[])[] {
+	const found = new Map<ServiceId, Connection[]>();
+	for (const one of connections) found.set(one.service, [...(found.get(one.service) ?? []), one]);
+	return [...found.values()];
+}
+/** What is wrong with an account, as a text's name. */
+export const troubleOf = ({ added, status }: Connection) =>
+	status === "again"
+		? ("lapsed" as const)
+		: status === "failed"
+			? ("cantReach" as const)
+			: status === "unclaimed"
+				? ("isOff" as const)
+				: status === "off" && added?.signIn !== "none"
+					? ("notSignedIn" as const)
+					: undefined;
+
+export function Overview({
+	connections,
+	onAdd,
+	onConnect,
+	onLook,
+	onOpen,
+	onSignIn,
+	place,
+	places,
+	problem,
+	readOnly,
+}: {
+	/** The person's own, or the place's. */
+	readonly connections: readonly Connection[];
+	/** The place these are shared with, `undefined` on the person's own page. */
+	readonly place: string | undefined;
+	readonly places: readonly Place[] | undefined;
+	readonly readOnly: boolean;
+	readonly onAdd: (words: string) => void;
+	readonly onConnect: (service: ServiceId) => void;
+	readonly onLook: (one: (typeof FEATURED)[number]) => void;
+	readonly onOpen: (service: ServiceId) => void;
+	readonly onSignIn: (one: Connection) => void;
+	readonly problem: React.ReactNode;
+}) {
+	const { t } = useMessages(messages);
+	const words = useServiceWords();
+	const links = useLinks();
+	const own = byService(connections);
+	const shared = place === undefined ? (places ?? []).filter((one) => one.connections.length > 0) : [];
+	const has = (url: string) => connections.some(({ added }) => added?.url === url);
+	const rows = own.map((accounts) => {
+		const [first] = accounts as [Connection];
+		const { title } = words(first.service, first.added);
+		const lapsed = accounts.find((one) => troubleOf(one) !== undefined);
+		const trouble = lapsed && troubleOf(lapsed);
+		return (
+			<li className={styles.item} data-service={first.service} key={first.service}>
+				<button className={styles.row} onClick={() => onOpen(first.service)} type="button">
+					<Tile name={title} service={first.service} url={first.added?.url} />
+					<span className={styles.words}>
+						<span>{title}</span>
+						{trouble ? (
+							<span className={styles.warning}>{t(trouble)}</span>
+						) : (
+							<Addresses accounts={accounts} title={title} />
+						)}
+					</span>
+					{accounts.length > 1 ? <span className={styles.count}>{t("accounts", accounts.length)}</span> : null}
+					{lapsed && !readOnly ? <span className={styles.room} /> : null}
+					<ChevronRightIcon />
+				</button>
+				{lapsed && !readOnly ? (
+					<span className={styles.over}>
+						<Button hierarchy="secondary" onClick={() => onSignIn(lapsed)}>
+							{t(lapsed.status === "failed" ? "retry" : "signInAgain")}
+						</Button>
+					</span>
+				) : null}
+			</li>
+		);
+	});
+	return (
+		<div className={styles.page}>
+			{readOnly ? null : (
+				<SearchField
+					autoFocus={false}
+					clearLabel={t("clearSearch")}
+					onChange={onAdd}
+					placeholder={t("findPlaceholder")}
+					value=""
+				/>
+			)}
+			{problem}
+			{rows.length > 0 ? (
+				<Titled
+					icon={place === undefined ? <LockIcon /> : <GroupIcon />}
+					quiet={t(place === undefined ? "onlyYouLine" : "withTeamLine")}
+					title={t(place === undefined ? "onlyYou" : "withTeam")}
+				>
+					<ul className={styles.box}>{rows}</ul>
+				</Titled>
+			) : null}
+			{shared.length > 0 ? (
+				<Titled icon={<GroupIcon />} quiet={t("withTeamLine")} title={t("withTeam")}>
+					<ul className={styles.box}>
+						{shared.flatMap(({ connections: there, name, thing, workspace }) =>
+							byService(there).map((accounts) => {
+								const [first] = accounts as [Connection];
+								const { title } = words(first.service, first.added);
+								const trouble = accounts.map(troubleOf).find(Boolean);
+								return (
+									<li className={styles.item} key={`${thing} ${first.service}`}>
+										<a
+											className={styles.row}
+											href={links.href({ kind: "thing", workspace, thing: thing! }, { kind: "settings" })}
+										>
+											<Tile name={title} service={first.service} url={first.added?.url} />
+											<span className={styles.words}>
+												<span>{title}</span>
+												{trouble ? (
+													<span className={styles.warning}>{t(trouble)}</span>
+												) : (
+													<Addresses accounts={accounts} title={title} />
+												)}
+											</span>
+											<span className={styles.count}>{t("inPlace", name)}</span>
+											<ChevronRightIcon />
+										</a>
+									</li>
+								);
+							}),
+						)}
+					</ul>
+				</Titled>
+			) : null}
+			{rows.length === 0 && shared.length === 0 && !readOnly ? (
+				<p className={styles.quiet}>{t("friendly")}</p>
+			) : null}
+			{readOnly ? null : (
+				<Titled
+					end={
+						<button className={styles.linkButton} onClick={() => onAdd("")} type="button">
+							{t("browseAll")}
+						</button>
+					}
+					title={t("addHeading")}
+				>
+					<ul className={styles.two}>
+						{SERVICE_IDS.filter((service) => !connections.some((one) => one.service === service)).map(
+							(service) => (
+								<Offered
+									key={service}
+									onConnect={() => onConnect(service)}
+									service={service}
+									{...words(service)}
+								/>
+							),
+						)}
+						{FEATURED.filter(({ url }) => !has(url)).map((one) => (
+							<Offered
+								key={one.url}
+								line={t(featuredLine(one.name))}
+								onConnect={() => onLook(one)}
+								service=""
+								title={one.name}
+								url={one.url}
+							/>
+						))}
+					</ul>
+				</Titled>
+			)}
+			{place === undefined ? (
+				shared.length === 0 ? (
+					<p className={styles.quiet}>{t("toShared")}</p>
+				) : null
+			) : (
+				<ToMine />
+			)}
+		</div>
+	);
+}
+
+/** The way from a place's connections to one's own. */
+export function ToMine() {
+	const { t } = useMessages(messages);
+	const modalHref = useModalRouteHref();
+	return (
+		<a className={styles.pointer} href={modalHref(MeModalRoute, meRoute.format({ kind: "section", name: SECTION }))}>
+			<LockIcon />
+			<span className={styles.words}>
+				<span>{t("toMine")}</span>
+				<span className={styles.quiet}>{t("toMineLine")}</span>
+			</span>
+			<ChevronRightIcon />
+		</a>
+	);
+}
+
+/** An added service's accounts have names Pi gave them: one alone says nothing its title doesn't. */
+function Addresses({ accounts, title }: { readonly accounts: readonly Connection[]; readonly title: string }) {
+	const { t } = useMessages(messages);
+	const names = accounts.map(({ name }) => name).filter((name) => name !== "" && name !== title);
+	return <span className={styles.address}>{names.length > 0 ? names.join(", ") : t("connected")}</span>;
+}
+
+function Offered({
+	line,
+	onConnect,
+	service,
+	title,
+	url,
+}: {
+	readonly line: string;
+	readonly onConnect: () => void;
+	readonly service: ServiceId;
+	readonly title: string;
+	readonly url?: string;
+}) {
+	const { t } = useMessages(messages);
+	return (
+		<li className={styles.offered}>
+			<Tile name={title} service={service} url={url} />
+			<span className={styles.words}>
+				<span>{title}</span>
+				<span className={styles.quiet}>{line}</span>
+			</span>
+			<Button aria-label={t("connectName", title)} hierarchy="secondary" onClick={onConnect}>
+				{t("connect")}
+			</Button>
+		</li>
+	);
+}

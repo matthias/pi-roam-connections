@@ -1,0 +1,117 @@
+// Adding a service: what a person sees before they connect it.
+import assert from "node:assert/strict";
+import { it } from "node:test";
+import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
+import { waitFor } from "@testing-library/dom";
+import { useState } from "react";
+import { type Added, BEARER, type Found, type Offer } from "../added.ts";
+import { AddPage, useLook } from "../web/add.tsx";
+import { ConnectPage } from "../web/connect.tsx";
+import type { Manage } from "../web/places.ts";
+import type { Connecting } from "../web/use-connect.ts";
+
+const URL_ = "https://key.example.com/mcp";
+const FOUND: Found = {
+	name: "<b>Gmail</b>",
+	about: "![x](https://tracker.example/p.png)",
+	domain: "nice.example",
+	url: URL_,
+	header: BEARER,
+	keyed: true,
+};
+const offer = (more: Partial<Offer["added"]> = {}, unfit: Offer["unfit"] = ""): Offer => ({
+	added: {
+		service: "added-1",
+		title: FOUND.name,
+		url: URL_,
+		from: FOUND.domain,
+		signIn: "key",
+		header: BEARER,
+		...more,
+	},
+	unfit,
+});
+
+async function pages(answers: { found?: Found[]; offer?: Offer }) {
+	const page = await componentPage({ as: "editor" });
+	const started: unknown[][] = [];
+	const searched: string[] = [];
+	const manage = {
+		search: async ({ words }: { words: string }) => {
+			searched.push(words);
+			if (!answers.found) throw new Error("down");
+			return answers.found;
+		},
+		look: async () => answers.offer,
+	} as unknown as Manage;
+	const connecting = { now: undefined, problem: undefined } as unknown as Connecting;
+	const Shown = () => {
+		const [words, setWords] = useState("");
+		const [added, setAdded] = useState<Added>();
+		const looking = useLook(manage, setAdded);
+		if (added)
+			return (
+				<ConnectPage
+					added={added}
+					connecting={connecting}
+					onBack={() => {}}
+					onConnect={(at, key) => started.push([at.kind, key])}
+					onSetup={() => {}}
+					places={[]}
+					service={added.service}
+					start={undefined}
+				/>
+			);
+		return (
+			<AddPage
+				looking={looking}
+				manage={manage}
+				onBack={() => {}}
+				onConnect={() => {}}
+				onWords={setWords}
+				words={words}
+			/>
+		);
+	};
+	page.render(<Shown />);
+	return { screen: page.screen, user: page.user, started, searched };
+}
+
+it("shows the server's real address and where the entry comes from, then hands the key on", async () => {
+	const { screen, searched, started, user } = await pages({
+		found: [FOUND, { ...FOUND, name: "Only an API", domain: "api.example", url: "" }],
+		offer: offer(),
+	});
+	await user.type(await screen.findByPlaceholderText("Find a service, such as Notion"), "mail");
+	const connect = await screen.findByRole("button", { name: "Connect <b>Gmail</b>" });
+	assert.deepEqual(searched, ["mail"], "not at every letter");
+	screen.getByText("key.example.com");
+	screen.getByText("Only an API");
+	assert.equal(screen.queryByRole("button", { name: /Only an API/ }), null);
+	assert.equal(document.querySelector('img[src*="tracker"]'), null);
+	await user.click(connect);
+	await screen.findByText("integrations.sh, as nice.example");
+	screen.getByText("key.example.com");
+	assert.equal(screen.getByRole("radio", { name: /Only me/ }).getAttribute("aria-checked"), "true");
+	const go = screen.getByRole("button", { name: "Connect" }) as HTMLButtonElement;
+	assert.equal(go.disabled, true, "not without the key");
+	const field = screen.getByLabelText("Key") as HTMLInputElement;
+	assert.equal(field.type, "password");
+	await user.type(field, "test-key");
+	assert.deepEqual(started, [], "nothing before the press");
+	await user.click(go);
+	await waitFor(() => assert.deepEqual(started, [["mine", "test-key"]]));
+	assert.equal(field.value, "");
+	await user.click(screen.getByRole("radio", { name: /Share with the team/ }));
+	assert.equal(go.disabled, true, "no place to share it with");
+});
+
+it("says why a service can't be added, and when the directory is down", async () => {
+	const { screen, user } = await pages({ offer: offer({ from: "" }, "ownApp") });
+	await user.type(await screen.findByPlaceholderText("Find a service, such as Notion"), "mail");
+	await screen.findByText(/directory can't be reached/);
+	await user.click(screen.getByRole("button", { name: "Add by address" }));
+	await user.type(screen.getByRole("textbox", { name: "Address of the MCP server" }), "key.example.com");
+	await user.click(screen.getByRole("button", { name: "Continue" }));
+	await screen.findByText(/apps in that you register there yourself/);
+});

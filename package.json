@@ -1,0 +1,38 @@
+{
+	"name": "@wizards/pi-roam-connections",
+	"version": "0.1.0",
+	"description": "Connects services such as Gmail and Google Drive, so Pi's agents can work with your mail and files.",
+	"keywords": [
+		"pi-roam-plugin"
+	],
+	"license": "MIT",
+	"type": "module",
+	"exports": {
+		"./contract": "./plugins/connections/contract.ts",
+		"./requests": "./plugins/connections/requests.ts"
+	},
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.12.0"
+	},
+	"devDependencies": {
+		"@earendil-works/pi-roam": "1.12.0",
+		"@biomejs/biome": "2.3.5",
+		"@testing-library/dom": "10.4.2",
+		"@types/node": "22.19.19",
+		"typescript": "7.1.1-rc"
+	},
+	"scripts": {
+		"format": "biome check --write .",
+		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
+		"test": "scripts/t.sh test/*.test.ts",
+		"test:page": "scripts/t.sh test/*.test.tsx plugins/connections/test/*.test.tsx"
+	},
+	"chord": {
+		"plugins": [
+			"plugins/*"
+		]
+	}
+}

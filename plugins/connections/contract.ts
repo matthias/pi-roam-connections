@@ -1,0 +1,264 @@
+// The connections kind: one thing that holds the sign-ins to the services, and carries the agents' calls to them.
+import {
+	admin,
+	arr,
+	bool,
+	editor,
+	type IdOf,
+	type JsonValue,
+	lit,
+	map,
+	method,
+	nul,
+	obj,
+	oneOf,
+	opt,
+	PersonId,
+	type RequestId,
+	type Schema,
+	Server,
+	type SessionId,
+	type Static,
+	str,
+	union,
+	unknown,
+	viewer,
+	WorkspaceId,
+} from "@earendil-works/pi-roam/v1";
+import { AttemptId, flowOf } from "@earendil-works/pi-roam/v1/auth";
+import { AccountId, CallId, Line, Who } from "./activity.ts";
+import { Added, Found, Offer } from "./added.ts";
+import { Mail } from "./mail.ts";
+import { messages } from "./messages.ts";
+import { connectionsPlugin } from "./plugin.ts";
+import { Rule, ToolRule, WorkingKind } from "./rules.ts";
+import { ProviderId, ServiceId } from "./services.ts";
+
+const Json = unknown() as Schema<JsonValue>;
+
+export const ServiceTool = obj({
+	name: str(),
+	description: str(),
+	inputSchema: map(Json),
+	/** Whether it only reads: for an added service, its server's word. */
+	reads: bool(),
+	/** A mark of all the server says of the tool, `""` for a built-in service's. */
+	mark: str(),
+});
+export type ServiceTool = Static<typeof ServiceTool>;
+
+/** One account of a service, as those who may see it get it. */
+export const Connection = obj({
+	account: AccountId,
+	service: ServiceId,
+	/** The signed-in person's address, or the name Pi gave an account whose service says none. `""` while unknown. */
+	name: str(),
+	/** Whose it is alone, `""` for one shared with its place. */
+	owner: str<PersonId | "">(),
+	/** Who signed in, `""` when that isn't known. */
+	by: str<PersonId | "">(),
+	/** The one used for reading when nobody says which. */
+	standard: bool(),
+	/** `again`: the service no longer takes the sign-in. `unclaimed`: off until whoever signed in does so again. */
+	status: oneOf("off", "connecting", "connected", "again", "failed", "unclaimed"),
+	/** The service's own words when it failed, `""` for none. Never what it answered to a sign-in. */
+	problem: str(),
+	tools: arr(ServiceTool),
+	/** What agents may do. What isn't named is refused. */
+	rules: map(Rule),
+	/** Rules for an added service's tools; a person is asked before each call of a tool without one. */
+	toolRules: map(ToolRule),
+	/** The service, when a person added it. */
+	added: opt(Added),
+	/** Whether the service lets Pi send. */
+	sends: opt(bool()),
+});
+export type Connection = Static<typeof Connection>;
+
+export const Answers = obj({ inputResponses: map(map(unknown())), requestState: opt(str()) });
+export type Answers = Static<typeof Answers>;
+
+const Complete = obj({ kind: lit("complete"), result: map(unknown()) });
+const INPUT = {
+	kind: lit("input"),
+	requests: map(obj({ method: str(), params: unknown() })),
+	requestState: opt(str()),
+};
+/** What the service made of a call. */
+export const ServiceRound = union([Complete, obj(INPUT)]);
+export type ServiceRound = Static<typeof ServiceRound>;
+/**
+ * How far a call got. `ask`: a person has to allow it with a `ConsentRequest` for `line`; the same call then goes again
+ * with `line` and that request as `approval`. `input`: the service asks something; the same call goes again with `line`
+ * and the `answers`, or without them when nobody answered. `refused`: nothing was done; `others`: a personal account is
+ * for chats its owner is alone in; `account`: only reading goes to the default account, anything else names one.
+ * `unclear`: nobody knows whether the mail went out; never send it again without a person. For a mail, `ask` has it as
+ * it will go out: it belongs into the `ConsentRequest`.
+ */
+export const CallRound = union([
+	Complete,
+	obj({ ...INPUT, line: CallId }),
+	obj({ kind: lit("ask"), line: CallId, mail: opt(Mail) }),
+	obj({
+		kind: lit("refused"),
+		why: oneOf("rule", "declined", "unanswered", "others", "account", "changed"),
+	}),
+	obj({ kind: lit("unclear") }),
+]);
+export type CallRound = Static<typeof CallRound>;
+
+const CALL = {
+	service: ServiceId,
+	/** Left out: the default one. */
+	account: opt(AccountId),
+	/** Nobody named `account`: it is the default one. */
+	byDefault: opt(bool()),
+	tool: str({ min: 1, max: 200 }),
+	arguments: map(unknown()),
+	answers: opt(Answers),
+	line: opt(CallId),
+	approval: opt(str<RequestId>()),
+	/** The request the service's own question was answered in. */
+	answeredIn: opt(str<RequestId>()),
+	/**
+	 * Who wrote in the calling session, by its worker's word: persons, and other sessions (`fromSession`). Anyone but the
+	 * owner keeps a personal account out.
+	 */
+	authors: opt(arr(str())),
+};
+export const CallArgs = obj(CALL);
+export type CallArgs = Static<typeof CallArgs>;
+
+/** Who calls, as the log keeps it. `limits`: rules of the caller's own, which can only narrow the connection's. */
+export const Caller = obj({ who: Who, id: str(), session: str(), limits: opt(map(Rule)) });
+export type Caller = Static<typeof Caller>;
+
+/** `client` asks for the provider's client even when Pi has one, and keeps the new one. `key` asks for an added service's key. `send` also asks to send. */
+export const SignInMethod = oneOf("page", "client", "key", "send");
+export type SignInMethod = Static<typeof SignInMethod>;
+
+const SESSION = "session:";
+/** An author that is another session's agent. */
+export const fromSession = (session: string) => `${SESSION}${session}`;
+export const sessionIn = (author: string): SessionId | undefined =>
+	author.startsWith(SESSION) ? (author.slice(SESSION.length) as SessionId) : undefined;
+
+/** What someone who manages accounts can do, their own and a place's alike. */
+const MANAGE = {
+	/** Allow is for tools the server says only read, as they are now. */
+	setToolRule: method(obj({ account: AccountId, tools: arr(str(), { max: 1000 }), rule: Rule }), nul()),
+	/** Asks the directory, which sees the words. Fails when it can't be reached. */
+	search: method(obj({ words: str({ min: 1, max: 100 }) }), arr(Found)),
+	/** Asks the server itself what signing in to it takes. */
+	look: method(obj({ url: str({ max: 2000 }), found: opt(Found) }), Offer),
+	/** Adds a service, not signed in yet. */
+	add: method(Added, AccountId),
+	setRule: method(obj({ account: AccountId, kind: WorkingKind, rule: Rule }), nul()),
+	setStandard: method(obj({ account: AccountId }), nul()),
+	/** `account`: the one to sign in to again; left out, another one of a built-in service. */
+	startSignIn: method(obj({ service: ServiceId, account: opt(AccountId), method: SignInMethod }), AttemptId),
+	signIn: method(obj({ attempt: AttemptId }), AccountId),
+	/** Takes the account out, with its sign-in, rules and activity. */
+	disconnect: method(obj({ account: AccountId }), nul()),
+	reconnect: method(obj({ account: AccountId }), nul()),
+};
+/** What agents hold: the accounts they may use here, a place's and a person's own. */
+export const Accounts = connectionsPlugin.interface("accounts", {
+	version: 1,
+	state: {
+		connections: arr(Connection),
+		/** Someone who can open this chat has accounts of their own, shut out because they are not alone in it. */
+		shut: bool(),
+	},
+	methods: { call: method(CallArgs, CallRound) },
+	ticks: {
+		read: { label: messages.message("tickRead"), gives: ["connections"], atLeast: viewer },
+		use: { label: messages.message("tickUse"), for: "agents", gives: ["read", "shut", "call"], atLeast: viewer },
+	},
+});
+
+/** The accounts shared with a place. */
+export const ConnectionsKind = connectionsPlugin.thing("list", {
+	implements: Accounts,
+	version: 1,
+	make: { atLeast: { people: editor, agents: admin } },
+	state: {
+		/** The providers a sign-in goes straight to: Pi or this person has a client there. */
+		clients: arr(ProviderId),
+		/** The log, the newest line first. */
+		activity: arr(Line),
+	},
+	methods: {
+		...MANAGE,
+		/** Makes a shared account the caller's own again. Only whoever signed in can; the others' use ends at once. */
+		takeBack: method(obj({ account: AccountId }), nul()),
+	},
+	ticks: {
+		edit: {
+			label: messages.message("tickEdit"),
+			for: "people",
+			gives: [
+				"read",
+				"clients",
+				"activity",
+				"setToolRule",
+				"search",
+				"look",
+				"add",
+				"setRule",
+				"setStandard",
+				"startSignIn",
+				"signIn",
+				"disconnect",
+				"reconnect",
+				"takeBack",
+			],
+			atLeast: editor,
+		},
+	},
+});
+export type ConnectionsId = IdOf<typeof ConnectionsKind>;
+
+/** Everybody's own accounts: one thing in Pi, which gives a session's agents those of the one person in it. */
+export const PersonalKind = connectionsPlugin.thing("personal", {
+	implements: Accounts,
+	version: 1,
+	ticks: {},
+	seed: { name: "Personal connections", input: {} },
+});
+export type PersonalId = IdOf<typeof PersonalKind>;
+
+/** The signed-in person's own accounts, for them alone. */
+export const Mine = connectionsPlugin.remote("mine", {
+	version: 1,
+	params: {},
+	hostAddress: () => Server(),
+	admission: obj({ person: PersonId }),
+	state: {
+		/** What their sign-ins are for (`CredentialSignIn`). `""` while Pi makes it. */
+		thing: str<PersonalId | "">(),
+		connections: arr(Connection),
+		clients: arr(ProviderId),
+		activity: arr(Line),
+	},
+	methods: {
+		...MANAGE,
+		/** Gives an account to a place, to whose connections the person must have Edit. `everyone` is their yes to that. */
+		share: method(
+			obj({ account: AccountId, workspace: WorkspaceId, thing: str<ConnectionsId>(), everyone: lit(true) }),
+			nul(),
+		),
+	},
+});
+
+/**
+ * The way to a connected service for other plugins' server code: the same rules, questions and log as for an agent, and
+ * only for accounts shared with a place. The calling plugin checks first that whoever it acts for may use this connections thing.
+ */
+export const Calls = connectionsPlugin.local("calls", {
+	version: 1,
+	params: { connections: str<ConnectionsId>() },
+	members: { call: method(obj({ by: Caller, call: CallArgs }), CallRound) },
+});
+
+export const CONNECT_FLOW = flowOf(ConnectionsKind);

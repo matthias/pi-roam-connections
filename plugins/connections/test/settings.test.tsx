@@ -1,0 +1,119 @@
+// The connections page, opened in two windows of one person, here twice on one page.
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, it } from "node:test";
+import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
+import { useHeld } from "@earendil-works/pi-roam/v1/web";
+import { waitFor, within } from "@testing-library/dom";
+import { ConnectionsKind } from "../contract.ts";
+import { ConnectionsSettings } from "../web/settings.tsx";
+
+const FILE = JSON.stringify({ installed: { client_id: "a.apps.googleusercontent.com", client_secret: "s" } });
+
+function paste(field: HTMLElement, text: string) {
+	const clipboardData = new DataTransfer();
+	clipboardData.setData("text", text);
+	field.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+}
+
+/** The pages Connect opened, none of them real. */
+let opened: { closed: boolean; opener: unknown; location: { href: string }; close(): void }[];
+const realOpen = window.open;
+beforeEach(() => {
+	opened = [];
+});
+afterEach(() => {
+	window.open = realOpen;
+});
+
+async function windows() {
+	const page = await componentPage({ as: "editor" });
+	const open = () => {
+		const tab = {
+			closed: false,
+			opener: null,
+			location: { href: "" },
+			close() {
+				this.closed = true;
+			},
+		};
+		opened.push(tab);
+		return tab;
+	};
+	window.open = open as unknown as typeof window.open;
+	const thing = await page.make(ConnectionsKind, { name: "Connections" });
+	const Window = ({ name }: { readonly name: string }) => {
+		const hold = useHeld(ConnectionsKind.contract, { workspace: page.team, thing }, []);
+		const props =
+			hold.kind === "ready" ? { held: hold.held, readOnly: false, thing, workspace: page.team } : undefined;
+		return (
+			<section aria-label={name}>
+				{props ? (
+					<ConnectionsSettings {...(props as unknown as Parameters<typeof ConnectionsSettings>[0])} />
+				) : null}
+			</section>
+		);
+	};
+	page.render(
+		<>
+			<Window name="first" />
+			<Window name="second" />
+		</>,
+	);
+	const first = within(await page.screen.findByRole("region", { name: "first" }));
+	const second = within(await page.screen.findByRole("region", { name: "second" }));
+	await second.findByRole("button", { name: "Connect Gmail" });
+	return { page, first, second };
+}
+
+/** From the first page to Google's sign-in, for the person alone. */
+async function toGoogle({ page, first }: Pick<Awaited<ReturnType<typeof windows>>, "page" | "first">) {
+	await page.user.click(first.getByRole("button", { name: "Connect Gmail" }));
+	await first.findByText("Connect a Gmail account");
+	assert.equal(first.getByRole("radio", { name: /Only me/ }).getAttribute("aria-checked"), "true");
+	await page.user.click(first.getByRole("button", { name: "Continue to Google" }));
+}
+
+it("opens Google's page once the client's file is there, and only that window follows the sign-in", async () => {
+	const { first, page, second } = await windows();
+	await toGoogle({ page, first });
+	const sheet = within(await page.screen.findByRole("dialog"));
+	const go = sheet.getByRole("button", { name: "Continue to Google" }) as HTMLButtonElement;
+	const field = () => sheet.getByRole("textbox");
+	paste(field(), JSON.stringify({ web: {} }));
+	await sheet.findByText(/is for a website/);
+	assert.equal(go.disabled, true);
+	paste(field(), FILE);
+	await sheet.findByText("Client file read");
+	assert.equal(sheet.queryByText(/is for a website/), null);
+	assert.equal(opened.length, 0, "nothing opens before the press");
+	await page.user.click(go);
+
+	await waitFor(() => assert.match(opened[0]?.location.href ?? "", /^https:\/\/accounts\.google\.com\//));
+	assert.equal(opened.length, 1);
+	await first.findByText(/Go on in the Google window/);
+	assert.equal(second.queryByText(/Go on in/), null, "the other window doesn't take it up");
+	second.getByRole("button", { name: "Connect Gmail" });
+	await page.user.click(first.getByRole("button", { name: "Cancel" }));
+	await first.findByRole("button", { name: "Continue to Google" });
+	assert.equal(first.queryByRole("alert"), null, "cancelling isn't an error");
+});
+
+it("says why a sign-in didn't work, and clears it with the next try", async () => {
+	const { first, page } = await windows();
+	const connect = async () => {
+		const field = await page.screen.findByRole("textbox", { name: "or paste its contents" });
+		paste(field, FILE);
+		await page.user.click(await page.screen.findByRole("button", { name: "Continue to Google" }));
+		await first.findByRole("button", { name: "Page didn't load at the end?" });
+	};
+	await toGoogle({ page, first });
+	await connect();
+	await page.user.click(first.getByRole("button", { name: "Page didn't load at the end?" }));
+	await page.user.type(first.getByRole("textbox"), "https://example.com/");
+	await page.user.click(first.getByRole("button", { name: "Continue" }));
+	await first.findByText("That wasn't the address of the last page.");
+	await page.user.click(first.getByRole("button", { name: "Continue to Google" }));
+	await connect();
+	assert.equal(first.queryByText("That wasn't the address of the last page."), null);
+	await page.user.click(first.getByRole("button", { name: "Cancel" }));
+});
