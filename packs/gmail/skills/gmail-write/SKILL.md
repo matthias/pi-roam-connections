@@ -14,7 +14,7 @@ description: How to write mails and replies in the person's own tone, as drafts 
 ## The mail
 
 - The point first: what you want or what the answer is. Then the reasons, then one clear next step with a date.
-- One subject per mail. A subject line one finds again: "Angebot Website Müller Bau, Fassung 2".
+- One subject per mail. A subject line one finds again: "Offer for the Brook & Sons website, version 2".
 - Plain text in `body`: no Markdown signs. Use `htmlBody` only when the mail needs a list or a table.
 - `includeSignature` adds the signature set up in Gmail to a draft. Then don't write one yourself.
 - Check the recipients against the conversation. Never guess an address: search for one, or ask. Say it when you leave somebody out or add somebody.

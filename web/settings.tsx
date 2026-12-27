@@ -69,6 +69,9 @@ const shape: RouteShape<Page> = {
 		return [page.kind, page.service, ...(page.kind === "connect" && page.another ? ["another"] : [])];
 	},
 };
+/** Opens the person's own settings on a page of their connections, over what they look at. */
+export const openMine = (page: Page = OVERVIEW) =>
+	openModalRoute(MeModalRoute, [...meRoute.format({ kind: "section", name: SECTION }), ...shape.format(page)]);
 
 /** The section "Connections" in the person's own settings. */
 export function MyConnections({ onPiece, piece }: PreferenceSectionProps) {
@@ -250,7 +253,7 @@ function Pages({
 		// What is left behind doesn't offer to connect it again.
 		onPage(OVERVIEW);
 		if (thing && workspace) links.open({ kind: "thing", workspace, thing }, { kind: "settings" });
-		else openModalRoute(MeModalRoute, meRoute.format({ kind: "section", name: SECTION }));
+		else openMine();
 	};
 	const connecting = useConnect({
 		at,

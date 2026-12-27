@@ -55,7 +55,8 @@ function checked(given: Added, packs: ReadonlyMap<string, Pack>): Added {
 	if (isBuiltIn(href) || !isKeyHeader(header)) throw invalid("args", "connections: this can't be added");
 	return {
 		service: idOf(href),
-		title: plain(title, 80) || hostOf(href),
+		// A second account comes with the first one's name, which may be from before the pack had one.
+		title: packFor(packs, { url: href })?.title ?? (plain(title, 80) || hostOf(href)),
 		url: href,
 		from: plain(from, 200),
 		signIn,
