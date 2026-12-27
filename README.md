@@ -2,7 +2,7 @@
 
 Gmail, Google Drive, Calendar, Docs, Notion and other services for Pi's agents. Each account belongs to you alone unless you share it, and you decide what agents may do with it.
 
-<img src=".github/readme/connections.png" width="720" alt="The Connections page in Pi, with accounts only for you and accounts shared with the team">
+<img src=".github/readme/connections.png" width="720" alt="The Connections page in Pi, with accounts only for you, accounts shared with the team, and services to add">
 
 It needs [Pi Roam](https://pi.dev/roam) 1.11 or newer.
 
@@ -78,7 +78,7 @@ We haven't tried each of these. Some services only let in apps they know or that
 
 When you connect an account, Pi asks who may use it. It is **personal** unless you choose otherwise.
 
-<img src=".github/readme/connect.png" width="720" alt="Connecting a Gmail account: Only me, or Share with the team in a place you choose">
+<img src=".github/readme/connect.png" width="720" alt="Connecting a Gmail account: its address, then Only me or Share with the team">
 
 | | Personal: **Only me** | Shared: **Share with the team** |
 | --- | --- | --- |
