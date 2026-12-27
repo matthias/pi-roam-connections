@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Agents can still post on X after they have read something there. Until now, posting went away after the first search until X was connected again.
+
 ## [0.1.1] - 2026-12-27
 
 ### New

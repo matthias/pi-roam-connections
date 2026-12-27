@@ -354,12 +354,14 @@ export class AddedCalls {
 				throw new ToolChanged();
 			return { kind: "complete", result: await callRest(rest, added, opens, tool, args, signal) };
 		}
+		// The server doesn't know the pack's own actions: without them the list would lose them.
+		const own = rest ? restTools(rest) : [];
 		let held = this.#held.get(line);
 		if (answers) {
 			if (!held) throw new Error("The service no longer waits for this answer. Call the tool again.");
 			const { asked } = held;
 			for (const [key, given] of Object.entries(answers.inputResponses)) asked.get(key)?.answer(given);
-		} else held = this.#start(line, added, opens, tool, args, mark, listed);
+		} else held = this.#start(line, added, opens, tool, args, mark, (tools) => listed(withOwn(own, tools)));
 		return this.#round(line, held as Held, signal);
 	}
 

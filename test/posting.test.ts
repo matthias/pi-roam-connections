@@ -319,6 +319,32 @@ describe("posting, on a real server", () => {
 		assert.equal(web.hits.filter(({ path }) => path === "/rest/posts").length, 1);
 	});
 
+	it("still offers posting after the agent read something on X", async () => {
+		const { account: id, service } = await connect();
+		assert.equal(await signIn("send", { account: id, service }), undefined);
+		await account(({ sends, status }) => sends === true && status === "connected");
+		await as(async (ctx) =>
+			(await ctx.get(Mine, {})).setToolRule({ account: id, tools: ["search_posts"], rule: "allow" }, ctx),
+		);
+		const part = `mcp__x_${service.slice(-4)}`;
+		const session = await chat(
+			owner,
+			false,
+			`return await tools.${part}__search_posts({ account: "X" });`,
+			`return await tools.${part}__publish_post({ account: "X", text: "Hello" });`,
+		);
+		await says(owner, session);
+		await told(session, owner);
+		const { tools } = await account((one) => one.account === id);
+		assert.deepEqual(
+			tools.map(({ name }) => name),
+			[POST, "search_posts"],
+		);
+		await says(owner, session);
+		await yes(await askedOf(owner));
+		assert.match(await told(session, owner, 2), /42/);
+	});
+
 	it("never repeats a post nobody knows about, and posts from no shared account", async () => {
 		const { account: id, service } = await connect();
 		assert.equal(await signIn("send", { account: id, service }), undefined);
