@@ -143,7 +143,12 @@ function ActivityLine({
 					{session ? (
 						<>
 							{" · "}
-							<a href={links.href({ kind: "workspace", workspace: line.session as SessionId })}>{session}</a>
+							<a
+								className={styles.inText}
+								href={links.href({ kind: "workspace", workspace: line.session as SessionId })}
+							>
+								{session}
+							</a>
 						</>
 					) : null}
 					{why ? ` · ${why}` : null}

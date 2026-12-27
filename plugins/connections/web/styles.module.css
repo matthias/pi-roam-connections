@@ -400,6 +400,7 @@ img[data-logo] {
 .pointer:focus-visible,
 .advanced:focus-visible,
 .link:focus-visible,
+.inText:focus-visible,
 .textButton:focus-visible,
 .field:focus-visible {
 	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
