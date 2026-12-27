@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- A Notion account you connect is called "Notion", not "notion". One you connected before keeps its name until you remove it and connect it again.
+
 ## [0.1.0] - 2026-12-27
 
 ### New

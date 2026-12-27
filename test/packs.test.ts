@@ -75,6 +75,8 @@ describe("a pack", () => {
 		const folders = readdirSync(at, { withFileTypes: true }).filter((one) => one.isDirectory());
 		assert.equal(PACKS.length, folders.length);
 		for (const files of PACKS) {
+			// Without a title of its own a service is called what its folder is called.
+			assert.match(files["plugin.json"]!, /"title": /);
 			const { name } = readPack(files);
 			const there = readdirSync(at + name, { recursive: true, withFileTypes: true })
 				.filter((one) => one.isFile())
@@ -308,6 +310,7 @@ describe("Notion, on a real server", () => {
 	it("asks with the pack's words, shows the result in the chat, and keeps contents out of the log", async () => {
 		const one = await add();
 		assert.equal(one.pack?.name, "notion");
+		assert.deepEqual([one.name, one.added?.title], ["Notion", "Notion"]);
 		const session = await reading(create(partOf(one), one.name));
 		const { card } = await answer(await asked(), (yes) => yes);
 		assert.equal(card.heading.de, "Seiten in Notion anlegen");
@@ -326,6 +329,13 @@ describe("Notion, on a real server", () => {
 			until((await edit(ctx)).activity, (all) => all[0]?.outcome === "done", within("the log", ctx)),
 		);
 		assert.doesNotMatch(JSON.stringify(lines), /Müller|Offen|notion\.so/);
+	});
+
+	it("gives a new account the service's name, whatever the page called it", async () => {
+		const { added } = await as(owner, async (ctx) => (await edit(ctx)).look({ url: NOTION }, ctx));
+		await as(owner, async (ctx) => (await edit(ctx)).add({ ...added, title: "notion" }, ctx));
+		const one = await statusIs(added.service, "connected");
+		assert.deepEqual([one.name, one.added?.title], ["Notion", "Notion"]);
 	});
 
 	it("takes no yes to a call that was shown in other words", async () => {
