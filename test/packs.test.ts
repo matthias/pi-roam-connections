@@ -126,6 +126,10 @@ describe("a pack", () => {
 		assert.deepEqual(
 			[...packs].map(([host, { name }]) => [host, name]),
 			[
+				["api.figma.com", "figma"],
+				["pack figma", "figma"],
+				["api.githubcopilot.com", "github"],
+				["gitlab.com", "gitlab"],
 				["gmailmcp.googleapis.com", "gmail"],
 				["calendarmcp.googleapis.com", "google-calendar"],
 				["chatmcp.googleapis.com", "google-chat"],

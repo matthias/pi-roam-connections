@@ -142,6 +142,32 @@ export class FakeWeb {
 				const where = "https://api.x.com/.well-known/oauth-protected-resource/mcp";
 				return json({}, 401, { "www-authenticate": `Bearer resource_metadata="${where}"` });
 			}
+			case "api.githubcopilot.com": {
+				if (pathname.startsWith("/.well-known/oauth-protected-resource"))
+					return json({
+						resource: "https://api.githubcopilot.com/mcp/",
+						authorization_servers: ["https://github.com/login/oauth"],
+					});
+				if (pathname !== "/mcp/") return json({}, 404);
+				if (bearer === this.key) return this.#mcp(body, response, json);
+				const where = "https://api.githubcopilot.com/.well-known/oauth-protected-resource/mcp/";
+				return json({}, 401, { "www-authenticate": `Bearer resource_metadata="${where}"` });
+			}
+			// As GitHub: signing in there takes an app, since none can register itself.
+			case "github.com":
+				if (pathname !== "/.well-known/oauth-authorization-server/login/oauth") return json({}, 404);
+				return json({
+					issuer: "https://github.com/login/oauth",
+					authorization_endpoint: "https://github.com/login/oauth/authorize",
+					token_endpoint: "https://github.com/login/oauth/access_token",
+				});
+			case "api.figma.com": {
+				if (pathname === "/")
+					return void response.writeHead(302, { location: "https://www.figma.com/developers" }).end();
+				if (request.headers["x-figma-token"] !== this.key) return json({ status: 401, err: "Invalid token" }, 401);
+				const { body: answer = {}, status } = this.rest[pathname] ?? { status: 404 };
+				return json(answer, status);
+			}
 			case "www.linkedin.com": {
 				if (pathname !== "/oauth/v2/accessToken") return json({}, 404);
 				const form = new URLSearchParams(body);

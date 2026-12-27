@@ -53,6 +53,7 @@ import _figma from "./logos/figma.svg?url";
 import _firecrawl from "./logos/firecrawl.svg?url";
 import _g2 from "./logos/g2.svg?url";
 import _github from "./logos/github.svg?url";
+import _gitlab from "./logos/gitlab.svg?url";
 import _glama from "./logos/glama.svg?url";
 import _godaddy from "./logos/godaddy.svg?url";
 import _google_calendar from "./logos/google-calendar.svg?url";
@@ -224,6 +225,7 @@ export const LOGO_FILES: Readonly<Record<string, readonly [url: string, kind: Lo
 	"firecrawl.dev": [_firecrawl, "picture"],
 	"g2.com": [_g2, "picture"],
 	"githubcopilot.com": [_github, "outline"],
+	"gitlab.com": [_gitlab, "picture"],
 	"glama.ai": [_glama, "outline"],
 	"godaddy.com": [_godaddy, "picture"],
 	"greptile.com": [_greptile, "picture"],

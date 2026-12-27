@@ -168,3 +168,18 @@ it("says how to register an app of one's own, with the address to enter there", 
 	await user.click(go);
 	await waitFor(() => assert.deepEqual(started, [["mine", JSON.stringify({ id: "my-app", secret: "" })]]));
 });
+
+it("says how to make a key where the pack knows", async () => {
+	const url = "https://notes.example.com/mcp";
+	const key = { console: "https://notes.example.com/keys", steps: [{ en: "Press New key" }] };
+	const { screen, user } = await pages({
+		offer: offer({ title: "Notes", url, from: "" }),
+		services: [{ pack: "notes", mcp: true, title: "Notes", url, onlyReads: false, notes: [], key }],
+	});
+	await screen.findByText("notes.example.com · with a key you make there");
+	await user.click(screen.getByRole("button", { name: "Connect Notes" }));
+	await screen.findByText("Press New key");
+	const link = screen.getByRole("link", { name: /Open Notes's page for keys/ }) as HTMLAnchorElement;
+	assert.equal(link.href, key.console);
+	assert.equal((screen.getByLabelText("Key") as HTMLInputElement).type, "password");
+});

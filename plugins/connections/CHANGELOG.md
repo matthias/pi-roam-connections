@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### New
+
+- GitHub: agents read code, issues and pull requests, and write there after you said yes. The connect page shows how to make the key.
+- GitLab: agents read projects, issues, merge requests and pipelines, and change them after you said yes.
+- Figma: agents read files, comments and versions, make pictures of frames, and write comments after you said yes. They can't change a design.
+
 ## [0.1.3] - 2026-12-27
 
 ### New

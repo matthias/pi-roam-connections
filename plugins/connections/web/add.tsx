@@ -236,7 +236,7 @@ function OwnAddress({
 	readonly open: boolean;
 }) {
 	const { t } = useMessages(messages);
-	const { app, pack, title, url } = one;
+	const { app, key, pack, title, url } = one;
 	const [asked, setAsked] = useState(open);
 	const [address, setAddress] = useState("");
 	const at = url || address;
@@ -244,7 +244,13 @@ function OwnAddress({
 	return (
 		<Hit
 			failed={failed}
-			line={!url ? t("ownAddressLine") : app ? `${hostOf(url)} · ${t("withOwnApp")}` : hostOf(url)}
+			line={
+				!url
+					? t("ownAddressLine")
+					: app || key
+						? `${hostOf(url)} · ${t(app ? "withOwnApp" : "withKey")}`
+						: hostOf(url)
+			}
 			name={title}
 			onConnect={() => (url ? lookAtPack(looking, one) : setAsked(true))}
 			pending={at !== "" && looking.at === at}

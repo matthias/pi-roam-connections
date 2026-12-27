@@ -66,6 +66,9 @@ While nothing is connected, press **Connect Accounts & Services** under a new ch
 | **Google Contacts** | Look people up | Allowed |
 | **Google Chat** | Search and read messages, write messages | Reading allowed, writing off |
 | **Notion** | Search, read, write and change pages | Asks first |
+| **GitHub** | Read code, issues and pull requests, write issues, comments, files and pull requests, merge | Asks first |
+| **GitLab** | Read projects, issues, merge requests and pipelines, write and change them | Asks first |
+| **Figma** | Read files, comments and versions, make pictures of frames, write comments | Asks first |
 | **gSales** | Read customers, offers, invoices, contracts and articles | Asks first |
 | **X** | Search and read posts, publish a post | Reading asks first, posting off |
 | **LinkedIn** | Publish a post on your own profile | Posting off |

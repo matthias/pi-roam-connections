@@ -27,6 +27,7 @@ const FREE = new Set(["CC0-1.0", "MIT"]);
 const ALSO = {
 	"notion.com": "notion",
 	"githubcopilot.com": "github",
+	"gitlab.com": "gitlab",
 	"x.com": "x",
 	"linkedin.com": "linkedin",
 	"calendarmcp.googleapis.com": "google-calendar",

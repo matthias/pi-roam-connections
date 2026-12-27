@@ -415,7 +415,8 @@ export async function sendRest(
 		if (reads) throw error;
 		return unclear;
 	}
-	if (response.status === 401) throw new Refused();
+	// The check needs next to nothing, so a key that may not even do that is as good as a wrong one.
+	if (response.status === 401 || (response.status === 403 && tool === rest.server.check)) throw new Refused();
 	if (!response.ok) {
 		if (!reads && response.status >= 500) return unclear;
 		// Its own words may repeat what was sent.

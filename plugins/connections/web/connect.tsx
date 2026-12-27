@@ -2,7 +2,7 @@
 import { Button, Checkbox, CopyButton, Input, Radio } from "@earendil-works/elanor-react";
 import { OpenInNewIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useId, useState } from "react";
-import { type Added, type AppHelp, hostOf } from "../added.ts";
+import { type Added, type AppHelp, hostOf, type KeyHelp } from "../added.ts";
 import { RETURN_ADDRESS, sameGoogle } from "../client.ts";
 import type { Connection } from "../contract.ts";
 import { messages } from "../messages.ts";
@@ -225,6 +225,7 @@ export function ConnectPage({
 			) : null}
 			{signIn === "key" ? (
 				<div className={styles.section}>
+					{about?.key ? <KeySteps help={about.key} title={title} /> : null}
 					<Input
 						aria-label={t("keyLabel")}
 						autoComplete="off"
@@ -275,6 +276,27 @@ export function ConnectPage({
 				</div>
 			)}
 		</div>
+	);
+}
+
+/** How a person makes a key at the service. */
+function KeySteps({ help, title }: { readonly help: KeyHelp; readonly title: string }) {
+	const { t } = useMessages(messages);
+	const words = useWords();
+	return (
+		<>
+			<h4>{t("keyTitle")}</h4>
+			<ol className={styles.steps}>
+				{help.steps.map((step) => (
+					<li key={step.en}>
+						<span>{words(step)}</span>
+					</li>
+				))}
+			</ol>
+			<a className={styles.link} href={help.console} rel="noopener noreferrer" target="_blank">
+				{t("keyOpen", title)} <OpenInNewIcon />
+			</a>
+		</>
 	);
 }
 

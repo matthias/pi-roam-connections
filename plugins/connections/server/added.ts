@@ -200,7 +200,10 @@ export async function lookAtRest(text: string, pack: Pack, context?: AbortSignal
 		try {
 			const url = rest ? restUrl(rest, given, near) : "";
 			seen = url;
-			await (await publicFetch(url, { headers: { accept: "application/json" }, signal }, { near })).body?.cancel();
+			// An API may send its bare address on to its handbook elsewhere, as Figma does. Its check stays.
+			const { check = "", url: fixed } = rest?.server ?? {};
+			const asked = fixed === undefined ? url : `${url}${rest?.actions[check]?.path ?? ""}`;
+			await (await publicFetch(asked, { headers: { accept: "application/json" }, signal }, { near })).body?.cancel();
 			return offer(url, "", near);
 		} catch (error) {
 			unfit = unfitOf(error);

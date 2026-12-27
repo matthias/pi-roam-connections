@@ -24,6 +24,7 @@ const LINES = {
 const FEATURED_LINES = {
 	Linear: "linearLine",
 	Notion: "notionLine",
+	GitLab: "gitlabLine",
 	Canva: "canvaLine",
 	monday: "mondayLine",
 } as const;
