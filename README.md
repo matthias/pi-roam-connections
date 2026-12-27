@@ -118,9 +118,19 @@ A mail has a dialog of its own. It shows the account it goes out from, the recip
 
 ## Connect
 
-1. In Pi, open your own settings, then **Connections**, or **Connections** in a place's settings. It is the same page: there it also shows what is shared with the place. Your private accounts are seen only by you.
+1. While nothing is connected, press **Connect Gmail, Drive and more** under a new chat. Later, press Cmd+K and choose **Connections**. It is also in your own settings, and in a place's settings. It is the same page: there it also shows what is shared with the place. Your private accounts are seen only by you.
 2. Press **Connect** beside a service and choose **Only me** or **Share with the team**. The first time with Google, Pi walks you through the Google client: turn on the services in your Google project, create a client of the type **Desktop app**, and give Pi its file. Pi keeps it in its Secrets, once for all accounts.
 3. The service's page opens. Allow the access there.
+
+### Find it with Cmd+K
+
+Press Cmd+K (Ctrl+K on Windows and Linux) and type a service or an address to see where it is connected.
+
+<img src=".github/readme/cmd-k.png" width="720" alt="Cmd+K in Pi with gmail typed: your own two Gmail accounts, marked Only for you, and one shared in Studio">
+
+Your own accounts show only for you. Cmd+K also has **Shared connections…**, **Open a connection…** with everything connected in one list, and **Add a connection**.
+
+### Manage it
 
 Press a connected service for its accounts, what agents may do with each and what they did. An account's menu has **Reconnect**, **Disconnect**, sharing and the default. The client can be replaced under **Advanced**.
 
