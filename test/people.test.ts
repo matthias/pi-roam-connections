@@ -31,7 +31,7 @@ import { type ConnectionsId, ConnectionsKind, Mine } from "../plugins/connection
 import type { Rule, WorkingKind } from "../plugins/connections/rules.ts";
 import { Accounts } from "../plugins/connections/server/account.ts";
 import { Book, PERSONAL } from "../plugins/connections/server/book.ts";
-import { connecting } from "./connect.ts";
+import { connecting, type On } from "./connect.ts";
 import { CLIENT, FakeGoogle, question, text } from "./fake-google.ts";
 import { READ, sessions } from "./session.ts";
 
@@ -378,6 +378,81 @@ describe("several accounts", () => {
 		const other = await connect("gmail", CLIENT.secret, undefined, "page", { who: ada, mine: true, account: first });
 		assert.equal(other.failure, "otherAccount");
 		assert.equal((await mine(ada)).length, 2);
+	});
+});
+
+describe("a key of an account's own", () => {
+	const GMAIL = "ada.k@gmail.com";
+	/** Connects with the client `file`, or with what Pi has when there is none. */
+	const with_ = (address: string, file?: string, service = "gmail", more: On = {}) =>
+		connect(service, "", undefined, file ? "client" : "page", {
+			who: ada,
+			mine: true,
+			own: { address, file: file ?? "none was expected" },
+			...more,
+		});
+	const lastClient = () => google.authorized.at(-1)!.searchParams.get("client_id");
+	const ownKeys = async () => (await mine(ada)).map(({ name, ownKey, service }) => [service, name, ownKey === true]);
+
+	it("is given once per Google account, serves its other services, and leaves the one for all alone", async () => {
+		await has(ada, "ada@example.com");
+		google.address = GMAIL;
+		assert.deepEqual(await with_(GMAIL, google.personalFile(GMAIL)), {
+			asked: ["secret", "manual_code"],
+			failure: undefined,
+		});
+		const personal = lastClient();
+		assert.notEqual(personal, CLIENT.id);
+		assert.equal(google.authorized.at(-1)!.searchParams.get("login_hint"), GMAIL);
+		assert.deepEqual(await with_("AdaK@googlemail.com", undefined, "drive"), {
+			asked: ["manual_code"],
+			failure: undefined,
+		});
+		assert.equal(lastClient(), personal, "another way to write the same address");
+		assert.deepEqual(await ownKeys(), [
+			["gmail", "ada@example.com", false],
+			["gmail", GMAIL, true],
+			["drive", GMAIL, true],
+		]);
+		const keys = await as(ada, async (ctx) => [...(await ctx.get(Mine, {})).keys.value]);
+		assert.deepEqual(keys, [{ provider: "google", address: GMAIL }]);
+
+		google.address = "ada@work.example";
+		assert.equal((await with_("ada@work.example")).failure, undefined);
+		assert.equal(lastClient(), CLIENT.id, "others still use the one for all");
+		assert.equal((await mine(kim)).length, 0);
+		const kims = await as(kim, async (ctx) => [...(await ctx.get(Mine, {})).keys.value]);
+		assert.deepEqual(kims, [], "nobody else gets it");
+	});
+
+	it("goes along when the account is signed in to again, by others too once it is shared, and ends with it", async () => {
+		google.address = GMAIL;
+		assert.equal((await with_(GMAIL, google.personalFile(GMAIL))).failure, undefined);
+		const personal = lastClient();
+		const account = await own(ada, GMAIL);
+		google.expire();
+		google.answers = [text("renewed")];
+		assert.equal(await tries(await chat(ada, false), account, [ada.person]), "complete");
+		await as(ada, async (ctx) =>
+			(await ctx.get(Mine, {})).share({ account, workspace: place, thing, everyone: true }, ctx),
+		);
+		const again = await connect("gmail", "", undefined, "page", { who: kim, account, own: { file: "none" } });
+		assert.deepEqual(again, { asked: ["manual_code"], failure: undefined });
+		assert.equal(lastClient(), personal);
+		await as(kim, async (ctx) => (await edit(ctx)).disconnect({ account }, ctx));
+		assert.deepEqual(await as(ada, async (ctx) => [...(await ctx.get(Mine, {})).keys.value]), []);
+	});
+
+	it("gives way when the account is signed in to with the one for all", async () => {
+		google.address = GMAIL;
+		assert.equal((await with_(GMAIL, google.personalFile(GMAIL))).failure, undefined);
+		const account = await own(ada, GMAIL);
+		const all = await connect("gmail", CLIENT.secret, undefined, "client", { who: ada, mine: true, account });
+		assert.equal(all.failure, undefined);
+		assert.equal(lastClient(), CLIENT.id);
+		assert.deepEqual(await ownKeys(), [["gmail", GMAIL, false]]);
+		google.address = "ada@example.com";
+		assert.deepEqual((await with_("ada@example.com")).asked, ["manual_code"], "and Pi has it from now on");
 	});
 });
 

@@ -12,8 +12,8 @@ export interface Call {
 }
 
 /** The file Google Cloud gives for a client. */
-export const clientFile = (secret = CLIENT.secret) =>
-	JSON.stringify({ installed: { client_id: CLIENT.id, client_secret: secret } });
+export const clientFile = (secret = CLIENT.secret, id = CLIENT.id) =>
+	JSON.stringify({ installed: { client_id: id, client_secret: secret } });
 export const CLIENT = { id: "test-client.apps.googleusercontent.com", secret: "test-secret-value" };
 
 const tool = (name: string) => ({ name, description: `Does ${name}`, inputSchema: { type: "object", properties: {} } });
@@ -65,6 +65,10 @@ export class FakeGoogle {
 	/** Whose each access and refresh token is. */
 	readonly #access = new Map<string, string>();
 	readonly #refresh = new Map<string, string>();
+	/** The client each lasting sign-in came from: only that one can renew it. */
+	readonly #madeBy = new Map<string, string>();
+	/** Clients made in Google's Personal mode, each for the one account that made it. */
+	readonly #personal = new Map<string, { address: string; secret: string }>();
 	#count = 0;
 	#challenge = "";
 	readonly #real = globalThis.fetch;
@@ -89,6 +93,12 @@ export class FakeGoogle {
 		this.#refresh.set(`refresh-${address}`, address);
 		return access;
 	}
+	/** Makes a client in Personal mode, and gives its file. */
+	personalFile(address: string): string {
+		const id = `personal-${this.#personal.size + 1}.apps.googleusercontent.com`;
+		this.#personal.set(id, { address, secret: `secret-of-${id}` });
+		return clientFile(`secret-of-${id}`, id);
+	}
 	uninstall() {
 		globalThis.fetch = this.#real;
 	}
@@ -110,12 +120,16 @@ export class FakeGoogle {
 	#token(form: URLSearchParams): Response {
 		const asked = Object.fromEntries(form);
 		this.tokenRequests.push(asked);
-		assert.equal(asked.client_id, CLIENT.id);
-		if (asked.client_secret !== CLIENT.secret) return Response.json({ error: "invalid_client" }, { status: 401 });
+		const own = this.#personal.get(asked.client_id ?? "");
+		if (!own) assert.equal(asked.client_id, CLIENT.id);
+		if (asked.client_secret !== (own?.secret ?? CLIENT.secret))
+			return Response.json({ error: "invalid_client" }, { status: 401 });
 		const access = `access-${++this.#count}`;
 		if (asked.grant_type === "refresh_token") {
 			if (this.refreshFails) return Response.json({ error: "invalid_grant" }, { status: 400 });
 			assert.match(asked.refresh_token ?? "", /^refresh-/);
+			const maker = this.#madeBy.get(asked.refresh_token ?? "");
+			if (maker !== undefined) assert.equal(asked.client_id, maker, "the client it was signed in with");
 			this.#access.set(access, this.#refresh.get(asked.refresh_token ?? "") ?? "");
 			return Response.json({ access_token: access, expires_in: this.expiresIn });
 		}
@@ -126,7 +140,9 @@ export class FakeGoogle {
 			this.#challenge,
 			"PKCE",
 		);
+		if (own) assert.equal(this.address, own.address, "Google lets nobody else in with this client");
 		this.#access.set(access, this.address);
+		this.#madeBy.set(`refresh-${this.#count}`, asked.client_id ?? "");
 		this.#refresh.set(`refresh-${this.#count}`, this.address);
 		return Response.json({
 			access_token: access,

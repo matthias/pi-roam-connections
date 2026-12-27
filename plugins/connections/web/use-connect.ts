@@ -9,9 +9,9 @@ import { useAction, useHeld, useHost } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { AccountId } from "../activity.ts";
 import type { Added, PackService } from "../added.ts";
-import { type Connection, Mine, type SignInNow } from "../contract.ts";
+import { type Connection, Mine, type SignInMethod, type SignInNow } from "../contract.ts";
 import { reasonIn, type SignInProblemKey } from "../problems.ts";
-import type { ServiceId } from "../services.ts";
+import type { ProviderId, ServiceId } from "../services.ts";
 import { type At, MINE, managed, settled } from "./places.ts";
 
 /** What to connect, and where it goes. */
@@ -26,8 +26,11 @@ export interface Wanted {
 	readonly added?: Added;
 	/** One more account of a service that is there already. */
 	readonly another?: boolean;
-	/** The file of a client to use from now on. */
+	/** Whose new account of a built-in service it will be. */
+	readonly address?: string;
+	/** The file of a client: for this account alone, or with `everyone` for all accounts. */
 	readonly client?: string;
+	readonly everyone?: boolean;
 	/** An added service's key. */
 	readonly key?: string;
 	/** Asks to send as well. Once that is allowed, agents may ask to: Pi's own card comes first each time. */
@@ -41,6 +44,8 @@ export interface Connecting {
 	readonly result: SignInNow | undefined;
 	/** The person's own accounts. */
 	readonly mine: readonly Connection[];
+	/** The addresses the person can sign in with without giving a client again. */
+	readonly keys: readonly { readonly provider: ProviderId; readonly address: string }[];
 	/** The services used through a pack's actions. */
 	readonly services: readonly PackService[];
 	/** Goes to the account of a result, or back to where it can be tried again. */
@@ -72,12 +77,13 @@ const started = {
 	},
 };
 
-const wantedOf = ({ account, added, again, sending, service, thing, workspace }: SignInNow): Wanted => ({
+const wantedOf = ({ account, added, address, again, sending, service, thing, workspace }: SignInNow): Wanted => ({
 	at: thing && workspace ? { kind: "shared", workspace, thing } : MINE,
 	service,
 	again,
 	...(account ? { account } : {}),
 	...(added ? { added } : {}),
+	...(address ? { address } : {}),
 	...(sending ? { sending } : {}),
 });
 
@@ -97,7 +103,7 @@ export function useConnect({
 	readonly onHere: (signIn: SignInNow) => void;
 }): Connecting {
 	const host = useHost<PiRoamPrincipal>();
-	const own = useHeld(Mine, {}, ["signIn", "connections", "services"]);
+	const own = useHeld(Mine, {}, ["signIn", "connections", "keys", "services"]);
 	const seen = own.kind === "ready" ? own.held.data.signIn : undefined;
 	const hold = useHeld(CredentialSignIn, {}, ["attempt"]);
 	const held = hold.kind === "ready" ? hold.held : undefined;
@@ -184,10 +190,11 @@ export function useConnect({
 
 	const start = (wanted: Wanted) => {
 		if (!sign) return;
-		const { account, added, another, at, client, key, sending, service } = wanted;
+		const { account, added, address, another, at, client, everyone, key, sending, service } = wanted;
 		const mine = ++turn.current;
 		const open = added?.signIn === "none" && account === undefined;
-		const method = client !== undefined ? "client" : key !== undefined ? "key" : sending ? "send" : "page";
+		const method: SignInMethod =
+			client !== undefined ? "client" : key !== undefined ? "key" : sending ? "send" : "page";
 		tab.current?.close();
 		tab.current = open || method === "key" ? null : window.open("about:blank", "_blank");
 		// The provider's page gets no handle on this one.
@@ -201,14 +208,20 @@ export function useConnect({
 			again: account !== undefined,
 			...(account ? { account } : {}),
 			...(added ? { added } : {}),
+			...(address ? { address } : {}),
 			...(sending ? { sending } : {}),
 		};
 		setStarting(shown);
 		void root(async (ctx): Promise<string> => {
 			const manage = await managed(await settled(at, ctx), ctx);
 			if (open) return manage.add(added, ctx);
-			const to = account ? { account } : { ...(added ? { added } : {}), ...(another ? { another } : {}) };
-			return manage.startSignIn({ service, method, ...to }, ctx);
+			const fresh = {
+				...(added ? { added } : {}),
+				...(another ? { another } : {}),
+				...(address ? { address } : {}),
+			};
+			const how = { service, method, ...(everyone ? { everyone } : {}) };
+			return manage.startSignIn({ ...how, ...(account ? { account } : fresh) }, ctx);
 		}).then((result) => {
 			if (turn.current !== mine) {
 				if (result.kind === "done" && !open) stop(result.value as AttemptId);
@@ -234,6 +247,7 @@ export function useConnect({
 		problem: now ? undefined : (refused ?? failed),
 		result: now || !seen || seen.status === "working" ? undefined : seen,
 		mine: own.kind === "ready" ? own.held.data.connections : NONE,
+		keys: own.kind === "ready" ? own.held.data.keys : [],
 		services: own.kind === "ready" ? own.held.data.services : [],
 		show: (one) => {
 			if (one.status === "done") return land(one);

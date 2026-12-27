@@ -131,17 +131,26 @@ export function Progress({
 	readonly is: (wanted: Wanted) => boolean;
 	/** Left out where another button here does it. */
 	readonly onAgain?: (() => void) | undefined;
-	readonly onSetup: () => void;
+	/** To a client of the provider for this sign-in. */
+	readonly onSetup: (wanted: Wanted) => void;
 }) {
 	const { t } = useMessages(messages);
 	const { now, problem } = connecting;
-	if (now && is(now)) return <Waiting by={by} connecting={connecting} url={now.url} />;
+	if (now && is(now))
+		return (
+			<Waiting
+				by={by}
+				connecting={connecting}
+				onSetup={builtIn(now.service) ? () => onSetup(now) : undefined}
+				url={now.url}
+			/>
+		);
 	if (!problem || !is(problem)) return null;
 	return (
 		<div className={styles.progress}>
 			<ErrorLine text={t(problem.why)} />
 			{CLIENT_PROBLEMS.has(problem.why) ? (
-				<Button hierarchy="secondary" onClick={onSetup}>
+				<Button hierarchy="secondary" onClick={() => onSetup(problem)}>
 					{t("newFile")}
 				</Button>
 			) : onAgain ? (
@@ -157,10 +166,13 @@ export function Progress({
 function Waiting({
 	by,
 	connecting,
+	onSetup,
 	url,
 }: {
 	readonly by: string;
 	readonly connecting: Connecting;
+	/** For a page that refuses the client: it never comes back to Pi, so nobody else can tell. */
+	readonly onSetup: (() => void) | undefined;
 	readonly url: string | undefined;
 }) {
 	const { t } = useMessages(messages);
@@ -203,6 +215,11 @@ function Waiting({
 				{url && !pasting ? (
 					<button className={styles.textButton} onClick={() => setPasting(true)} type="button">
 						{t("noReturn")}
+					</button>
+				) : null}
+				{url && onSetup ? (
+					<button className={styles.textButton} onClick={onSetup} type="button">
+						{t("refusedThere", by)}
 					</button>
 				) : null}
 			</div>

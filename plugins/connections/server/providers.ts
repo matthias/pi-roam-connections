@@ -24,6 +24,8 @@ export interface Provider {
 		service: BuiltInId,
 		client: Client,
 		sending: Sending,
+		/** The account it should be, `""` when that isn't known. */
+		address: string,
 		interaction: CredentialInteraction,
 	): Promise<Credential>;
 	/** Throws `SignInGone` when only a person can sign in again. */

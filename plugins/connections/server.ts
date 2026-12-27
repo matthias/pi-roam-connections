@@ -75,6 +75,7 @@ export default defineFacet((host, facet) => {
 		self.contribute(CredentialFlows, [
 			connectSignIn(
 				clientOf,
+				async (account, ctx) => (await (await ctx.get(Book, {})).read({ account }, ctx))?.name ?? "",
 				async (account, service, ctx) => {
 					const row = await (await ctx.get(Book, {})).read({ account }, ctx);
 					return row ? decide({ [service]: row.rules }, service, "send").rule === "ask" : false;
@@ -180,7 +181,7 @@ export default defineFacet((host, facet) => {
 	host.serve(
 		Mine,
 		(_params, _principal, { person }, self) => {
-			const { accounts, clients, methods, own } = managing(self, {
+			const { accounts, clients, keys, methods, own } = managing(self, {
 				place: PERSONAL,
 				workspace: "",
 				owner: person,
@@ -192,6 +193,7 @@ export default defineFacet((host, facet) => {
 				thing: self.derive([self.get(OneThing, { kind: PersonalKind.name }).thing], ([thing]) => thing as never),
 				connections: self.derive([accounts.connections], ([all]) => all.filter(({ owner }) => owner === person)),
 				clients: clients(person),
+				keys: keys(person),
 				activity: self.derive(
 					[self.liveQuery(log.lines.ofOwner, { owner: person }, { first: SHOWN })],
 					([{ rows }]) => [...rows],

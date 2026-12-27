@@ -119,8 +119,20 @@ A mail has a dialog of its own. It shows the account it goes out from, the recip
 ## Connect
 
 1. While nothing is connected, press **Connect Gmail, Drive and more** under a new chat. Later, press Cmd+K and choose **Connections**. It is also in your own settings, and in a place's settings. It is the same page: there it also shows what is shared with the place. Your private accounts are seen only by you.
-2. Press **Connect** beside a service and choose **Only me** or **Share with the team**. The first time with Google, Pi walks you through the Google client: turn on the services in your Google project, create a client of the type **Desktop app**, and give Pi its file. Pi keeps it in its Secrets, once for all accounts.
+2. Press **Connect** beside a service, give your address if it is Gmail or Google Drive, and choose **Only me** or **Share with the team**. The first time with a Google account, Pi asks for a [key from Google](#the-key-from-google).
 3. The service's page opens. Allow the access there.
+
+### The key from Google
+
+Google lets Pi in only with a key you make yourself, in a file. You need one per Google account, for Gmail and Drive together. Private @gmail.com addresses work too.
+
+1. Press **Open Google**. Check that Google shows the right account, create a new project, agree to Google's policy and press **Continue**. This is Google's Personal mode: the key works for this account alone, needs no review by Google, and the sign-in doesn't end after a week.
+2. Press **Download JSON** before you close Google's window. The file's name starts with `client_secret`.
+3. Drop the file into Pi and go on to Google's sign-in.
+
+Pi keeps the key with the account, in its Secrets. When you disconnect the last service of that Google account, the key goes too.
+
+A company with a Google Cloud project of its own can use **one key for all accounts** instead: turn on the services there, create a client of the type **Desktop app**, and give Pi its file. Such a project can admit your company's addresses only, so Pi still asks a @gmail.com address for its own key, unless you choose otherwise there. In a company's Google Workspace, an admin may have to allow a personal key.
 
 ### Find it with Cmd+K
 
@@ -132,7 +144,7 @@ Your own accounts show only for you. Cmd+K also has **Shared connections…**, *
 
 ### Manage it
 
-Press a connected service for its accounts, what agents may do with each and what they did. An account's menu has **Reconnect**, **Disconnect**, sharing and the default. The client can be replaced under **Advanced**.
+Press a connected service for its accounts, what agents may do with each and what they did. An account's menu has **Reconnect**, **Disconnect**, sharing and the default. The key for all accounts is under **Advanced**.
 
 Pi asks Google for `gmail.readonly`, `gmail.drafts.create` and `drive.readonly`, and for `gmail.send` only once sending is switched on. Disconnecting deletes the sign-in from Pi; to take the access back at Google as well, use your Google account's page for connected apps.
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## [Unreleased]
+
+### New
+
+- Private @gmail.com addresses connect next to your company's account: each Google account can have a key of its own, used for its Gmail and its Google Drive.
+
+### Changed
+
+- Setting up Google is one page at Google and one file to drop into Pi. Pi asks for your address first and says exactly which file it needs. Keys you gave Pi before keep working, as the one key for all accounts under **Advanced**.
+- While you sign in at Google, **Google shows an error?** lets you give Pi another key.
+
+### Fixed
+
+- The notice that a service is connected always says which one.
+
 ## [0.1.2] - 2026-12-27
 
 ### Fixed

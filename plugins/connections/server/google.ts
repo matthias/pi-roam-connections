@@ -36,6 +36,7 @@ function signInUrl(
 	redirect: string,
 	state: string,
 	verifier: string,
+	address: string,
 ) {
 	const url = new URL(AUTHORIZE);
 	url.search = new URLSearchParams({
@@ -49,6 +50,7 @@ function signInUrl(
 		state,
 		code_challenge: createHash("sha256").update(verifier).digest("base64url"),
 		code_challenge_method: "S256",
+		...(address ? { login_hint: address } : {}),
 	}).toString();
 	return url.href;
 }
@@ -119,10 +121,12 @@ async function signIn(
 	service: BuiltInId,
 	client: Client,
 	sending: Sending,
+	address: string,
 	interaction: CredentialInteraction,
 ): Promise<Credential> {
 	const verifier = random();
-	const page = (redirect: string, state: string) => signInUrl(service, sending, client.id, redirect, state, verifier);
+	const page = (redirect: string, state: string) =>
+		signInUrl(service, sending, client.id, redirect, state, verifier, address);
 	return comeBack({ by: "Google", page }, interaction, (code, redirect) =>
 		exchange(service, sending, client, code, redirect, verifier, interaction.signal),
 	);

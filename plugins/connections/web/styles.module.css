@@ -580,6 +580,20 @@ img[data-logo] {
 	gap: 8px;
 	inline-size: 100%;
 }
+.drop {
+	display: grid;
+	justify-items: center;
+	gap: 10px;
+	box-sizing: border-box;
+	inline-size: 100%;
+	padding: 16px;
+	border: 1px dashed var(--semantic-color-border-secondary);
+	border-radius: 12px;
+}
+.over {
+	border-color: var(--semantic-color-focus-halo);
+	background: var(--semantic-color-background-fill-secondary);
+}
 .field {
 	flex: 1;
 	box-sizing: border-box;

@@ -67,6 +67,7 @@ async function pages(answers: { found?: Found[]; offer?: Offer; services?: PackS
 					places={[]}
 					service={added.service}
 					start={undefined}
+					straight={() => true}
 				/>
 			);
 		return (

@@ -18,6 +18,12 @@ function paste(field: HTMLElement, text: string) {
 	field.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
 }
 
+function drop(on: HTMLElement, file: File) {
+	const dataTransfer = new DataTransfer();
+	dataTransfer.items.add(file);
+	on.dispatchEvent(new DragEvent("drop", { dataTransfer, bubbles: true, cancelable: true }));
+}
+
 /** The pages Connect opened, none of them real. */
 let opened: { closed: boolean; opener: unknown; location: { href: string }; close(): void }[];
 const realOpen = window.open;
@@ -102,6 +108,7 @@ it("shows a person's own accounts and the place's on one page, whichever entry o
 		return held.add(added("Wiki"), ctx);
 	}, BACKGROUND_CONTEXT);
 	await row("Wiki");
+	await first.findByText("Wiki is connected.");
 	within(first.getByRole("region", { name: "Shared with the team" })).getByRole("button", { name: /^Wiki/ });
 	first.getByRole("button", { name: "Connect Gmail" });
 
@@ -122,7 +129,10 @@ async function toGoogle({ page, first }: Pick<Awaited<ReturnType<typeof windows>
 	await page.user.click(first.getByRole("button", { name: "Connect Gmail" }));
 	await first.findByText("Connect a Gmail account");
 	assert.equal(first.getByRole("radio", { name: /Only me/ }).getAttribute("aria-checked"), "true");
-	await page.user.click(first.getByRole("button", { name: "Continue to Google" }));
+	const next = first.getByRole("button", { name: "Continue" }) as HTMLButtonElement;
+	assert.equal(next.disabled, true, "not without an address");
+	await page.user.type(first.getByRole("textbox", { name: "Your Google address" }), "me@gmail.com");
+	await page.user.click(next);
 }
 
 it("opens Google's page once the client's file is there, and only that window follows the sign-in", async () => {
@@ -131,11 +141,20 @@ it("opens Google's page once the client's file is there, and only that window fo
 	const sheet = within(await page.screen.findByRole("dialog"));
 	const go = sheet.getByRole("button", { name: "Continue to Google" }) as HTMLButtonElement;
 	const field = () => sheet.getByRole("textbox");
+	sheet.getByText("Once for me@gmail.com");
+	const google = new URL((sheet.getByRole("link", { name: /Open Google/ }) as HTMLAnchorElement).href);
+	assert.equal(google.pathname, "/auth/overview/personal");
+	assert.equal(google.searchParams.get("authuser"), "me@gmail.com");
+	await page.user.click(sheet.getByRole("button", { name: "Use one key for all accounts" }));
+	sheet.getByRole("link", { name: /Create client/ });
+	await page.user.click(sheet.getByRole("button", { name: "Make a key for me@gmail.com alone" }));
+	drop(sheet.getByText("Drop the file here"), new File(["{}"], "other.json"));
+	await sheet.findByText(/This isn't the key file from Google/);
 	paste(field(), JSON.stringify({ web: {} }));
 	await sheet.findByText(/is for a website/);
 	assert.equal(go.disabled, true);
 	paste(field(), FILE);
-	await sheet.findByText("Client file read");
+	await sheet.findByText("Key read");
 	assert.equal(sheet.queryByText(/is for a website/), null);
 	assert.equal(opened.length, 0, "nothing opens before the press");
 	await page.user.click(go);
@@ -146,7 +165,7 @@ it("opens Google's page once the client's file is there, and only that window fo
 	assert.equal(second.queryByText(/Go on in/), null, "the other window doesn't take it up");
 	second.getByRole("button", { name: "Connect Gmail" });
 	await page.user.click(first.getByRole("button", { name: "Cancel" }));
-	await first.findByRole("button", { name: "Continue to Google" });
+	await first.findByRole("button", { name: "Continue" });
 	assert.equal(first.queryByRole("alert"), null, "cancelling isn't an error");
 });
 
@@ -161,7 +180,7 @@ it("says why a sign-in didn't work, and clears it with the next try", async () =
 	await toGoogle({ page, first });
 	await connect();
 	await page.user.click(first.getByRole("button", { name: "Page didn't load at the end?" }));
-	await page.user.type(first.getByRole("textbox"), "https://example.com/");
+	await page.user.type(first.getByRole("textbox", { name: "Paste its address" }), "https://example.com/");
 	await page.user.click(first.getByRole("button", { name: "Continue" }));
 	await first.findByText("That wasn't the address of the last page.");
 	await page.user.click(first.getByRole("button", { name: "Try again" }));
