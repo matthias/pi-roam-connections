@@ -10,6 +10,19 @@ import { type BuiltInId, kindsOf } from "../services.ts";
 import type { Manage } from "./places.ts";
 import styles from "./styles.module.css";
 
+/** What reading and changing means in each service, and what agents can never do there. */
+const DOES = {
+	gmail: { read: "doRead", write: "doDraft", cant: "gmailCant" },
+	calendar: { read: "doReadEvents", write: "doChangeEvents", cant: "calendarCant" },
+	drive: { read: "doReadFiles", write: "doDraft", cant: "driveCant" },
+	docs: { read: "doReadDocs", write: "doChangeDocs", cant: "filesCant" },
+	sheets: { read: "doReadSheets", write: "doChangeSheets", cant: "filesCant" },
+	slides: { read: "doReadSlides", write: "doChangeSlides", cant: "filesCant" },
+	tasks: { read: "doReadTasks", write: "doChangeTasks", cant: "tasksCant" },
+	contacts: { read: "doReadContacts", write: "doDraft", cant: "contactsCant" },
+	chat: { read: "doReadChat", write: "doWriteChat", cant: "chatCant" },
+} as const satisfies Record<BuiltInId, { read: string; write: string; cant: string }>;
+
 export const RULE_TEXT = { allow: "ruleAllow", ask: "ruleAsk", never: "ruleNever" } as const;
 
 /** One action and its choice. `rule` is `undefined` where tools under it differ. */
@@ -73,7 +86,9 @@ export function BuiltInRules({
 }) {
 	const { t } = useMessages(messages);
 	const [wanted, setWanted] = useState(false);
-	const names = { read: service === "gmail" ? "doRead" : "doReadFiles", draft: "doDraft", send: "doSend" } as const;
+	const { cant, read, write } = DOES[service];
+	const names = { read, write, draft: "doDraft", send: "doSend" } as const;
+	const lines = { write: service === "chat" ? "chatCard" : "changeCard", send: "sendCard" } as const;
 	const pick = (kind: WorkingKind) => async (rule: Rule, ctx: Parameters<Manage["setRule"]>[1]) => {
 		if (kind === "send") {
 			// Nothing is switched on before the person allowed it on the provider's page.
@@ -91,7 +106,7 @@ export function BuiltInRules({
 					<RuleRow
 						choices={rulesFor(kind)}
 						key={kind}
-						line={kind === "send" ? t("sendCard") : undefined}
+						line={kind === "send" || kind === "write" ? t(lines[kind]) : undefined}
 						name={t(names[kind])}
 						of={manage}
 						onPick={pick(kind)}
@@ -123,7 +138,7 @@ export function BuiltInRules({
 				</div>
 			) : null}
 			<p className={styles.quiet}>
-				{t("never")}: {t(service === "gmail" ? "gmailCant" : "driveCant")}
+				{t("never")}: {t(cant)}
 			</p>
 		</>
 	);

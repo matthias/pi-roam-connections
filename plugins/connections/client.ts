@@ -23,6 +23,22 @@ export function readClient(text: string): Client | ClientProblem {
 	return typeof secret === "string" && secret !== "" ? { id, secret } : "notAClient";
 }
 
+/** Whether two addresses are one Google account: Gmail reads past dots, what follows a plus, and its older name. */
+export const sameGoogle = (a: string, b: string) => googleName(a) === googleName(b);
+const isGmail = (address: string) => /@(gmail|googlemail)\.com$/i.test(address.trim());
+function googleName(address: string): string {
+	const whole = address.trim().toLowerCase();
+	if (!isGmail(whole)) return whole;
+	return `${whole.slice(0, whole.lastIndexOf("@")).replace(/\+.*$/, "").replaceAll(".", "")}@gmail.com`;
+}
+
+/**
+ * Whether a new account at `address` has a client to sign in with: one of its own from before, among `keys`, or the one
+ * for all accounts. That is mostly a company's, which shuts private addresses out.
+ */
+export const hasClient = (address: string, keys: readonly string[], forAll: boolean) =>
+	keys.some((key) => sameGoogle(key, address)) || (forAll && !isGmail(address));
+
 /** An app a person registered at a service for Pi. Some services give it no secret. */
 export interface OwnApp {
 	readonly id: string;

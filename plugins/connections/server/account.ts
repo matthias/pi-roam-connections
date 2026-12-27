@@ -28,6 +28,7 @@ import {
 	sessionIn,
 } from "../contract.ts";
 import { mailIn } from "../mail.ts";
+import type { Card } from "../pack.ts";
 import { connectionsPlugin } from "../plugin.ts";
 import { Rule } from "../rules.ts";
 import { type BuiltInId, builtIn, SERVICES, titleOf } from "../services.ts";
@@ -35,6 +36,7 @@ import { AddedCalls, Closed, listAdded, type Opens, ToolChanged, wordsOf } from 
 import { Alone } from "./alone.ts";
 import { type AccountRow, Book, PERSONAL, PlaceId, secretThing } from "./book.ts";
 import { callThrough } from "./calls.ts";
+import { changeCard } from "./change-card.ts";
 import { readDraft } from "./draft.ts";
 import { Earlier } from "./earlier.ts";
 import { isFresh, SignInGone } from "./google.ts";
@@ -100,6 +102,8 @@ export function serveAccounts(host: FacetHost): void {
 			place === PERSONAL ? tools : tools.filter(({ group }) => group !== "send");
 		const addedCalls = new AddedCalls();
 		const openCalls = new OpenCalls();
+		/** The cards of changes a person is being asked about. */
+		const shownCards = new Map<CallId, Card>();
 		const statuses = self.writable<{ readonly [account: AccountId]: Status }>({});
 		/** The sign-in in use, read from Secrets once. A renewal waits for the one before it. */
 		const open = new Map<AccountId, { readonly token: string; credential: Promise<Credential> }>();
@@ -491,7 +495,14 @@ export function serveAccounts(host: FacetHost): void {
 							const mail = mailIn(args, from);
 							return "draftId" in mail ? readDraft(mail.draftId, from, read) : mail;
 						},
-						card: ({ arguments: args, tool: name }) => {
+						card: async ({ arguments: args, tool: name }, line, read, context) => {
+							const known = builtIn(service);
+							if (known) {
+								// The person says yes to what they saw: it isn't looked up again for the answer.
+								const card = shownCards.get(line) ?? (await changeCard(known, name, args, read, context));
+								shownCards.set(line, card);
+								return card;
+							}
 							const tool = statusOf(account)?.tools.find((one) => one.name === name);
 							return row.added && tool ? cardOf(row.added, packOf(row), tool, args) : undefined;
 						},
@@ -501,6 +512,7 @@ export function serveAccounts(host: FacetHost): void {
 					account === call.account ? call : { ...call, account, byDefault: true },
 					ctx,
 				);
+				if (round.kind !== "ask" && call.line) shownCards.delete(call.line);
 				if (round.kind === "ask" || round.kind === "input") {
 					if (owner !== "" && live) openCalls.watch(round.line, by.session as SessionId, owner, live);
 				} else if (call.line) openCalls.over(call.line);

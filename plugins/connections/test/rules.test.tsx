@@ -48,6 +48,7 @@ async function shown(accounts: readonly Connection[], more: Partial<Parameters<t
 			onBack={() => {}}
 			onClient={undefined}
 			onSending={() => {}}
+			onSetup={() => {}}
 			onSignIn={(one) => void done.push(["signIn", one.name])}
 			place={undefined}
 			places={[]}

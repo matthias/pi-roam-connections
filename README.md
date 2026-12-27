@@ -1,6 +1,6 @@
 # Connections Plugin for Pi Roam
 
-Gmail, Google Drive, Notion and other services for Pi's agents. Each account belongs to you alone unless you share it, and you decide what agents may do with it.
+Gmail, Google Drive, Calendar, Docs, Notion and other services for Pi's agents. Each account belongs to you alone unless you share it, and you decide what agents may do with it.
 
 <img src=".github/readme/connections.png" width="720" alt="The Connections page in Pi, with accounts only for you and accounts shared with the team">
 
@@ -52,12 +52,19 @@ This is an early version.
 | :---: | --- | --- | --- | --- |
 | <img src=".github/readme/logos/gmail.svg" width="36" height="36" alt="Gmail logo"> | **Gmail** | Search and read mail, write drafts, send | Reading and drafts allowed, sending off | Real accounts |
 | <img src=".github/readme/logos/google-drive.svg" width="36" height="36" alt="Google Drive logo"> | **Google Drive** | Search and read files | Allowed | Real accounts |
+| <img src=".github/readme/logos/google-calendar.svg" width="36" height="36" alt="Google Calendar logo"> | **Google Calendar** | Find events and free times, create and change events, answer invitations | Reading allowed, changes ask first | A simulated Google only |
+| <img src=".github/readme/logos/google-docs.svg" width="36" height="36" alt="Google Docs logo"> | **Google Docs** | Read and edit documents | Reading allowed, changes ask first | A simulated Google only |
+| <img src=".github/readme/logos/google-sheets.svg" width="36" height="36" alt="Google Sheets logo"> | **Google Sheets** | Read and edit spreadsheets | Reading allowed, changes ask first | A simulated Google only |
+| <img src=".github/readme/logos/google-slides.svg" width="36" height="36" alt="Google Slides logo"> | **Google Slides** | Read and edit presentations | Reading allowed, changes ask first | A simulated Google only |
+| <img src=".github/readme/logos/google-tasks.svg" width="36" height="36" alt="Google Tasks logo"> | **Google Tasks** | Read, create, change and complete tasks | Reading allowed, changes ask first | A simulated Google only |
+| <img src=".github/readme/logos/google-contacts.svg" width="36" height="36" alt="Google Contacts logo"> | **Google Contacts** | Look people up | Allowed | A simulated Google only |
+| <img src=".github/readme/logos/google-chat.svg" width="36" height="36" alt="Google Chat logo"> | **Google Chat** | Search and read messages, write messages | Reading allowed, writing off | A simulated Google only |
 | <img src=".github/readme/logos/notion.svg" width="36" height="36" alt="Notion logo"> | **Notion** | Search, read, write and change pages | Asks first | Real accounts |
 | <img src=".github/readme/logos/gsales.svg" width="36" height="36" alt=""> | **gSales** | Read customers, offers, invoices, contracts and articles | Asks first | A simulated service only |
 | <img src=".github/readme/logos/x.svg" width="36" height="36" alt="X logo"> | **X** | Search and read posts, publish a post | Reading asks first, posting off | A simulated service only |
 | <img src=".github/readme/logos/linkedin.svg" width="36" height="36" alt="LinkedIn logo"> | **LinkedIn** | Publish a post on your own profile | Posting off | A simulated service only |
 
-Gmail and Drive go through Google's own MCP servers. Agents can't delete, share or label anything there.
+All of Google's services go through its own MCP servers. Agents can't delete, share or label files, mails, events or tasks there, and they can't create new documents, spreadsheets or presentations: Google's servers only edit the ones you have. An edit can take text, rows or slides out of a file; you see it before you allow it, and the file's version history keeps the old state.
 
 **Any other service with a public MCP server** can be added by search or by its address. For example, these run one:
 
@@ -100,7 +107,8 @@ Where a rule says **Ask first**, the agent stops and Pi shows what it is about t
 <img src=".github/readme/confirm.png" width="720" alt="The confirm dialog for pages an agent wants to create in Notion, with one page opened">
 
 - **What will happen** is the heading, in plain words.
-- **Which service and account** stands below it, with the address of the server for services other than Gmail and Drive.
+- **Which service and account** stands below it, with the address of the server for services other than Google's.
+- **What it is about**: in a Google service, Pi looks up what the event, file or task is called, or who is in the conversation, and shows it above the change.
 - **Everything that goes out** is listed field by field. Several things, such as five pages, are a list to open one by one, and a long text opens in place.
 - **Show details** has the exact call.
 - **Allow once** lets this one call through. The next one asks again.
@@ -119,8 +127,30 @@ A mail has a dialog of its own. It shows the account it goes out from, the recip
 ## Connect
 
 1. While nothing is connected, press **Connect Gmail, Drive and more** under a new chat. Later, press Cmd+K and choose **Connections**. It is also in your own settings, and in a place's settings. It is the same page: there it also shows what is shared with the place. Your private accounts are seen only by you.
-2. Press **Connect** beside a service and choose **Only me** or **Share with the team**. The first time with Google, Pi walks you through the Google client: turn on the services in your Google project, create a client of the type **Desktop app**, and give Pi its file. Pi keeps it in its Secrets, once for all accounts.
+2. Press **Connect** beside a service, give your address if it is a Google service, and choose **Only me** or **Share with the team**. The first time with a Google account, Pi asks for a [key from Google](#the-key-from-google).
 3. The service's page opens. Allow the access there.
+
+### The key from Google
+
+Google lets Pi in only with a key you make yourself, in a file. You need one per Google account, for all its services together; each service then has a sign-in of its own, so Pi gets only the access you want. Private @gmail.com addresses work too.
+
+1. Press **Open Google**. Check that Google shows the right account, create a new project, agree to Google's policy and press **Continue**. This is Google's Personal mode: the key works for this account alone, needs no review by Google, and the sign-in doesn't end after a week.
+2. Press **Download JSON** before you close Google's window. The file's name starts with `client_secret`.
+3. Drop the file into Pi and go on to Google's sign-in.
+
+Pi keeps the key with the account, in its Secrets. When you disconnect the last service of that Google account, the key goes too.
+
+A company with a Google Cloud project of its own can use **one key for all accounts** instead: turn on the services there, create a client of the type **Desktop app**, and give Pi its file. Such a project can admit your company's addresses only, so Pi still asks a @gmail.com address for its own key, unless you choose otherwise there. In a company's Google Workspace, an admin may have to allow a personal key.
+
+### Writing in Google Chat
+
+Reading in Chat works like the other services. For writing, Google also wants a Chat app in the project your key belongs to:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/apis/api/chat.googleapis.com/hangouts-chat), choose that project and open **Google Chat API**, **Manage**, **Configuration**.
+2. Enter a name such as `Chat MCP`, the address of any picture and a description, turn **interactive features** off, and save.
+3. In Pi, open Google Chat in **Connections** and set writing to **Ask first**.
+
+Whether Google lets private @gmail.com accounts use its Chat server isn't tested yet.
 
 ### Find it with Cmd+K
 
@@ -132,9 +162,21 @@ Your own accounts show only for you. Cmd+K also has **Shared connections…**, *
 
 ### Manage it
 
-Press a connected service for its accounts, what agents may do with each and what they did. An account's menu has **Reconnect**, **Disconnect**, sharing and the default. The client can be replaced under **Advanced**.
+Press a connected service for its accounts, what agents may do with each and what they did. An account's menu has **Reconnect**, **Disconnect**, sharing and the default. The key for all accounts is under **Advanced**.
 
-Pi asks Google for `gmail.readonly`, `gmail.drafts.create` and `drive.readonly`, and for `gmail.send` only once sending is switched on. Disconnecting deletes the sign-in from Pi; to take the access back at Google as well, use your Google account's page for connected apps.
+Each service asks Google only for its own access:
+
+| Service | Access |
+| --- | --- |
+| Gmail | `gmail.readonly`, `gmail.drafts.create`, and `gmail.send` only once sending is switched on |
+| Google Drive | `drive.readonly` |
+| Google Calendar | `calendar.calendarlist.readonly`, `calendar.events.freebusy`, `calendar.events` |
+| Google Docs, Sheets, Slides | `documents`, `spreadsheets`, `presentations` |
+| Google Tasks | `tasks` |
+| Google Contacts | `contacts.readonly`, and `directory.readonly` for colleagues in a company's account |
+| Google Chat | `chat.spaces.readonly`, `chat.memberships.readonly`, `chat.messages.readonly`, `chat.messages.create` |
+
+All but Gmail and Drive also ask for `userinfo.email`, to know whose account it is. Disconnecting deletes the sign-in from Pi; to take the access back at Google as well, use your Google account's page for connected apps.
 
 Connections made with an earlier version become personal for the person who connected them, without a new sign-in. If Pi can't tell who that was, the connection stays off until someone claims it by signing in.
 
@@ -163,7 +205,7 @@ A service may ask a person something while its call is out. That call waits up t
 
 ## Connector packs
 
-A pack makes a service better to work with. It gives the approval card its words, shows results in the chat with a link to the service, and brings skills that agents read when they work there. Notion and gSales come with one; Notion's page in **Connections** also has example prompts. Gmail and Google Drive have skills and example prompts too; what agents may do there stays as described here.
+A pack makes a service better to work with. It gives the approval card its words, shows results in the chat with a link to the service, and brings skills that agents read when they work there. Notion and gSales come with one; Notion's page in **Connections** also has example prompts. Google's services have skills and example prompts too; what agents may do there stays as described here.
 
 **X** has one as well: agents search and read posts, and can publish one after you switch that on. X asks you a second time for it, and it works only from your own account, never from a shared one. Before each post you see its text, its length and its price. X charges for reading too, and you need an app of your own there.
 
@@ -175,7 +217,11 @@ Packs are data, without scripts or HTML. They can make rules stricter, never loo
 
 <img src=".github/readme/rules.png" width="720" alt="The rules of a Gmail account: read mail, write drafts and send mail">
 
-Gmail and Drive have one rule per kind of action: **Allow**, **Ask first** or **Never**. Reading and drafts start as Allow. Sending starts as Never and can only be set to **Ask first**. Deleting and sharing aren't possible, whatever a rule says. No model takes part in the decision, a missing rule means no, and so does anything that goes wrong before the call goes out.
+Google's services have one rule per kind of action: **Allow**, **Ask first** or **Never**. Reading and drafts start as Allow. Changes to events, files and tasks start as **Ask first**, sending mail and writing in Chat as **Never**; none of them can be set to Allow. Deleting files, mails, events and tasks and sharing them aren't possible, whatever a rule says. Sharing an account switches sending and writing in Chat off again.
+
+One yes is for one change. When a change breaks off, by a timeout or a restart, Pi says that it is unclear and never makes it again by itself.
+
+No model takes part in the decision, a missing rule means no, and so does anything that goes wrong before the call goes out.
 
 Every account has its own rules and its own activity.
 
@@ -216,7 +262,7 @@ const round = await calls.call(
 - Only shared accounts can be reached. Name the `account`; without it, reading uses the default and everything else is refused.
 - Check first that whoever you act for may use this connections thing. `Calls` can't know.
 - `limits` can only narrow the connection's rules; a kind it doesn't name is refused. The kind of every added service's tool is `tool`.
-- `complete` has the result, `refused` says why nothing was done. `unclear` means nobody knows whether a mail went out: never send it again without asking a person.
+- `complete` has the result, `refused` says why nothing was done. `unclear` means nobody knows whether a mail went out or a change was made: never repeat it without asking a person.
 - `ask` means a person has to allow it: raise a `ConsentRequest` (`@getwizards/pi-roam-connections/requests`) with the service, the account's name as `account`, the tool, arguments, `line` and the round's `card` and `mail` where it has them, then send the same call with `line` and the request's id as `approval`.
 - `view` beside `complete` is the result as a pack shows it, for the chat.
 - `input` means the service asks something: send the same call with `line` and `answers`, or without `answers` when nobody answered.

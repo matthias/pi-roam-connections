@@ -15,6 +15,7 @@ import {
 	method,
 	obj,
 	openStore,
+	type PersonId,
 	type PiRoamPrincipal,
 	type Schema,
 	Server,
@@ -105,6 +106,18 @@ it("keeps the accounts and rules of the first version", async () => {
 			assert.deepEqual(await book.read({ account: gmail.account }, context), gmail);
 			await book.setStandard({ account: row.account }, context);
 			assert.deepEqual((await book.read({ account: row.account }, context))?.added, added);
+			const again = {
+				place: PERSONAL,
+				owner: "",
+				by: "p" as PersonId,
+				service: "gmail",
+				address: "",
+				token: "u",
+			} as const;
+			await book.signedIn({ ...again, account: gmail.account, ownKey: true }, context);
+			assert.equal((await book.read({ account: gmail.account }, context))?.ownKey, true);
+			await book.signedIn({ ...again, account: gmail.account, ownKey: false }, context);
+			assert.equal((await book.read({ account: gmail.account }, context))?.ownKey, undefined);
 		});
 	} finally {
 		await rm(folder, { recursive: true, force: true });

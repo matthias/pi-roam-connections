@@ -3,6 +3,6 @@
 	"name": "wizards.connections",
 	"version": "0.1.2",
 	"title": "Connections",
-	"description": "Connects services such as Gmail and Google Drive, so Pi's agents can work with your mail and files.",
+	"description": "Connects services such as Gmail, Google Drive, Calendar and Docs, so Pi's agents can work with your mail, files and events.",
 	"requires": ["pi.harness", "pi.sessions", "pi.auth", "pi.secrets"]
 }

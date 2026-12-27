@@ -21,6 +21,7 @@ import type { PreferenceSectionProps } from "@earendil-works/pi-roam/v1/web/pref
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { AccountId, Line } from "../activity.ts";
 import type { Added } from "../added.ts";
+import { hasClient } from "../client.ts";
 import {
 	type Connection,
 	type ConnectionsId,
@@ -241,7 +242,7 @@ function Pages({
 	/** The pack whose service was pressed on the first page. */
 	const [pack, setPack] = useState<string>();
 	const [offer, setOffer] = useState<Added>();
-	const [setup, setSetup] = useState<Wanted>();
+	const [setup, setSetup] = useState<Wanted & { readonly everyone?: boolean }>();
 	const [keyFor, setKeyFor] = useState<Wanted & { readonly added: Added }>();
 	const links = useLinks();
 	const wordsOf = useServiceWords();
@@ -274,10 +275,24 @@ function Pages({
 		(offer?.service === service ? offer : undefined) ??
 		[connecting.now, connecting.problem].find((one) => one?.service === service)?.added ??
 		mine.find((one) => one.service === service)?.added;
-	/** In the press itself. Google's client comes first, once. */
+	const addressIn = ({ account, address }: Wanted) =>
+		connections.find((one) => one.account === account)?.name || address || "";
+	/** Whether Pi has a client a new account can sign in with. */
+	const straight = (service: ServiceId) => (address: string) => {
+		const known = builtIn(service);
+		if (!known) return true;
+		const { provider } = SERVICES[known];
+		const keys = connecting.keys.filter((one) => one.provider === provider).map((one) => one.address);
+		return hasClient(address, keys, clients.includes(provider));
+	};
+	/** In the press itself. Google's client comes first, once per account. */
 	const connect = (wanted: Wanted) => {
 		const known = builtIn(wanted.service);
-		if (known && !clients.includes(SERVICES[known].provider)) setSetup(wanted);
+		const again = connections.find((one) => one.account === wanted.account);
+		const goes = again
+			? again.ownKey === true || (known !== undefined && clients.includes(SERVICES[known].provider))
+			: straight(wanted.service)(wanted.address ?? "");
+		if (known && !goes) setSetup(wanted);
 		else connecting.start(wanted);
 	};
 	const signIn = ({ account, added, service, status }: Connection) => {
@@ -349,10 +364,11 @@ function Pages({
 						connections.some((one) => one.service === service) ? toService(service) : onPage(OVERVIEW)
 					}
 					onConnect={(wanted) => connect({ ...wanted, service, ...(added ? { added } : {}) })}
-					onSetup={(to) => setSetup({ at: to, service })}
+					onSetup={(to, address) => setSetup({ at: to, service, address })}
 					places={places}
 					service={service}
 					start={here?.workspace}
+					straight={straight(service)}
 				/>
 			);
 		}
@@ -374,10 +390,14 @@ function Pages({
 						onPage(OVERVIEW);
 					}}
 					onClient={
-						known && main && clients.includes(SERVICES[known].provider)
-							? () => setSetup({ at, service, account: main.account })
+						known && main
+							? {
+									there: clients.includes(SERVICES[known].provider),
+									press: () => setSetup({ at, service, account: main.account, everyone: true }),
+								}
 							: undefined
 					}
+					onSetup={({ account }) => setSetup({ at, service, account })}
 					onSending={({ account }) => connect({ at, service, account, sending: true })}
 					onSignIn={signIn}
 					place={place?.name}
@@ -430,8 +450,15 @@ function Pages({
 			{shown()}
 			{setup && provider ? (
 				<Setup
+					address={addressIn(setup)}
+					everyone={setup.everyone === true}
 					onClose={() => setSetup(undefined)}
-					onReady={(client) => connecting.start({ ...setup, client })}
+					onKept={
+						setup.account === undefined && clients.includes(SERVICES[provider].provider)
+							? () => connecting.start(setup)
+							: undefined
+					}
+					onReady={(client, everyone) => connecting.start({ ...setup, client, everyone })}
 					provider={SERVICES[provider].provider}
 				/>
 			) : null}

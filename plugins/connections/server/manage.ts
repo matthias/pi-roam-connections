@@ -12,12 +12,12 @@ import {
 import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
 import type { AccountId } from "../activity.ts";
 import { type Added, hostOf, isKeyHeader } from "../added.ts";
-import type { Client } from "../client.ts";
+import { type Client, sameGoogle } from "../client.ts";
 import { Packs } from "../contract.server.ts";
 import type { SignInMethod } from "../contract.ts";
 import { type Rule, rulesFor, type WorkingKind } from "../rules.ts";
-import { builtIn, kindsOf, type ProviderId, type ServiceId } from "../services.ts";
-import { Accounts } from "./account.ts";
+import { builtIn, kindsOf, PROVIDER_IDS, type ProviderId, SERVICES, type ServiceId } from "../services.ts";
+import { Accounts, decode } from "./account.ts";
 import { entryOf, idOf, lookAt, lookAtRest } from "./added.ts";
 import { type AccountRow, Book, PERSONAL, type PlaceId, secretThing } from "./book.ts";
 import { isBuiltIn, plain, search } from "./directory.ts";
@@ -64,14 +64,50 @@ function checked(given: Added, packs: ReadonlyMap<string, Pack>): Added {
 	};
 }
 
-/** The client a person signs in with: their own, else Pi's. */
-export async function clientOf(provider: ProviderId, person: PersonId, ctx: Context): Promise<Client | undefined> {
-	const all = (await (await ctx.get(Book, {})).clients.all.page({}, 1000, ctx)).items;
+/** Whether `person` signed in to a row's account with a client of its own, which other sign-ins to it can use too. */
+const hasKey = (row: AccountRow, provider: ProviderId, person: PersonId): boolean => {
+	const known = builtIn(row.service);
+	const theirs = row.owner === person || row.by === person;
+	return known !== undefined && SERVICES[known].provider === provider && row.ownKey === true && theirs;
+};
+
+/** A client to sign in with. `own`: for one Google account alone. */
+export interface KnownClient {
+	readonly client: Client;
+	readonly own: boolean;
+}
+/**
+ * The client to sign in with to `account`, or to a new one at `address`: the one kept with that account, else the
+ * person's for all accounts, else Pi's.
+ */
+export async function clientOf(
+	provider: ProviderId,
+	{ account, address, person }: { account?: AccountId; address?: string; person: PersonId },
+	ctx: Context,
+): Promise<KnownClient | undefined> {
+	const book = await ctx.get(Book, {});
+	const secrets = await ctx.get(Secrets, {});
+	const again = account && (await book.read({ account }, ctx));
+	const keyed = again
+		? again.ownKey
+			? again
+			: undefined
+		: address
+			? (await book.accounts.all.page({}, 5000, ctx)).items.find(
+					(row) => hasKey(row, provider, person) && row.token !== "" && sameGoogle(row.name, address),
+				)
+			: undefined;
+	if (keyed?.token) {
+		const thing = secretThing(keyed.place, await personalThing(ctx));
+		const { client } = await withSecret(secrets, { thing, token: keyed.token }, decode, ctx);
+		return { client, own: true };
+	}
+	const all = (await book.clients.all.page({}, 1000, ctx)).items;
 	const of = (whose: PersonId | "") => all.find((one) => one.provider === provider && one.person === whose);
 	const token = (of(person) ?? of(""))?.token;
 	if (!token) return undefined;
 	const kept = (bytes: Uint8Array) => JSON.parse(new TextDecoder().decode(bytes)) as Client;
-	return withSecret(await ctx.get(Secrets, {}), { thing: await personalThing(ctx), token }, kept, ctx);
+	return { client: await withSecret(secrets, { thing: await personalThing(ctx), token }, kept, ctx), own: false };
 }
 
 const addressOf = (text: string): string => {
@@ -169,18 +205,29 @@ export function managing(
 			{
 				account,
 				added,
+				address,
 				another,
+				everyone,
 				method,
 				service,
-			}: { service: ServiceId; account?: AccountId; added?: Added; another?: boolean; method: SignInMethod },
+			}: {
+				service: ServiceId;
+				account?: AccountId;
+				added?: Added;
+				another?: boolean;
+				address?: string;
+				everyone?: boolean;
+				method: SignInMethod;
+			},
 			ctx: Context,
 		) => {
-			const at = { place, workspace, owner, method };
+			const at = { place, workspace, owner, method, ...(everyone ? { everyone } : {}) };
 			if (account !== undefined) {
 				if ((await active(account, ctx)).service !== service) throw invalid("args", "connections: no such account");
 				return (await signIns(ctx)).start({ ...at, service, account }, ctx);
 			}
-			if (builtIn(service)) return (await signIns(ctx)).start({ ...at, service }, ctx);
+			if (builtIn(service))
+				return (await signIns(ctx)).start({ ...at, service, ...(address ? { address } : {}) }, ctx);
 			if (!added) throw invalid("args", "connections: add this service first");
 			const known = checked(added, packs.value);
 			const there = (await book.accounts.ofPlace.page({ place }, 1000, ctx)).items;
@@ -200,7 +247,15 @@ export function managing(
 		self.derive([everyClient], ([{ rows }]) => [
 			...new Set(rows.flatMap(({ person, provider }) => (person === "" || person === who ? [provider] : []))),
 		]);
-	return { accounts, book, clients, methods, own };
+	const everyAccount = self.liveQuery(book.accounts.all, {}, { first: 5000 });
+	const keys = (who: PersonId): Watchable<{ provider: ProviderId; address: string }[]> =>
+		self.derive([everyAccount], ([{ rows }]) =>
+			PROVIDER_IDS.flatMap((provider) => {
+				const names = rows.filter((row) => row.token !== "" && hasKey(row, provider, who)).map(({ name }) => name);
+				return [...new Set(names)].map((address) => ({ provider, address }));
+			}),
+		);
+	return { accounts, book, clients, keys, methods, own };
 }
 
 export const mustBePerson = (caller: PiRoamPrincipal | { readonly kind: string; readonly person?: PersonId }) => {

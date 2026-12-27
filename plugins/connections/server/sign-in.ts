@@ -8,6 +8,7 @@ import { CONNECT_FLOW, type SignInMethod } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { type BuiltInId, builtIn, type ProviderId, SERVICES, type ServiceId } from "../services.ts";
 import { SignInProblem } from "./come-back.ts";
+import type { KnownClient } from "./manage.ts";
 import { type AddedCredential, type OfApp, signInAtService } from "./oauth.ts";
 import { signInWithApp } from "./own-app.ts";
 import type { Pack } from "./packs.ts";
@@ -78,20 +79,31 @@ export interface Wanted {
 	readonly account?: AccountId;
 	/** The service of a new account, when it isn't built in. */
 	readonly added?: Added;
+	/** Whose account of a built-in service it will be, as the person said. */
+	readonly address?: string;
+	/** A client the person brings is for all accounts from now on. */
+	readonly everyone?: boolean;
 }
-/** What a finished sign-in brings. `brought`: with a client of the person's own. */
+/** What a finished sign-in brings. `ownKey`: the client is for this account alone. `keeps`: for all accounts from now on. */
 export interface SignedIn {
 	readonly wanted: Wanted;
 	readonly credential: Credential | AddedCredential;
-	readonly brought: boolean;
+	readonly ownKey: boolean;
+	readonly keeps: boolean;
 }
 
 /**
- * `clientOf` finds the provider's client a person signs in with, `sendsAt` whether an account's rules let agents ask to
- * send, `addedOf` the service of an account they added, `appOf` the app of such an account, `packOf` a service's pack.
+ * `clientOf` finds the provider's client a person signs in with, `nameOf` an account's address, `sendsAt` whether its
+ * rules let agents ask to send, `addedOf` the service of an account they added, `appOf` the app of such an account,
+ * `packOf` a service's pack.
  */
 export const connectSignIn = (
-	clientOf: (provider: ProviderId, person: PersonId, ctx: Ctx<PiRoamPrincipal>) => Promise<Client | undefined>,
+	clientOf: (
+		provider: ProviderId,
+		wanted: Pick<Wanted, "account" | "address" | "person">,
+		ctx: Ctx<PiRoamPrincipal>,
+	) => Promise<KnownClient | undefined>,
+	nameOf: (account: AccountId, ctx: Ctx<PiRoamPrincipal>) => Promise<string>,
 	sendsAt: (account: AccountId, service: BuiltInId, ctx: Ctx<PiRoamPrincipal>) => Promise<boolean>,
 	addedOf: (account: AccountId, ctx: Ctx<PiRoamPrincipal>) => Promise<Added | undefined>,
 	appOf: (account: AccountId, ctx: Ctx<PiRoamPrincipal>) => Promise<OfApp | undefined>,
@@ -108,8 +120,8 @@ export const connectSignIn = (
 	run: async (interaction, { method, target, thing }, ctx) => {
 		if (thing === null || typeof target !== "string") throw new SignInProblem("unfinished");
 		const wanted = JSON.parse(target) as Wanted;
-		const done = (credential: Credential | AddedCredential, brought = false) =>
-			({ wanted, credential, brought }) satisfies SignedIn as unknown as JsonValue;
+		const done = (credential: Credential | AddedCredential, ownKey = false, keeps = false) =>
+			({ wanted, credential, ownKey, keeps }) satisfies SignedIn as unknown as JsonValue;
 		const service = builtIn(wanted.service);
 		if (!service) {
 			const added = wanted.added ?? (wanted.account && (await addedOf(wanted.account, ctx)));
@@ -120,11 +132,14 @@ export const connectSignIn = (
 			return done(await signInAdded(added, { kept, pack: packOf(added), sending }, interaction));
 		}
 		const { provider } = SERVICES[service];
-		const known = method === "client" ? undefined : await clientOf(provider, wanted.person, ctx);
-		const client = known ?? (await askForClient(interaction));
+		const known = method === "client" ? undefined : await clientOf(provider, wanted, ctx);
+		const client = known?.client ?? (await askForClient(interaction));
 		const { account } = wanted;
+		const address = wanted.address ?? (account ? await nameOf(account, ctx) : "");
+		const keeps = !known && wanted.everyone === true;
+		const ownKey = known?.own ?? !keeps;
 		const also = account !== undefined && (await sendsAt(account, service, ctx));
 		const sending = method === "send" ? "must" : also ? "also" : "no";
-		return done(await PROVIDERS[provider].signIn(service, client, sending, interaction), !known);
+		return done(await PROVIDERS[provider].signIn(service, client, sending, address, interaction), ownKey, keeps);
 	},
 });

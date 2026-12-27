@@ -3,10 +3,10 @@ import { Button, Checkbox, CopyButton, Input, Radio } from "@earendil-works/elan
 import { OpenInNewIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useId, useState } from "react";
 import { type Added, type AppHelp, hostOf } from "../added.ts";
-import { RETURN_ADDRESS } from "../client.ts";
+import { RETURN_ADDRESS, sameGoogle } from "../client.ts";
 import type { Connection } from "../contract.ts";
 import { messages } from "../messages.ts";
-import type { ServiceId } from "../services.ts";
+import { builtIn, SERVICES, type ServiceId } from "../services.ts";
 import { useWords } from "./drawn.tsx";
 import { Back, Progress, Tile, useServiceWords } from "./parts.tsx";
 import { PlaceChoice } from "./place-choice.tsx";
@@ -15,6 +15,22 @@ import styles from "./styles.module.css";
 import type { Connecting, Wanted } from "./use-connect.ts";
 
 const ANOTHER = "another";
+const looksLikeAddress = (text: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text.trim());
+/** An address of the person's at the same provider that isn't connected to this service yet. */
+const otherAddress = (service: ServiceId, mine: readonly Connection[]) => {
+	const known = builtIn(service);
+	const there = mine.filter((one) => one.service === service);
+	return mine.find((one) => {
+		const other = builtIn(one.service);
+		return (
+			known &&
+			other &&
+			SERVICES[other].provider === SERVICES[known].provider &&
+			one.name !== "" &&
+			!there.some(({ name }) => sameGoogle(name, one.name))
+		);
+	})?.name;
+};
 const NO_APP = { id: "", secret: "" };
 
 export function ConnectPage({
@@ -28,6 +44,7 @@ export function ConnectPage({
 	places,
 	service,
 	start,
+	straight,
 }: {
 	/** What Pi found out about a service that isn't built in. */
 	readonly added: Added | undefined;
@@ -38,8 +55,10 @@ export function ConnectPage({
 	readonly mine: readonly Connection[];
 	readonly onBack: () => void;
 	/** In the press itself: the service's page opens with it. */
-	readonly onConnect: (wanted: Pick<Wanted, "at" | "account" | "another" | "client" | "key">) => void;
-	readonly onSetup: (at: At) => void;
+	readonly onConnect: (wanted: Pick<Wanted, "at" | "account" | "address" | "another" | "client" | "key">) => void;
+	readonly onSetup: (at: At, address: string) => void;
+	/** Whether a new account at this address goes straight to the sign-in, without a client first. */
+	readonly straight: (address: string) => boolean;
 	readonly places: readonly Place[] | undefined;
 	readonly service: ServiceId;
 	/** The place whose settings this is in: the first one offered. */
@@ -61,6 +80,11 @@ export function ConnectPage({
 	/** The person's word that the address is in their own network. */
 	const [near, setNear] = useState(false);
 	const { by, title } = words(service, added);
+	const addressId = useId();
+	/** Starts with one that is connected elsewhere: Google Drive is mostly the same account as Gmail. */
+	const [address, setAddress] = useState(
+		() => (failed ?? connecting.now)?.address ?? otherAddress(service, mine) ?? "",
+	);
 	const place = chosen ?? open.find(({ workspace }) => workspace === start) ?? open[0];
 	const at = !shared ? MINE : place ? atPlace(place, t("sharedName")) : undefined;
 	const busy = connecting.now !== undefined;
@@ -83,12 +107,18 @@ export function ConnectPage({
 	const secret = app.secret.trim();
 	/** An account that is there has its app already. */
 	const appGiven = id !== "" ? help?.secret !== "needed" || secret !== "" : renewed !== undefined && secret === "";
+	const builtInOne = builtIn(service) !== undefined;
 	const ready =
-		at && (added?.near !== true || near) && (signIn !== "key" || key.trim() !== "") && (signIn !== "app" || appGiven);
+		at &&
+		(!builtInOne || looksLikeAddress(address)) &&
+		(added?.near !== true || near) &&
+		(signIn !== "key" || key.trim() !== "") &&
+		(signIn !== "app" || appGiven);
 	const connect = () => {
 		if (!at || !ready) return;
 		onConnect({
 			at,
+			...(builtInOne ? { address: address.trim() } : {}),
 			...(renewed ? { account: renewed.account } : there.length > 0 ? { another: true } : {}),
 			...(signIn === "key" ? { key } : {}),
 			...(signIn === "app" && id !== "" ? { client: JSON.stringify({ id, secret }) } : {}),
@@ -122,6 +152,24 @@ export function ConnectPage({
 						<li key={note.en}>{say(note)}</li>
 					))}
 				</ul>
+			) : null}
+			{builtInOne ? (
+				<section className={styles.section}>
+					<h4 id={addressId}>{t("addressAt", by)}</h4>
+					<Input
+						aria-labelledby={addressId}
+						autoComplete="email"
+						disabled={busy}
+						onChange={(event) => setAddress(event.currentTarget.value)}
+						onKeyDown={(event) => {
+							if (event.key === "Enter" && !busy) connect();
+						}}
+						placeholder="name@gmail.com"
+						type="email"
+						value={address}
+					/>
+					<p className={styles.quiet}>{t("addressAtLine")}</p>
+				</section>
 			) : null}
 			{added?.near ? (
 				<label className={styles.choice} htmlFor={nearId}>
@@ -204,14 +252,25 @@ export function ConnectPage({
 				/>
 			) : null}
 			{added ? <p className={styles.quiet}>{t("trustLine")}</p> : null}
-			<Progress by={by} connecting={connecting} is={is} onSetup={() => at && onSetup(at)} />
+			<Progress
+				by={by}
+				connecting={connecting}
+				is={is}
+				onSetup={(one) => onSetup(one.at, one.address ?? address.trim())}
+			/>
 			{busy ? null : (
 				<div className={styles.actions}>
 					<Button hierarchy="tertiary" onClick={onBack}>
 						{t("cancel")}
 					</Button>
 					<Button disabled={!ready} hierarchy="primary" onClick={connect}>
-						{failed ? t("retry") : signIn === "oauth" || signIn === "app" ? t("toProvider", by) : t("connect")}
+						{failed
+							? t("retry")
+							: builtInOne && !straight(address)
+								? t("next")
+								: signIn === "oauth" || signIn === "app"
+									? t("toProvider", by)
+									: t("connect")}
 					</Button>
 				</div>
 			)}

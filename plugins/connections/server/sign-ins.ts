@@ -1,6 +1,7 @@
 // A person's sign-in, from its start to the account it leaves. It runs here and not on the page: the page it started on
 // may be reloaded or closed while the person is at the service.
 import {
+	bool,
 	type Ctx,
 	type FacetHost,
 	invalid,
@@ -44,6 +45,8 @@ const Start = obj({
 	owner: str<PersonId | "">(),
 	account: opt(AccountId),
 	added: opt(Added),
+	address: opt(str()),
+	everyone: opt(bool()),
 	method: SignInMethod,
 });
 
@@ -67,7 +70,7 @@ const KEPT_MS = 15 * 60_000;
 /** The page finds the reason in the words. */
 export const problem = (key: SignInProblemKey) => invalid("args", key);
 
-/** Keeps the client a sign-in just worked with, so it outlives that sign-in. An Admin of Pi brings it for everyone. */
+/** Keeps the client a sign-in just worked with for all accounts. An Admin of Pi brings it for everyone. */
 async function keepClient(provider: ProviderId, client: Client, person: PersonId, ctx: Context): Promise<void> {
 	const whose = (await runsPi(person, ctx)) ? "" : person;
 	const value = new TextEncoder().encode(JSON.stringify(client));
@@ -124,6 +127,10 @@ export async function mayEdit(
 	return there?.kind === ConnectionsKind.name && there.ticks.includes("edit");
 }
 
+/** The service of an account, when it isn't built in: a page that doesn't show the account names it by that. */
+const addedOf = async (account: AccountId | undefined, ctx: Context): Promise<Added | undefined> =>
+	(account && (await (await ctx.get(Book, {})).read({ account }, ctx))?.added) || undefined;
+
 interface Going {
 	readonly attempt: AttemptId;
 	readonly place: PlaceId;
@@ -147,7 +154,7 @@ async function keep(
 	const { metadata, token } = await saveSignInCredential(
 		{ person, attempt, flow: CONNECT_FLOW, thing, binding: "thing" },
 		async (given) => {
-			const { brought, credential, wanted } = given as unknown as SignedIn;
+			const { credential, keeps, ownKey, wanted } = given as unknown as SignedIn;
 			const known = builtIn(wanted.service);
 			const address =
 				known && "access" in credential
@@ -155,17 +162,17 @@ async function keep(
 					: "";
 			// Without it nobody could tell two accounts apart.
 			if (known && address === "") throw problem("noAddress");
-			const client = brought && "client" in credential ? credential.client : undefined;
-			return { value: credential, metadata: { address, client, wanted } };
+			const client = keeps && "client" in credential ? credential.client : undefined;
+			return { value: credential, metadata: { address, client, ownKey, wanted } };
 		},
 		ctx,
 	);
-	const { address, client, wanted } = metadata;
+	const { address, client, ownKey, wanted } = metadata;
 	const { account, added, service } = wanted;
 	let kept: Awaited<ReturnType<typeof book.signedIn>>;
 	try {
 		if (wanted.person !== person) throw invalid("args", "connections: no such sign-in");
-		const at = { place, owner, by: person, service, address, token };
+		const at = { place, owner, by: person, service, address, token, ownKey };
 		kept = await book.signedIn({ ...at, ...(account ? { account } : added ? { added } : {}) }, ctx);
 	} catch (error) {
 		await dropSecrets([{ place, token }], ctx);
@@ -231,8 +238,16 @@ export function serveSignIns(host: FacetHost<PiRoamPrincipal>): void {
 				place === PERSONAL ? ({ thing: "", workspace: "" } as const) : { thing: place, workspace };
 			return {
 				now: self.derive([now], ([one]) => one),
-				start: async ({ account, added, method, owner, place, service, workspace }, ctx) => {
-					const wanted: Wanted = { service, person, ...(account ? { account } : {}), ...(added ? { added } : {}) };
+				start: async ({ account, added, address, everyone, method, owner, place, service, workspace }, ctx) => {
+					const wanted: Wanted = {
+						service,
+						person,
+						...(account ? { account } : {}),
+						...(added ? { added } : {}),
+						...(address ? { address } : {}),
+						...(everyone ? { everyone } : {}),
+					};
+					const shown = added ?? (await addedOf(account, ctx));
 					const id = await (await ctx.get(CredentialSignIns, { person })).start(
 						{
 							flow: CONNECT_FLOW,
@@ -251,15 +266,18 @@ export function serveSignIns(host: FacetHost<PiRoamPrincipal>): void {
 						...(account ? { account } : {}),
 						again: account !== undefined,
 						sending,
-						...(added ? { added } : {}),
+						...(address ? { address } : {}),
+						...(shown ? { added: shown } : {}),
 						status: "working",
 					});
 					follow(attempt.value);
 					return id;
 				},
-				opened: async ({ account, place, service, workspace }) => {
+				opened: async ({ account, place, service, workspace }, ctx) => {
 					const at = placed({ place, workspace });
-					now.set({ id: account, ...at, service, account, again: false, sending: false, status: "done" });
+					const added = await addedOf(account, ctx);
+					const how = { again: false, sending: false, status: "done", ...(added ? { added } : {}) } as const;
+					now.set({ id: account, ...at, service, account, ...how });
 					return null;
 				},
 				seen: async ({ id }) => {

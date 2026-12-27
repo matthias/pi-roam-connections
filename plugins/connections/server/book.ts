@@ -55,8 +55,10 @@ const COLUMNS = {
 	claimed: bool(),
 	since: EpochMs,
 };
+/** Whether it was signed in with a client of its own. Left out where the provider's one for all accounts did it. */
+const OWN_KEY = { ownKey: opt(bool()) };
 const BODY = { added: union([Added, nul()]), rules: map(Rule), toolRules: map(ToolRule) };
-export const AccountRow = obj({ ...COLUMNS, ...BODY });
+export const AccountRow = obj({ ...COLUMNS, ...OWN_KEY, ...BODY });
 export type AccountRow = Static<typeof AccountRow>;
 
 /** The first version, which old stores start from: never changed. */
@@ -80,11 +82,13 @@ const AccountTableV2 = evolveTable(AccountTableV1, (t) =>
 	),
 );
 /** Version 3: it may be signed in to with an app of one's own. */
-const AccountTable = evolveTable(AccountTableV2, (t) =>
+const AccountTableV3 = evolveTable(AccountTableV2, (t) =>
 	t.json("added", json(BODY.added, { version: 3, migrate: (old) => old as Added | null })),
 );
+/** Version 4: it may have a client of its own. */
+const AccountTable = evolveTable(AccountTableV3, (t) => t.add("ownKey", OWN_KEY.ownKey));
 
-/** A provider's client: Pi's own (`person` is `""`), or one a person brought for themselves. */
+/** A provider's one client for all accounts: Pi's (`person` is `""`), or one a person brought for all of theirs. */
 const ClientRow = obj({ provider: ProviderId, person: Owner, token: str() });
 export type ClientRow = Static<typeof ClientRow>;
 const ClientTable = connectionsPlugin.table("clients", {
@@ -107,6 +111,8 @@ const SignedIn = obj({
 	account: opt(AccountId),
 	/** The service of a new account, when it isn't built in. */
 	added: opt(Added),
+	/** Signed in with a client of its own. */
+	ownKey: bool(),
 });
 
 export const Book = connectionsPlugin.local("book", {
@@ -187,7 +193,10 @@ export function serveBook(host: FacetHost<PiRoamPrincipal>): void {
 		return {
 			accounts: self.queries(
 				accounts,
-				{ map: (row) => row, reads: [...(Object.keys({ ...COLUMNS, ...BODY }) as (keyof AccountRow)[])] },
+				{
+					map: (row) => row,
+					reads: [...(Object.keys({ ...COLUMNS, ...OWN_KEY, ...BODY }) as (keyof AccountRow)[])],
+				},
 				{
 					all: (_all: Record<never, never>) => query(AccountTable).orderBy((row) => row.account),
 					ofPlace: ({ place }: { place: PlaceId }) =>
@@ -226,7 +235,7 @@ export function serveBook(host: FacetHost<PiRoamPrincipal>): void {
 					});
 					return account;
 				}, ctx),
-			signedIn: ({ account, added, address, by, owner, place, service, token }, ctx) =>
+			signedIn: ({ account, added, address, by, owner, ownKey, place, service, token }, ctx) =>
 				self.tx(async (tx) => {
 					const others = await beside(tx, { place, owner, service });
 					const wanted = account === undefined ? undefined : others.find((row) => row.account === account);
@@ -235,7 +244,9 @@ export function serveBook(host: FacetHost<PiRoamPrincipal>): void {
 						throw invalid("args", "otherAccount" satisfies SignInProblemKey);
 					const old = wanted ?? others.find((row) => address !== "" && same(row.name, address));
 					if (old) {
-						tx.put(accounts, { ...old, by, token, name: old.added ? old.name : address || old.name });
+						const { ownKey: _before, ...row } = old;
+						const name = old.added ? old.name : address || old.name;
+						tx.put(accounts, { ...row, by, token, name, ...(ownKey ? { ownKey } : {}) });
 						return { account: old.account, loose: loose(old) };
 					}
 					if (added) await roomFor(tx, place, owner);
@@ -252,6 +263,7 @@ export function serveBook(host: FacetHost<PiRoamPrincipal>): void {
 						claimed: true,
 						since: epochNow(),
 						added: added ?? null,
+						...(ownKey ? { ownKey } : {}),
 						rules: START_RULES[service] ?? {},
 						toolRules: {},
 					});

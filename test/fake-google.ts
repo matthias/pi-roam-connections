@@ -12,10 +12,20 @@ export interface Call {
 }
 
 /** The file Google Cloud gives for a client. */
-export const clientFile = (secret = CLIENT.secret) =>
-	JSON.stringify({ installed: { client_id: CLIENT.id, client_secret: secret } });
+export const clientFile = (secret = CLIENT.secret, id = CLIENT.id) =>
+	JSON.stringify({ installed: { client_id: id, client_secret: secret } });
 export const CLIENT = { id: "test-client.apps.googleusercontent.com", secret: "test-secret-value" };
 
+/** What the other servers list, as far as it matters here: also what Pi leaves out. */
+const OTHERS: Readonly<Record<string, readonly string[]>> = {
+	"calendarmcp.googleapis.com": ["list_events", "get_event", "create_event", "update_event", "delete_event"],
+	"docsmcp.googleapis.com": ["read_doc", "update_doc"],
+	"sheetsmcp.googleapis.com": ["get_spreadsheet", "get_values", "update_values", "copy_sheet_to_another_spreadsheet"],
+	"slidesmcp.googleapis.com": ["read_presentation", "update_presentation"],
+	"tasksmcp.googleapis.com": ["list_tasks", "get_task", "create_task", "complete_task", "delete_task"],
+	"people.googleapis.com": ["search_contacts", "search_directory_people", "get_user_profile"],
+	"chatmcp.googleapis.com": ["list_messages", "list_memberships", "send_message", "remove_membership"],
+};
 const tool = (name: string) => ({ name, description: `Does ${name}`, inputSchema: { type: "object", properties: {} } });
 export const text = (value: string, more: Json = {}) => ({
 	resultType: "complete",
@@ -56,7 +66,9 @@ export class FakeGoogle {
 	grant: string | undefined;
 	/** The drafts there are, by id, as Google says them, each with what is attached. */
 	readonly drafts = new Map<string, Json & { messageId: string; files?: string[] }>();
-	/** What becomes of the next mail to go out: it never answers, the line breaks, or a status without an answer. */
+	/** What a tool that looks something up always answers. */
+	readonly known = new Map<string, Json>();
+	/** What becomes of the next mail or change to go out: it never answers, the line breaks, or a status without an answer. */
 	breaks: "hangs" | "line" | number | undefined;
 	refreshFails = false;
 	expiresIn = 3600;
@@ -65,6 +77,10 @@ export class FakeGoogle {
 	/** Whose each access and refresh token is. */
 	readonly #access = new Map<string, string>();
 	readonly #refresh = new Map<string, string>();
+	/** The client each lasting sign-in came from: only that one can renew it. */
+	readonly #madeBy = new Map<string, string>();
+	/** Clients made in Google's Personal mode, each for the one account that made it. */
+	readonly #personal = new Map<string, { address: string; secret: string }>();
 	#count = 0;
 	#challenge = "";
 	readonly #real = globalThis.fetch;
@@ -75,7 +91,11 @@ export class FakeGoogle {
 			if (url.hostname === "127.0.0.1" || url.hostname === "localhost") return this.#real(input, init);
 			if (url.href === "https://oauth2.googleapis.com/token")
 				return this.#token(new URLSearchParams(String(init?.body)));
-			if (url.hostname === "gmailmcp.googleapis.com" || url.hostname === "drivemcp.googleapis.com")
+			if (
+				OTHERS[url.hostname] ||
+				url.hostname === "gmailmcp.googleapis.com" ||
+				url.hostname === "drivemcp.googleapis.com"
+			)
 				return this.#mcp(url, init);
 			if (url.hostname === "gmail.googleapis.com" || url.hostname === "www.googleapis.com")
 				return this.#account(url, init);
@@ -88,6 +108,12 @@ export class FakeGoogle {
 		this.#access.set(access, address);
 		this.#refresh.set(`refresh-${address}`, address);
 		return access;
+	}
+	/** Makes a client in Personal mode, and gives its file. */
+	personalFile(address: string): string {
+		const id = `personal-${this.#personal.size + 1}.apps.googleusercontent.com`;
+		this.#personal.set(id, { address, secret: `secret-of-${id}` });
+		return clientFile(`secret-of-${id}`, id);
 	}
 	uninstall() {
 		globalThis.fetch = this.#real;
@@ -110,12 +136,16 @@ export class FakeGoogle {
 	#token(form: URLSearchParams): Response {
 		const asked = Object.fromEntries(form);
 		this.tokenRequests.push(asked);
-		assert.equal(asked.client_id, CLIENT.id);
-		if (asked.client_secret !== CLIENT.secret) return Response.json({ error: "invalid_client" }, { status: 401 });
+		const own = this.#personal.get(asked.client_id ?? "");
+		if (!own) assert.equal(asked.client_id, CLIENT.id);
+		if (asked.client_secret !== (own?.secret ?? CLIENT.secret))
+			return Response.json({ error: "invalid_client" }, { status: 401 });
 		const access = `access-${++this.#count}`;
 		if (asked.grant_type === "refresh_token") {
 			if (this.refreshFails) return Response.json({ error: "invalid_grant" }, { status: 400 });
 			assert.match(asked.refresh_token ?? "", /^refresh-/);
+			const maker = this.#madeBy.get(asked.refresh_token ?? "");
+			if (maker !== undefined) assert.equal(asked.client_id, maker, "the client it was signed in with");
 			this.#access.set(access, this.#refresh.get(asked.refresh_token ?? "") ?? "");
 			return Response.json({ access_token: access, expires_in: this.expiresIn });
 		}
@@ -126,7 +156,9 @@ export class FakeGoogle {
 			this.#challenge,
 			"PKCE",
 		);
+		if (own) assert.equal(this.address, own.address, "Google lets nobody else in with this client");
 		this.#access.set(access, this.address);
+		this.#madeBy.set(`refresh-${this.#count}`, asked.client_id ?? "");
 		this.#refresh.set(`refresh-${this.#count}`, this.address);
 		return Response.json({
 			access_token: access,
@@ -141,6 +173,7 @@ export class FakeGoogle {
 		const emailAddress = this.#access.get(token);
 		if (emailAddress === undefined) return new Response("no", { status: 401 });
 		if (url.pathname === "/gmail/v1/users/me/profile") return Response.json({ emailAddress });
+		if (url.pathname === "/oauth2/v3/userinfo") return Response.json({ email: emailAddress });
 		assert.equal(url.pathname, "/drive/v3/about");
 		return Response.json({ user: { emailAddress } });
 	}
@@ -176,17 +209,19 @@ export class FakeGoogle {
 		assert.deepEqual(meta["io.modelcontextprotocol/clientCapabilities"], { elicitation: { form: {} } });
 		let result: Json;
 		if (method === "tools/list") {
-			const names = url.hostname.startsWith("gmail")
-				? [
-						"search_threads",
-						"get_thread",
-						"create_draft",
-						"send_message",
-						"trash_message",
-						"label_message",
-						"update_draft",
-					]
-				: ["search_files", "read_file_content", "share_file", "trash_file", "create_file"];
+			const names =
+				OTHERS[url.hostname] ??
+				(url.hostname.startsWith("gmail")
+					? [
+							"search_threads",
+							"get_thread",
+							"create_draft",
+							"send_message",
+							"trash_message",
+							"label_message",
+							"update_draft",
+						]
+					: ["search_files", "read_file_content", "share_file", "trash_file", "create_file"]);
 			result = { resultType: "complete", tools: names.map(tool) };
 		} else {
 			assert.equal(method, "tools/call");
@@ -194,7 +229,8 @@ export class FakeGoogle {
 			const { _meta, ...call } = params;
 			this.calls.push(call as unknown as Call);
 			this.used.push(whose);
-			const breaks = params.name === "send_message" ? this.breaks : undefined;
+			const looks = /^(get|list|read|search)_/.test(String(params.name));
+			const breaks = looks || params.name === "create_draft" ? undefined : this.breaks;
 			if (breaks !== undefined) this.breaks = undefined;
 			if (breaks === "line") throw new TypeError("fetch failed");
 			if (breaks === "hangs")
@@ -202,7 +238,11 @@ export class FakeGoogle {
 					init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
 				});
 			if (typeof breaks === "number") return new Response("no", { status: breaks });
-			result = this.#draft(call as unknown as Call) ?? this.answers.shift() ?? text("Nothing more");
+			result =
+				this.#draft(call as unknown as Call) ??
+				this.known.get(String(params.name)) ??
+				this.answers.shift() ??
+				text("Nothing more");
 		}
 		const body = JSON.stringify({ jsonrpc: "2.0", id, result });
 		return this.stream

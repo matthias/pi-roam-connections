@@ -51,7 +51,14 @@ export async function follow(
 }
 
 /** Whose sign-in: into the shared list of the place, or `mine`, among the person's own. */
-export type On = { readonly who?: PagePerson; readonly mine?: boolean; readonly account?: AccountId };
+export type On = {
+	readonly who?: PagePerson;
+	readonly mine?: boolean;
+	readonly account?: AccountId;
+	readonly own?: Own;
+};
+/** With a key of the account's own: whose it is to be, and the client's file the person has at hand. */
+export type Own = { readonly address?: string; readonly file: string };
 type Setup = { google: FakeGoogle; owner: PagePerson; place: WorkspaceId; t: TestServer; thing: ConnectionsId };
 
 export function connecting(now: () => Setup) {
@@ -86,7 +93,7 @@ export function connecting(now: () => Setup) {
 		secret = CLIENT.secret,
 		state?: string,
 		method: SignInMethod = "page",
-		{ account, mine, who = now().owner }: On = {},
+		{ account, mine, own, who = now().owner }: On = {},
 	) {
 		// A Pi started for the first time makes its vault a moment later.
 		await now().t.host.root(async (ctx) => {
@@ -97,7 +104,16 @@ export function connecting(now: () => Setup) {
 		const failure = await as(who, async (ctx) => {
 			const held = mine ? await ctx.get(Mine, {}) : await edit(ctx);
 			const sign = await ctx.get(CredentialSignIn, {});
-			const attempt = await held.startSignIn({ service, method, ...(account ? { account } : {}) }, ctx);
+			const attempt = await held.startSignIn(
+				{
+					service,
+					method,
+					...(account ? { account } : {}),
+					...(own?.address ? { address: own.address } : {}),
+					...(own ? {} : { everyone: true }),
+				},
+				ctx,
+			);
 			let stray = false;
 			const why = await follow(
 				attempt,
@@ -105,7 +121,7 @@ export function connecting(now: () => Setup) {
 					const prompt = step.prompt!;
 					asked.push(prompt.type);
 					if (prompt.type === "secret")
-						await sign.answer({ prompt: prompt.prompt, value: clientFile(secret) }, ctx);
+						await sign.answer({ prompt: prompt.prompt, value: own?.file ?? clientFile(secret) }, ctx);
 					else {
 						const found = JSON.stringify(step).match(/https:\/\/accounts\.google\.com[^"\\]+/);
 						assert.ok(found, "the address to open");
