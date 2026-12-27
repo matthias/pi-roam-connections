@@ -1005,11 +1005,6 @@ img[data-logo] {
 	white-space: nowrap;
 	cursor: pointer;
 
-	> span {
-		display: inline-flex;
-		gap: 0.25rem;
-	}
-
 	svg {
 		flex: none;
 		inline-size: 1rem;

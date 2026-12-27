@@ -6,7 +6,6 @@ import {
 	type Command,
 	command,
 	GroupIcon,
-	LinkIcon,
 	pageHold,
 	useCommand,
 	useHeld,
@@ -21,6 +20,7 @@ import { type Connection, type ConnectionsId, Mine, type PersonalId } from "../c
 import { messages } from "../messages.ts";
 import { connectionsPlugin } from "../plugin.ts";
 import type { ServiceId } from "../services.ts";
+import { CableIcon } from "./cable-icon.tsx";
 import { Logo } from "./logos.tsx";
 import { byService } from "./overview.tsx";
 import { useServiceWords } from "./parts.tsx";
@@ -33,7 +33,7 @@ const OpenOwn: Command = {
 	title: messages.message("pageTitle"),
 	searchTerms: TERMS,
 	priority: 1,
-	icon: LinkIcon,
+	icon: CableIcon,
 };
 const OpenShared: Command = {
 	id: connectionsPlugin.id("shared"),
@@ -43,7 +43,7 @@ const OpenShared: Command = {
 const OpenOne: Command = {
 	id: connectionsPlugin.id("open"),
 	title: messages.message("openTitle"),
-	icon: LinkIcon,
+	icon: CableIcon,
 };
 const Add: Command = {
 	id: connectionsPlugin.id("add"),
@@ -79,7 +79,7 @@ function iconOf(service: ServiceId, url = ""): ComponentType {
 	const key = `${service} ${url}`;
 	const known = icons.get(key);
 	if (known) return known;
-	const Icon = () => <Logo host={hostOf(url)} otherwise={<LinkIcon />} service={service} />;
+	const Icon = () => <Logo host={hostOf(url)} otherwise={<CableIcon />} service={service} />;
 	icons.set(key, Icon);
 	return Icon;
 }
@@ -248,7 +248,7 @@ export function connectionCommands(self: FacetSelf) {
 	pageHold(self, Commands);
 	mentionType(self, ConnectedMention, {
 		title: messages.message("pageTitle"),
-		icon: LinkIcon,
+		icon: CableIcon,
 		source: Source,
 		open: ({ thing, workspace }) => ({
 			kind: "target",

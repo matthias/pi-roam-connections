@@ -1,5 +1,5 @@
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { LinkIcon, requestForm, thingPage } from "@earendil-works/pi-roam/v1/web";
+import { requestForm, thingPage } from "@earendil-works/pi-roam/v1/web";
 import { preferenceSection } from "@earendil-works/pi-roam/v1/web/preferences";
 import { composerPart, entryRenderer } from "@earendil-works/pi-roam/v1/web/transcript";
 import { ConnectionsKind, PersonalKind } from "./contract.ts";
@@ -7,6 +7,7 @@ import { PrivateNote, ResultNote, UnclearNote, WithheldNote } from "./entries.ts
 import { messages } from "./messages.ts";
 import { connectionsPlugin } from "./plugin.ts";
 import { ApprovalRequest, ConsentRequest } from "./requests.ts";
+import { CableIcon } from "./web/cable-icon.tsx";
 import { connectionCommands } from "./web/commands.tsx";
 import { ConsentDescription, ConsentForm } from "./web/consent-form.tsx";
 import { SECTION } from "./web/overview.tsx";
@@ -20,7 +21,7 @@ import { PrivateEntry, UnclearEntry, WithheldEntry } from "./web/withheld-entry.
 export default defineFacet((_host, self) => {
 	thingPage(self, ConnectionsKind, {
 		title: messages.message("kindTitle"),
-		icon: LinkIcon,
+		icon: CableIcon,
 		views: [],
 		configuration: true,
 		settings: { component: ConnectionsSettings },
@@ -28,7 +29,7 @@ export default defineFacet((_host, self) => {
 	});
 	thingPage(self, PersonalKind, {
 		title: messages.message("kindTitle"),
-		icon: LinkIcon,
+		icon: CableIcon,
 		views: [],
 		configuration: true,
 		settings: { component: PersonalSettings },
@@ -36,19 +37,19 @@ export default defineFacet((_host, self) => {
 	preferenceSection(self, {
 		name: SECTION,
 		title: messages.message("pageTitle"),
-		icon: LinkIcon,
+		icon: CableIcon,
 		component: MyConnections,
 	});
 	connectionCommands(self);
 	composerPart(self, { slot: "below", part: connectionsPlugin.id("first"), component: FirstConnection });
 	requestForm(self, ApprovalRequest, QuestionForm, {
 		title: messages.message("questionTitle"),
-		icon: LinkIcon,
+		icon: CableIcon,
 		description: QuestionDescription,
 	});
 	requestForm(self, ConsentRequest, ConsentForm, {
 		title: messages.message("questionTitle"),
-		icon: LinkIcon,
+		icon: CableIcon,
 		description: ConsentDescription,
 	});
 	entryRenderer(self, WithheldNote, WithheldEntry);

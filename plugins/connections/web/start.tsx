@@ -3,7 +3,7 @@ import { useHeld, useMe, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { Mine } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { Logo } from "./logos.tsx";
+import { CableIcon } from "./cable-icon.tsx";
 import { usePlaces } from "./places.ts";
 import { openMine } from "./settings.tsx";
 import styles from "./styles.module.css";
@@ -23,10 +23,7 @@ function Unconnected() {
 	if (!places || places.some(({ connections }) => connections.length > 0)) return null;
 	return (
 		<button className={styles.first} onClick={() => openMine()} type="button">
-			<span aria-hidden="true">
-				<Logo service="gmail" />
-				<Logo service="drive" />
-			</span>
+			<CableIcon />
 			{t("connectFirst")}
 		</button>
 	);
