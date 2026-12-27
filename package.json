@@ -1,6 +1,6 @@
 {
 	"name": "@getwizards/pi-roam-connections",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"description": "Connects services such as Gmail and Google Drive, so Pi's agents can work with your mail and files.",
 	"keywords": [
 		"pi-roam-plugin"
