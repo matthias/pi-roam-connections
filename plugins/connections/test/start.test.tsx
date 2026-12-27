@@ -10,7 +10,7 @@ import { Mine } from "../contract.ts";
 import type { ServiceId } from "../services.ts";
 import { FirstConnection } from "../web/start.tsx";
 
-const NAME = "Connect Gmail, Drive and more";
+const NAME = "Connect Accounts & Services";
 
 it("leads to the connections until there is one", async () => {
 	const page = await componentPage({ as: "editor" });

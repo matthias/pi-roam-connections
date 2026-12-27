@@ -279,7 +279,7 @@ export const messages = connectionsPlugin.messages({
 
 		pageTitle: "Connections",
 		sharedName: "Shared connections",
-		connectFirst: "Connect Gmail, Drive and more",
+		connectFirst: "Connect Accounts & Services",
 		openTitle: "Open a connection…",
 		sharedPlaces: "Shared connections…",
 		addConnection: "Add a connection",
@@ -690,7 +690,7 @@ export const messages = connectionsPlugin.messages({
 
 		pageTitle: "Verbindungen",
 		sharedName: "Geteilte Verbindungen",
-		connectFirst: "Gmail, Drive und mehr verbinden",
+		connectFirst: "Konten & Dienste verbinden",
 		openTitle: "Verbindung öffnen…",
 		sharedPlaces: "Geteilte Verbindungen…",
 		addConnection: "Verbindung hinzufügen",

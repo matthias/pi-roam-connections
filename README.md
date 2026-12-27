@@ -126,7 +126,7 @@ A mail has a dialog of its own. It shows the account it goes out from, the recip
 
 ## Connect
 
-1. While nothing is connected, press **Connect Gmail, Drive and more** under a new chat. Later, press Cmd+K and choose **Connections**. It is also in your own settings, and in a place's settings. It is the same page: there it also shows what is shared with the place. Your private accounts are seen only by you.
+1. While nothing is connected, press **Connect Accounts & Services** under a new chat. Later, press Cmd+K and choose **Connections**. It is also in your own settings, and in a place's settings. It is the same page: there it also shows what is shared with the place. Your private accounts are seen only by you.
 2. Press **Connect** beside a service, give your address if it is a Google service, and choose **Only me** or **Share with the team**. The first time with a Google account, Pi asks for a [key from Google](#the-key-from-google).
 3. The service's page opens. Allow the access there.
 
