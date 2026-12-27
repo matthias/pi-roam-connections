@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### New
+
+- While nothing is connected, a button under a new chat leads to your first connection.
+- Cmd+K (Ctrl+K) finds your connections: type a service or an address to open where it is connected, or choose **Connections**, **Shared connections…**, **Open a connection…** or **Add a connection**. Your own accounts show only for you.
+
 ### Fixed
 
 - A Notion account you connect is called "Notion", not "notion". One you connected before keeps its name until you remove it and connect it again.

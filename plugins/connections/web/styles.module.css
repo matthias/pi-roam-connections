@@ -985,3 +985,47 @@ img[data-logo] {
 .exactly {
 	margin-block-start: 8px;
 }
+
+/* Under a new session's composer, beside Pi's own pill for the tour: its size, without its colors. */
+.first {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	block-size: 2rem;
+	padding: 0 0.75rem;
+	border: 1.5px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-full);
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-primary);
+	font-family: var(--semantic-font-family-ui);
+	font-size: 1rem;
+	font-weight: 600;
+	line-height: 1.5rem;
+	white-space: nowrap;
+	cursor: pointer;
+
+	> span {
+		display: inline-flex;
+		gap: 0.25rem;
+	}
+
+	svg {
+		flex: none;
+		inline-size: 1rem;
+		block-size: 1rem;
+	}
+
+	&:hover {
+		background: var(--semantic-color-background-fill-ghost-hover);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--semantic-color-border-information);
+		outline-offset: 2px;
+	}
+
+	@media (max-width: 47.99rem) {
+		block-size: 2.75rem;
+	}
+}

@@ -4,7 +4,7 @@ Gmail, Google Drive, Notion and other services for Pi's agents. Each account bel
 
 <img src=".github/readme/connections.png" width="720" alt="The Connections page in Pi, with accounts only for you and accounts shared with the team">
 
-It needs [Pi Roam](https://pi.dev/roam) 1.12 or newer.
+It needs [Pi Roam](https://pi.dev/roam) 1.11 or newer.
 
 ## Install
 
@@ -224,6 +224,6 @@ npm run test:page
 
 How changes get into the changelog, and how a release is made: [RELEASING.md](RELEASING.md).
 
-Needs Pi Roam 1.12 or newer and Node 26.15.1. The tests use a fake Google, a fake directory and fake servers, and no real account.
+Needs Node 26.15.1; the page tests run on Pi Roam 1.12. The tests use a fake Google, a fake directory and fake servers, and no real account.
 
 MIT. Parts are adapted from howaboua-agent-stuff, see [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES). The logos and names of the services belong to their owners.
