@@ -5,6 +5,7 @@
 ### Fixed
 
 - A Notion account you connect is called "Notion", not "notion". One you connected before keeps its name until you remove it and connect it again.
+- The English examples for Gmail and Google Drive use an English sample name.
 
 ## [0.1.0] - 2026-12-27
 

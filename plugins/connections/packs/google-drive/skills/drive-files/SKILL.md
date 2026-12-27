@@ -9,7 +9,7 @@ Pi only reads in Drive. It can't create, change, move or share a file.
 
 ## Finding the right one
 
-- `search_files` takes a query, not a sentence: `title contains 'Müller Bau'`, `fullText contains 'Zahlungsziel'`, `modifiedTime > '2026-10-01T00:00:00Z'`, `'<folder id>' in ancestors`. Join them with `and`, `or` and `not`.
+- `search_files` takes a query, not a sentence: `title contains 'Brook & Sons'`, `fullText contains 'payment terms'`, `modifiedTime > '2026-10-01T00:00:00Z'`, `'<folder id>' in ancestors`. Join them with `and`, `or` and `not`.
 - Leave words like "document", "table" or "PDF" out of the title. Ask for the kind instead: `mimeType = 'application/pdf'`, `'application/vnd.google-apps.document'`, `'application/vnd.google-apps.spreadsheet'`.
 - Look in the title first, then in the text. If you know the client's folder, search within it.
 - "The one from yesterday": `list_recent_files`.
