@@ -2,6 +2,7 @@
 
 import type { Answers, ServiceRound, ServiceTool } from "../contract.ts";
 import { isRecord } from "../json.ts";
+import { isSeen } from "../rules.ts";
 import { type BuiltInId, kindOf, SERVICES } from "../services.ts";
 
 const PROTOCOL = "2026-07-28";
@@ -28,7 +29,7 @@ export class GoogleError extends Error {
 	}
 }
 
-/** It broke off while a mail was going out: nobody knows whether it did. */
+/** It broke off while a mail or a change was going out: nobody knows whether it did. */
 export class Unclear extends Error {}
 /** Answers that say for certain that nothing was done. */
 const SURE = new Set([-32700, -32600, -32601, -32602]);
@@ -134,7 +135,7 @@ export async function callTool(
 	const result = await request(service, token, "tools/call", { name, arguments: args, ...answers }, signal).catch(
 		(error: unknown) => {
 			const sure = error instanceof Unauthorized || (error instanceof GoogleError && error.sure);
-			throw kindOf(service, name) === "send" && !sure ? new Unclear() : error;
+			throw isSeen(kindOf(service, name)) && !sure ? new Unclear() : error;
 		},
 	);
 	const { inputRequests, requestState, resultType, ...rest } = result;

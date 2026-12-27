@@ -65,6 +65,8 @@ export const Connection = obj({
 	by: str<PersonId | "">(),
 	/** The one used for reading when nobody says which. */
 	standard: bool(),
+	/** Whether it was signed in with a key of its own, not the provider's one for all accounts. */
+	ownKey: opt(bool()),
 	/** `again`: the service no longer takes the sign-in. `unclaimed`: off until whoever signed in does so again. */
 	status: oneOf("off", "connecting", "connected", "again", "failed", "unclaimed"),
 	/** The service's own words when it failed, `""` for none. Never what it answered to a sign-in. */
@@ -142,7 +144,7 @@ export type CallArgs = Static<typeof CallArgs>;
 export const Caller = obj({ who: Who, id: str(), session: str(), limits: opt(map(Rule)) });
 export type Caller = Static<typeof Caller>;
 
-/** `client` asks for the provider's client even when Pi has one, and keeps the new one. `key` asks for an added service's key. `send` also asks to send. */
+/** `client` asks for a provider's client even when Pi has one. `key` asks for an added service's key. `send` also asks to send. */
 export const SignInMethod = oneOf("page", "client", "key", "send");
 export type SignInMethod = Static<typeof SignInMethod>;
 
@@ -162,7 +164,9 @@ export const SignInNow = obj({
 	/** Whether that account was there before. */
 	again: bool(),
 	sending: bool(),
-	/** The service, when a person adds it with this. */
+	/** The address the person gave for a new account of a built-in service. */
+	address: opt(str()),
+	/** The service, when a person added it. */
 	added: opt(Added),
 	status: oneOf("working", "done", "failed"),
 	/** Why it failed. */
@@ -191,7 +195,9 @@ const MANAGE = {
 	/**
 	 * `account`: the one to sign in to again; left out, a new one, of the service `added` when it isn't built in. Such a
 	 * service doesn't say whose account it is: when one is there already, a new one needs `another`, the person's word
-	 * that it is one. Pi finishes the sign-in by itself (`Mine.signIn`).
+	 * that it is one. `address`: whose account of a built-in service it will be. It decides which client Pi signs in with:
+	 * one the person gave for that address before, else the provider's one for all accounts. A new client is for this
+	 * account alone, or with `everyone` for all accounts from then on. Pi finishes the sign-in by itself (`Mine.signIn`).
 	 */
 	startSignIn: method(
 		obj({
@@ -199,6 +205,8 @@ const MANAGE = {
 			account: opt(AccountId),
 			added: opt(Added),
 			another: opt(bool()),
+			address: opt(str({ max: 320 })),
+			everyone: opt(bool()),
 			method: SignInMethod,
 		}),
 		AttemptId,
@@ -294,6 +302,8 @@ export const Mine = connectionsPlugin.remote("mine", {
 		thing: str<PersonalId | "">(),
 		connections: arr(Connection),
 		clients: arr(ProviderId),
+		/** The addresses they can sign in with at a provider without giving a client again. */
+		keys: arr(obj({ provider: ProviderId, address: str() })),
 		activity: arr(Line),
 		/** The services that are used through a pack's actions. */
 		services: arr(PackService),

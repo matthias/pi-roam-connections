@@ -104,7 +104,7 @@ function Value({ card, path, value }: Of & { readonly path: string; readonly val
 		const said = field?.values && Object.hasOwn(field.values, value) ? field.values[value] : undefined;
 		if (!said) {
 			// Without a service's card, as for a mail's draft, nobody said that the text could be Markdown.
-			return <Drawn as={card?.host ? field?.as : "text"} text={value} />;
+			return <Drawn as={card?.host ? field?.as : (field?.as ?? "text")} text={value} />;
 		}
 		return (
 			<>
@@ -113,6 +113,7 @@ function Value({ card, path, value }: Of & { readonly path: string; readonly val
 		);
 	}
 	if (Array.isArray(value)) {
+		if (value.every(Array.isArray)) return <Cells rows={value} />;
 		if (value.length === 1) return <Value card={card} path={path} value={value[0]} />;
 		return (
 			<ul className={value.some(isRecord) ? styles.things : styles.values}>
@@ -133,6 +134,40 @@ function Value({ card, path, value }: Of & { readonly path: string; readonly val
 	return String(value);
 }
 
+/** Rows of cells, as they go into a spreadsheet: `null` leaves a cell alone, an empty text clears it. */
+function Cells({ rows }: { readonly rows: readonly (readonly unknown[])[] }) {
+	const { t } = useMessages(messages);
+	return (
+		<div className={styles.cells}>
+			<table>
+				<tbody>
+					{rows.map((row, at) => (
+						// biome-ignore lint/suspicious/noArrayIndexKey: what a call passes on never changes
+						<tr key={at}>
+							{row.map((cell, place) => (
+								// biome-ignore lint/suspicious/noArrayIndexKey: as above
+								<td key={place}>
+									{isEmpty(cell) ? (
+										<span className={styles.none}>{t(cell === "" ? "empty" : "unchanged")}</span>
+									) : (
+										visible(typeof cell === "string" ? cell : JSON.stringify(cell))
+									)}
+								</td>
+							))}
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
+	);
+}
+
+/** What one of several changes does, by its only name: `insertText` holds everything about it. */
+const changeIn = (value: Record<string, unknown>): string => {
+	const [only, ...more] = Object.entries(value);
+	return only && more.length === 0 && isRecord(only[1]) ? visible(spoken(only[0])) : "";
+};
+
 function Thing({
 	card,
 	number,
@@ -143,7 +178,11 @@ function Thing({
 	return (
 		<Collapsible.Root>
 			<Collapsible.Trigger className={styles.thing}>
-				<span className={styles.thingName}>{nameOf(value, card) || t("item", number)}</span>
+				<span className={styles.thingName}>
+					{(card?.host ? [nameOf(value, card)] : [changeIn(value), nameOf(value, card)])
+						.filter(Boolean)
+						.join(": ") || t("item", number)}
+				</span>
 				<ExpandMoreIcon />
 			</Collapsible.Trigger>
 			<Collapsible.Panel className={styles.thingOpen}>

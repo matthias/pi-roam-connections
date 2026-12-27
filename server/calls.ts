@@ -20,6 +20,7 @@ import {
 	type Decision,
 	decide,
 	decideTool,
+	isSeen,
 	type Rules,
 	type ToolNow,
 	type ToolRules,
@@ -61,8 +62,8 @@ export interface Way {
 	): Promise<ServiceRound>;
 	/** The mail a call would send now. It only reads, and throws where a person couldn't see all of it. */
 	mail(call: CallArgs, read: Read, context: Context): Promise<Mail>;
-	/** How a person is shown a call of an added service. */
-	card(call: CallArgs): Card | undefined;
+	/** How a person is shown a call of an added service, or a change in a built-in one, with what it is about. */
+	card(call: CallArgs, line: CallId, read: Read, context: Context): Promise<Card | undefined>;
 	/** Lets go of a call that waits at the service for an answer that won't come. */
 	drop(line: CallId): void;
 }
@@ -115,7 +116,7 @@ const stamped = (call: string, line: CallId, mail: Mail | undefined) =>
 				.digest("hex")}`
 		: call;
 
-/** An answer that says it failed, in words that leave open whether the mail is out. */
+/** An answer that says it failed, in words that leave open whether it was done. */
 const leavesOpen = (result: Record<string, unknown>) =>
 	result.isError === true &&
 	/deadline|time[ds]?[ -]?out|unavailable|internal|backend/i.test(JSON.stringify(result.content ?? ""));
@@ -141,10 +142,10 @@ export async function callThrough(way: Way, by: Caller, call: CallArgs, context:
 		(known === null || known.connections !== way.connections || known.call.split(".")[0] !== print)
 	)
 		throw invalid("args", "connections: this answer belongs to another call");
-	// Cut off while the mail was going out, by a restart for one: it never goes out a second time.
+	// Cut off while the mail or change was going out, by a restart for one: it never goes out a second time.
 	if (
 		known &&
-		kind === "send" &&
+		isSeen(kind) &&
 		(known.outcome === "running" || known.outcome === "unclear" || known.outcome === "done")
 	)
 		return { kind: "unclear" };
@@ -216,13 +217,13 @@ export async function callThrough(way: Way, by: Caller, call: CallArgs, context:
 		if (!answered || !isFrom(answered, way.owner))
 			throw invalid("args", "connections: only the account's owner answers for it");
 	}
+	const read: Read = async (tool, args) => {
+		if (kindOf(call.service, tool) !== "read") throw new Error("Only reading is for the card");
+		const out = { service: call.service, tool, arguments: args, line, mark: "" };
+		const round = await way.send(out, context.abortSignal);
+		return round.kind === "complete" ? round.result : undefined;
+	};
 	if (kind === "send") {
-		const read: Read = async (tool, args) => {
-			if (kindOf(call.service, tool) !== "read") throw new Error("Only reading is for the card");
-			const out = { service: call.service, tool, arguments: args, line, mark: "" };
-			const round = await way.send(out, context.abortSignal);
-			return round.kind === "complete" ? round.result : undefined;
-		};
 		try {
 			mail = await way.mail(call, read, context);
 		} catch (error) {
@@ -235,7 +236,7 @@ export async function callThrough(way: Way, by: Caller, call: CallArgs, context:
 		}
 	}
 	let approved = known?.approved ?? false;
-	const card = added ? way.card(call) : undefined;
+	const card = added || kind === "write" ? await way.card(call, line, read, context) : undefined;
 	const shown = { ...(mail ? { mail } : {}), ...(card ? { card } : {}) };
 	if (decision.rule === "ask" && !approved) {
 		if (!call.approval) {
@@ -282,10 +283,10 @@ export async function callThrough(way: Way, by: Caller, call: CallArgs, context:
 		}
 		await end("failed");
 		// Whoever called has to know for certain that it isn't out.
-		if (kind === "send" && !isChordError(error, "invalid"))
+		if (isSeen(kind) && !isChordError(error, "invalid"))
 			throw invalid(
 				"args",
-				`connections: this mail wasn't sent. ${error instanceof GoogleError ? error.message : "Gmail can't be reached right now"}`,
+				`connections: ${kind === "send" ? "this mail wasn't sent" : "nothing was changed"}. ${error instanceof GoogleError ? error.message : "Google can't be reached right now"}`,
 			);
 		throw error;
 	}
@@ -293,7 +294,7 @@ export async function callThrough(way: Way, by: Caller, call: CallArgs, context:
 		await end("service");
 		return { ...round, line };
 	}
-	if (kind === "send" && !saidNo(call) && leavesOpen(round.result)) {
+	if (isSeen(kind) && !saidNo(call) && leavesOpen(round.result)) {
 		await end("unclear");
 		return { kind: "unclear" };
 	}

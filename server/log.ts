@@ -186,8 +186,8 @@ export function serveLog(host: FacetHost<PiRoamPrincipal>): void {
 				self.tx(async (tx) => {
 					const row = await tx.get(lines, { line });
 					if (row?.outcome !== from) return false;
-					// A mail that went out, or may have: the same call coming again is known, and doesn't send it twice.
-					const sent = row.kind === "send" && (to === "done" || to === "unclear");
+					// A mail or a change that went out, or may have: the same call coming again is known, and isn't done twice.
+					const sent = (row.kind === "send" || row.kind === "write") && (to === "done" || to === "unclear");
 					tx.put(lines, {
 						...row,
 						...set,

@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.1.3] - 2026-12-27
+
+### New
+
+- Google Calendar, Docs, Sheets, Slides, Tasks, Contacts and Chat. One key per Google account is enough for all of them; each is connected on its own.
+- Agents read there from the start. Every change asks you first and shows the event, file or task it is about by its name. Writing in Chat is off until you switch it on. Deleting isn't possible.
+- Private @gmail.com addresses connect next to your company's account: each Google account can have a key of its own, used for all its Google services.
+
+### Changed
+
+- Setting up Google is one page at Google and one file to drop into Pi. Pi asks for your address first and says exactly which file it needs. Keys you gave Pi before keep working, as the one key for all accounts under **Advanced**.
+- While you sign in at Google, **Google shows an error?** lets you give Pi another key.
+- The button under a new chat, shown while nothing is connected, now says **Connect Accounts & Services**.
+
+### Fixed
+
+- The notice that a service is connected always says which one.
+
 ## [0.1.2] - 2026-12-27
 
 ### Fixed

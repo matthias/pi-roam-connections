@@ -3,13 +3,13 @@ import { Button, Collapsible, Stack, Text } from "@earendil-works/elanor-react";
 import { ErrorLine, ExpandMoreIcon, type RequestFormProps, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { Mail } from "../mail.ts";
 import { messages } from "../messages.ts";
+import { ownCard, toolWords } from "../own-cards.ts";
 import { spoken, visible } from "../pack.ts";
 import type { ConsentAnswer, ConsentInput } from "../requests.ts";
-import { kindOf, titleOf } from "../services.ts";
+import { builtIn, kindOf, titleOf } from "../services.ts";
 import { useWords } from "./drawn.tsx";
 import { Exact, Fields, nameOf, thingsIn } from "./given.tsx";
 import { Logo } from "./logos.tsx";
-import { ownCard } from "./own-cards.ts";
 import styles from "./styles.module.css";
 
 const isLong = (text: string) => text.length > 600 || text.split("\n").length > 12;
@@ -22,10 +22,11 @@ export function ConsentDescription({ input }: Pick<Props, "input">) {
 	const words = useWords();
 	const { card, host, mail, service, tool } = input;
 	if (mail) return t("mailAsk");
-	if (!card && !host)
+	const own = toolWords(service, tool);
+	if (!card && !host && !own)
 		return t(kindOf(service, tool) === "draft" ? "askDraft" : service === "gmail" ? "askRead" : "askReadFiles");
 	const title = titleOf(service, input.title);
-	const what = card ? words(card.heading) : visible(spoken(tool));
+	const what = card ? words(card.heading) : own ? words(own) : visible(spoken(tool));
 	// A service's own words never stand there as if they were Pi's.
 	return what.toLowerCase().includes(title.toLowerCase()) ? what : `${title}: ${what}`;
 }
@@ -101,10 +102,17 @@ function Call({ input }: { readonly input: ConsentInput }) {
 		<>
 			<Whose input={input} />
 			{mail ? <WholeMail account={account} mail={mail} /> : null}
-			{!mail && Object.keys(given).length > 0 ? (
-				<Fields card={card ?? ownCard(input.service)} value={given} />
+			{!mail && builtIn(input.service) && card?.facts ? (
+				<ul className={styles.concerns} data-facts="">
+					{card.facts.map((fact) => (
+						<li key={fact.en}>{words(fact)}</li>
+					))}
+				</ul>
 			) : null}
-			{!mail && card?.facts ? (
+			{!mail && Object.keys(given).length > 0 ? (
+				<Fields card={card ?? ownCard(input.service, input.tool)} value={given} />
+			) : null}
+			{!mail && !builtIn(input.service) && card?.facts ? (
 				<p className={styles.quiet} data-facts="">
 					{card.facts.map(words).join(" · ")}
 				</p>
@@ -116,10 +124,10 @@ function Call({ input }: { readonly input: ConsentInput }) {
 function Over({ input, status }: { readonly input: ConsentInput; readonly status: Props["status"] }) {
 	const { t } = useMessages(messages);
 	const words = useWords();
-	const { arguments: given, card, service } = input;
+	const { arguments: given, card, service, tool } = input;
 	const things = thingsIn(given);
 	const [first] = things;
-	const names = card ?? ownCard(service);
+	const names = card ?? ownCard(service, tool);
 	const about = nameOf(given, names, words) || nameOf(first, names, words);
 	return (
 		<Collapsible.Root>
