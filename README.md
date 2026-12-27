@@ -52,7 +52,7 @@ This is an early version.
 | :---: | --- | --- | --- | --- |
 | <img src=".github/readme/logos/gmail.svg" width="36" height="36" alt="Gmail logo"> | **Gmail** | Search and read mail, write drafts, send | Reading and drafts allowed, sending off | Real accounts |
 | <img src=".github/readme/logos/google-drive.svg" width="36" height="36" alt="Google Drive logo"> | **Google Drive** | Search and read files | Allowed | Real accounts |
-| <img src=".github/readme/logos/google-calendar.svg" width="36" height="36" alt="Google Calendar logo"> | **Google Calendar** | Find events and free times, create and change events, answer invitations | Reading allowed, changes ask first | A simulated Google only |
+| <img src=".github/readme/logos/google-calendar.svg" width="36" height="36" alt="Google Calendar logo"> | **Google Calendar** | Find events and free times, create and change events, answer invitations | Reading allowed, changes ask first | Real accounts |
 | <img src=".github/readme/logos/google-docs.svg" width="36" height="36" alt="Google Docs logo"> | **Google Docs** | Read and edit documents | Reading allowed, changes ask first | A simulated Google only |
 | <img src=".github/readme/logos/google-sheets.svg" width="36" height="36" alt="Google Sheets logo"> | **Google Sheets** | Read and edit spreadsheets | Reading allowed, changes ask first | A simulated Google only |
 | <img src=".github/readme/logos/google-slides.svg" width="36" height="36" alt="Google Slides logo"> | **Google Slides** | Read and edit presentations | Reading allowed, changes ask first | A simulated Google only |

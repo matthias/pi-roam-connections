@@ -58,7 +58,7 @@ While nothing is connected, press **Connect Accounts & Services** under a new ch
 | --- | --- | --- | --- |
 | **Gmail** | Search and read mail, write drafts, send | Reading and drafts allowed, sending off | Real accounts |
 | **Google Drive** | Search and read files | Allowed | Real accounts |
-| **Google Calendar** | Find events and free times, create and change events, answer invitations | Reading allowed, changes ask first | A simulated Google only |
+| **Google Calendar** | Find events and free times, create and change events, answer invitations | Reading allowed, changes ask first | Real accounts |
 | **Google Docs** | Read and edit documents | Reading allowed, changes ask first | A simulated Google only |
 | **Google Sheets** | Read and edit spreadsheets | Reading allowed, changes ask first | A simulated Google only |
 | **Google Slides** | Read and edit presentations | Reading allowed, changes ask first | A simulated Google only |
