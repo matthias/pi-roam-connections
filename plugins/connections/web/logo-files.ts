@@ -55,6 +55,12 @@ import _g2 from "./logos/g2.svg?url";
 import _github from "./logos/github.svg?url";
 import _glama from "./logos/glama.svg?url";
 import _godaddy from "./logos/godaddy.svg?url";
+import _google_calendar from "./logos/google-calendar.svg?url";
+import _google_chat from "./logos/google-chat.svg?url";
+import _google_docs from "./logos/google-docs.svg?url";
+import _google_sheets from "./logos/google-sheets.svg?url";
+import _google_slides from "./logos/google-slides.svg?url";
+import _google_tasks from "./logos/google-tasks.svg?url";
 import _greptile from "./logos/greptile.svg?url";
 import _gusto from "./logos/gusto.svg?url";
 import _hackmd from "./logos/hackmd.svg?url";
@@ -183,8 +189,10 @@ export const LOGO_FILES: Readonly<Record<string, readonly [url: string, kind: Lo
 	"buddy.works": [_buddy, "picture"],
 	"buffer.com": [_buffer, "outline"],
 	"cal.com": [_cal_com, "outline"],
+	"calendarmcp.googleapis.com": [_google_calendar, "picture"],
 	"canva.com": [_canva, "picture"],
 	"chartmogul.com": [_chartmogul, "outline"],
+	"chatmcp.googleapis.com": [_google_chat, "picture"],
 	"clarivate.com": [_clarivate, "picture"],
 	"clerk.com": [_clerk, "picture"],
 	"clickup.com": [_clickup, "picture"],
@@ -199,6 +207,7 @@ export const LOGO_FILES: Readonly<Record<string, readonly [url: string, kind: Lo
 	"datocms.com": [_datocms, "picture"],
 	"deepgram.com": [_deepgram, "picture"],
 	"depositphotos.com": [_depositphotos, "outline"],
+	"docsmcp.googleapis.com": [_google_docs, "picture"],
 	"doordash.com": [_doordash, "picture"],
 	"dovetail.com": [_dovetail, "outline"],
 	"dropbox.com": [_dropbox, "picture"],
@@ -278,6 +287,7 @@ export const LOGO_FILES: Readonly<Record<string, readonly [url: string, kind: Lo
 	"sentry.dev": [_sentry, "outline"],
 	"sentry.io": [_sentry, "outline"],
 	"shazam.com": [_shazam, "picture"],
+	"sheetsmcp.googleapis.com": [_google_sheets, "picture"],
 	"shopee.com": [_shopee, "picture"],
 	"shopify.com": [_shopify, "picture"],
 	"shopware.com": [_shopware, "picture"],
@@ -286,6 +296,7 @@ export const LOGO_FILES: Readonly<Record<string, readonly [url: string, kind: Lo
 	"similarweb.com": [_similarweb, "outline"],
 	"sketchup.com": [_sketchup, "picture"],
 	"slack.com": [_slack, "picture"],
+	"slidesmcp.googleapis.com": [_google_slides, "picture"],
 	"solana.com": [_solana, "mixed"],
 	"sourcegraph.com": [_sourcegraph, "picture"],
 	"spaceship.com": [_spaceship, "picture"],
@@ -297,6 +308,7 @@ export const LOGO_FILES: Readonly<Record<string, readonly [url: string, kind: Lo
 	"supabase.com": [_supabase, "picture"],
 	"surveymonkey.com": [_surveymonkey, "picture"],
 	"target.com": [_target, "picture"],
+	"tasksmcp.googleapis.com": [_google_tasks, "picture"],
 	"tavily.com": [_tavily, "picture"],
 	"thumbtack.com": [_thumbtack, "picture"],
 	"ticketmaster.com": [_ticketmaster, "picture"],

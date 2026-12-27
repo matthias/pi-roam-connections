@@ -10,7 +10,17 @@ import { Logo } from "./logos.tsx";
 import styles from "./styles.module.css";
 import type { Connecting, Wanted } from "./use-connect.ts";
 
-const LINES = { gmail: "gmailLine", drive: "driveLine" } as const satisfies Record<BuiltInId, string>;
+const LINES = {
+	gmail: "gmailLine",
+	calendar: "calendarLine",
+	drive: "driveLine",
+	docs: "docsLine",
+	sheets: "sheetsLine",
+	slides: "slidesLine",
+	tasks: "tasksLine",
+	contacts: "contactsLine",
+	chat: "chatLine",
+} as const satisfies Record<BuiltInId, string>;
 const FEATURED_LINES = {
 	Linear: "linearLine",
 	Notion: "notionLine",

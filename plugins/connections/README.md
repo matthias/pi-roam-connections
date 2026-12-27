@@ -1,6 +1,6 @@
 # Connections
 
-Gmail, Google Drive, Notion and other services for Pi's agents. Each account belongs to you alone unless you share it, and you decide what agents may do with it.
+Gmail, Google Drive, Calendar, Docs, Notion and other services for Pi's agents. Each account belongs to you alone unless you share it, and you decide what agents may do with it.
 
 ![The Connections page in Pi, with accounts only for you and accounts shared with the team](https://raw.githubusercontent.com/matthias/pi-roam-connections/main/.github/readme/connections.png)
 
@@ -58,6 +58,13 @@ While nothing is connected, press **Connect Gmail, Drive and more** under a new 
 | --- | --- | --- | --- |
 | **Gmail** | Search and read mail, write drafts, send | Reading and drafts allowed, sending off | Real accounts |
 | **Google Drive** | Search and read files | Allowed | Real accounts |
+| **Google Calendar** | Find events and free times, create and change events, answer invitations | Reading allowed, changes ask first | A simulated Google only |
+| **Google Docs** | Read and edit documents | Reading allowed, changes ask first | A simulated Google only |
+| **Google Sheets** | Read and edit spreadsheets | Reading allowed, changes ask first | A simulated Google only |
+| **Google Slides** | Read and edit presentations | Reading allowed, changes ask first | A simulated Google only |
+| **Google Tasks** | Read, create, change and complete tasks | Reading allowed, changes ask first | A simulated Google only |
+| **Google Contacts** | Look people up | Allowed | A simulated Google only |
+| **Google Chat** | Search and read messages, write messages | Reading allowed, writing off | A simulated Google only |
 | **Notion** | Search, read, write and change pages | Asks first | Real accounts |
 | **gSales** | Read customers, offers, invoices, contracts and articles | Asks first | A simulated service only |
 | **X** | Search and read posts, publish a post | Reading asks first, posting off | A simulated service only |
@@ -70,7 +77,8 @@ Any other service with a public MCP server can be added by search or by its addr
 - **Only me**: agents use the account only in chats that are yours alone, and only you answer their questions.
 - **Share with the team**: agents use it in every chat of the place you share it with. Editors and Admins there answer.
 - Where a rule says **Ask first**, Pi shows what will go out, field by field, and waits. **Allow once** counts for that one call.
-- Mail is off until a person switches it on. Then a person sees every mail whole before it goes out.
+- Sending mail and writing in Chat are off until a person switches them on. Then a person sees every message whole before it goes out.
+- Changes in Calendar, Docs, Sheets, Slides and Tasks always ask first.
 
 ## More
 

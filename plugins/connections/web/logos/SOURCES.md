@@ -33,8 +33,10 @@ license is the one the collection states for the drawing.
 | buddy.works | buddy | CC0-1.0 | @thesvg/icons | https://buddy.works/about |
 | buffer.com | buffer | CC0-1.0 | @thesvg/icons | https://buffer.com |
 | cal.com | cal-com | CC0-1.0 | @thesvg/icons | https://cal.com |
+| calendarmcp.googleapis.com | google-calendar | CC0-1.0 | @thesvg/icons | https://calendar.google.com/ |
 | canva.com | canva | MIT | @thesvg/icons | https://www.canva.com/ |
 | chartmogul.com | chartmogul | CC0-1.0 | @thesvg/icons | https://chartmogul.com/company/ |
+| chatmcp.googleapis.com | google-chat | CC0-1.0 | @thesvg/icons | https://chat.google.com/ |
 | clarivate.com | clarivate | CC0-1.0 | @thesvg/icons | https://clarivate.com |
 | clerk.com | clerk | CC0-1.0 | @thesvg/icons | https://clerk.com |
 | clickup.com | clickup | CC0-1.0 | @thesvg/icons | https://clickup.com/brand |
@@ -49,6 +51,7 @@ license is the one the collection states for the drawing.
 | datocms.com | datocms | CC0-1.0 | @thesvg/icons | https://www.datocms.com/company/brand-assets |
 | deepgram.com | deepgram | CC0-1.0 | @thesvg/icons | https://deepgram.com/company/newsroom |
 | depositphotos.com | depositphotos | CC0-1.0 | @thesvg/icons | https://blog.depositphotos.com |
+| docsmcp.googleapis.com | google-docs | CC0-1.0 | @thesvg/icons | https://www.google.com/docs/about |
 | doordash.com | doordash | CC0-1.0 | @thesvg/icons | https://www.doordash.com/about/ |
 | dovetail.com | dovetail | CC0-1.0 | @thesvg/icons | https://dovetail.com/help/press-kit |
 | dropbox.com | dropbox | CC0-1.0 | @thesvg/icons | https://www.dropbox.com/ |
@@ -128,6 +131,7 @@ license is the one the collection states for the drawing.
 | sentry.dev | sentry | CC0-1.0 | @thesvg/icons | https://sentry.io/ |
 | sentry.io | sentry | CC0-1.0 | @thesvg/icons | https://sentry.io/ |
 | shazam.com | shazam | CC0-1.0 | @thesvg/icons | https://shazam.com |
+| sheetsmcp.googleapis.com | google-sheets | CC0-1.0 | @thesvg/icons | https://sheets.google.com/ |
 | shopee.com | shopee | CC0-1.0 | @thesvg/icons | https://shopee.com |
 | shopify.com | shopify | CC0-1.0 | @thesvg/icons | https://www.shopify.com |
 | shopware.com | shopware | CC0-1.0 | @thesvg/icons | https://www.shopware.com/en/press/press-material/ |
@@ -136,6 +140,7 @@ license is the one the collection states for the drawing.
 | similarweb.com | similarweb | CC0-1.0 | @thesvg/icons | https://www.similarweb.com |
 | sketchup.com | sketchup | CC0-1.0 | @thesvg/icons | https://www.sketchup.com |
 | slack.com | slack | MIT | @thesvg/icons | https://www.slack.com |
+| slidesmcp.googleapis.com | google-slides | CC0-1.0 | @thesvg/icons | https://slides.google.com/ |
 | solana.com | solana | CC0-1.0 | @thesvg/icons | https://solana.com/ |
 | sourcegraph.com | sourcegraph | MIT | @thesvg/icons | https://about.sourcegraph.com/ |
 | spaceship.com | spaceship | CC0-1.0 | @thesvg/icons | https://www.spaceship.com |
@@ -147,6 +152,7 @@ license is the one the collection states for the drawing.
 | supabase.com | supabase | CC0-1.0 | @thesvg/icons | https://supabase.com/ |
 | surveymonkey.com | surveymonkey | CC0-1.0 | @thesvg/icons | https://www.surveymonkey.com/mp/brandassets/ |
 | target.com | target | CC0-1.0 | @thesvg/icons | https://www.target.com |
+| tasksmcp.googleapis.com | google-tasks | CC0-1.0 | @thesvg/icons | https://assistant.google.com/tasks |
 | tavily.com | tavily | MIT | @thesvg/icons | https://tavily.com |
 | thumbtack.com | thumbtack | CC0-1.0 | @thesvg/icons | https://www.thumbtack.com/press/media-resources/ |
 | ticketmaster.com | ticketmaster | CC0-1.0 | @thesvg/icons | https://design.ticketmaster.com/brand/overview/ |

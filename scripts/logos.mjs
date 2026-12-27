@@ -24,7 +24,18 @@ const GILBARBARA = {
 };
 const FREE = new Set(["CC0-1.0", "MIT"]);
 /** Domains a service has beside the one in theSVG's data. */
-const ALSO = { "notion.com": "notion", "githubcopilot.com": "github", "x.com": "x", "linkedin.com": "linkedin" };
+const ALSO = {
+	"notion.com": "notion",
+	"githubcopilot.com": "github",
+	"x.com": "x",
+	"linkedin.com": "linkedin",
+	"calendarmcp.googleapis.com": "google-calendar",
+	"chatmcp.googleapis.com": "google-chat",
+	"docsmcp.googleapis.com": "google-docs",
+	"sheetsmcp.googleapis.com": "google-sheets",
+	"slidesmcp.googleapis.com": "google-slides",
+	"tasksmcp.googleapis.com": "google-tasks",
+};
 const FROM_GILBARBARA = { "monday.com": "monday-icon" };
 
 const WEB = join(import.meta.dirname, "../plugins/connections/web");

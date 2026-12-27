@@ -5,7 +5,9 @@ import { useMemo, useState } from "react";
 import type { Line, Outcome } from "../activity.ts";
 import type { Connection } from "../contract.ts";
 import { messages } from "../messages.ts";
+import { toolWords } from "../own-cards.ts";
 import type { ServiceId } from "../services.ts";
+import { useWords } from "./drawn.tsx";
 import { Titled } from "./parts.tsx";
 import styles from "./styles.module.css";
 
@@ -109,9 +111,11 @@ function ActivityLine({
 	const { t } = useMessages(messages);
 	const me = useMe();
 	const links = useLinks();
-	const { at, by, id, kind, outcome, rule, tool, who } = line;
-	// Nobody knows of a mail that never got an end.
-	const broken = kind === "send" && outcome === "running";
+	const words = useWords();
+	const { at, by, id, kind, outcome, rule, service, tool, who } = line;
+	// Nobody knows of a mail or a change that never got an end.
+	const broken = (kind === "send" || kind === "write") && outcome === "running";
+	const own = toolWords(service, tool);
 	const made = MADE.find((one) => one === tool);
 	const mine = who === "person" && me?.kind === "person" && me.person === id;
 	const caller = who === "person" ? t(mine ? "you" : "person") : t(who === "server" ? "pi" : who);
@@ -128,10 +132,16 @@ function ActivityLine({
 	const today = new Date(at).toDateString() === new Date().toDateString();
 	return (
 		<li data-outcome={outcome}>
-			<span>{made ? t(made) : tool || t("notPossible")}</span>
+			<span>{own ? words(own) : made ? t(made) : tool || t("notPossible")}</span>
 			<span className={styles.quiet}>
 				{account ? `${account} · ` : null}
-				{t(kind === "send" && outcome === "done" ? "outSent" : SHORT[broken ? "unclear" : outcome])}
+				{t(
+					kind === "send" && outcome === "done"
+						? "outSent"
+						: kind === "write" && (broken || outcome === "unclear")
+							? "outUnclearChange"
+							: SHORT[broken ? "unclear" : outcome],
+				)}
 				{" · "}
 				<time dateTime={new Date(at).toISOString()}>
 					{formatTime(at, today ? { timeStyle: "short" } : { dateStyle: "medium", timeStyle: "short" })}

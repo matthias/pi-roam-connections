@@ -18,7 +18,7 @@ import { ConnectionsKind, Mine, PERSONAL_NAME, PersonalKind } from "./contract.t
 import { PACKS } from "./packs/files.ts";
 import { connectionsPlugin } from "./plugin.ts";
 import { ApprovalRequest, ConsentRequest } from "./requests.ts";
-import { decide } from "./rules.ts";
+import { decide, offWhenShared } from "./rules.ts";
 import { Accounts, serveAccounts } from "./server/account.ts";
 import { Alone, serveAlone } from "./server/alone.ts";
 import { Book, PERSONAL, type PlaceId, serveBook } from "./server/book.ts";
@@ -206,8 +206,8 @@ export default defineFacet((host, facet) => {
 					if (!(await mayEdit({ person, thing, workspace }, ctx)))
 						throw forbidden("connections: you can't share with this place");
 					// Others would answer for it there: that is a choice of its own.
-					if (row.rules.send === "ask")
-						await (await ctx.get(Book, {})).setRules({ account, rules: { send: "never" } }, ctx);
+					const rules = offWhenShared(row.service, row.rules);
+					if (Object.keys(rules).length > 0) await (await ctx.get(Book, {})).setRules({ account, rules }, ctx);
 					await move({ account, owner: "", place: thing, token: row.token }, PERSONAL, ctx);
 					return null;
 				},

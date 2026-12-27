@@ -4,7 +4,9 @@
 
 ### New
 
-- Private @gmail.com addresses connect next to your company's account: each Google account can have a key of its own, used for its Gmail and its Google Drive.
+- Google Calendar, Docs, Sheets, Slides, Tasks, Contacts and Chat. One key per Google account is enough for all of them; each is connected on its own.
+- Agents read there from the start. Every change asks you first and shows the event, file or task it is about by its name. Writing in Chat is off until you switch it on. Deleting isn't possible.
+- Private @gmail.com addresses connect next to your company's account: each Google account can have a key of its own, used for all its Google services.
 
 ### Changed
 

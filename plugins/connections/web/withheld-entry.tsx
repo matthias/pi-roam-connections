@@ -2,7 +2,7 @@ import { Notice, Text } from "@earendil-works/elanor-react";
 import { Share, SheetFrame, useMessages, useSheet } from "@earendil-works/pi-roam/v1/web";
 import type { EntryRendererProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { messages } from "../messages.ts";
-import { type ServiceId, titleOf } from "../services.ts";
+import { builtIn, kindsOf, type ServiceId, titleOf } from "../services.ts";
 
 type Data = { readonly service: ServiceId; readonly count: number; readonly reasons: string[] };
 
@@ -20,14 +20,17 @@ export function WithheldEntry({ entry }: EntryRendererProps<Data>) {
 	);
 }
 
-export function UnclearEntry(_props: EntryRendererProps<{ readonly service: ServiceId }>) {
+export function UnclearEntry({ entry }: EntryRendererProps<{ readonly service: ServiceId }>) {
 	const { t } = useMessages(messages);
+	const { service } = entry.data;
+	const known = builtIn(service);
+	const mail = !known || kindsOf(known).includes("send");
 	return (
 		<Notice.Root live={false} semantic="warning">
 			<Notice.Icon />
 			<Notice.Title>
-				{t("unclearTitle")}
-				<Text>{t("unclearText")}</Text>
+				{t(mail ? "unclearTitle" : "unclearChange")}
+				<Text>{mail ? t("unclearText") : t("unclearLook", titleOf(service))}</Text>
 			</Notice.Title>
 		</Notice.Root>
 	);

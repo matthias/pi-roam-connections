@@ -2,7 +2,8 @@
 
 import { PublicIcon } from "@earendil-works/pi-roam/v1/web";
 import type { ComponentType, ReactNode } from "react";
-import { type BuiltInId, builtIn, type ServiceId } from "../services.ts";
+import { hostOf } from "../added.ts";
+import { type BuiltInId, builtIn, SERVICES, type ServiceId } from "../services.ts";
 import { LOGO_FILES } from "./logo-files.ts";
 import styles from "./styles.module.css";
 
@@ -33,7 +34,17 @@ const Drive = () => (
 	</svg>
 );
 
-const LOGOS: Readonly<Record<BuiltInId, ComponentType>> = { gmail: Gmail, drive: Drive };
+/** Drawn for this plugin: the collections have no free one. */
+const Contacts = () => (
+	<svg aria-hidden="true" viewBox="0 0 48 48">
+		<rect fill="#1a73e8" height="44" rx="9" width="44" x="2" y="2" />
+		<circle cx="24" cy="18.5" fill="#fff" r="7" />
+		<path d="M10.5 37c0-6.6 6-10 13.500-10s13.500 3.400 13.500 10z" fill="#fff" />
+	</svg>
+);
+
+/** The others' are among the files. */
+const LOGOS: Readonly<Partial<Record<BuiltInId, ComponentType>>> = { gmail: Gmail, drive: Drive, contacts: Contacts };
 
 /** The logo that belongs to a server's host: of its own domain, whatever name others gave it. */
 export function fileOf(host: string) {
@@ -58,11 +69,9 @@ export function Logo({
 	readonly service: ServiceId;
 }) {
 	const known = builtIn(service);
-	if (known) {
-		const Own = LOGOS[known];
-		return <Own />;
-	}
-	const [url, kind] = fileOf(host) ?? [];
+	const Own = known && LOGOS[known];
+	if (Own) return <Own />;
+	const [url, kind] = fileOf(known ? hostOf(SERVICES[known].url) : host) ?? [];
 	if (url === undefined) return otherwise;
 	if (kind === "outline")
 		return <span className={styles.outline} data-logo="" style={{ maskImage: `url("${url}")` }} />;

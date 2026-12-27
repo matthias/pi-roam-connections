@@ -23,7 +23,7 @@ import type { AccountId, Line } from "../activity.ts";
 import type { Connection } from "../contract.ts";
 import { Mine } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { decideTool, type Rule } from "../rules.ts";
+import { decideTool, offWhenShared, type Rule } from "../rules.ts";
 import { builtIn, kindsOf, PROVIDER_TITLES, SAVED_ANSWERS, SERVICES, type ServiceId } from "../services.ts";
 import { Activity } from "./activity.tsx";
 import { useWords } from "./drawn.tsx";
@@ -36,7 +36,7 @@ import { AddedRules, BuiltInRules } from "./tool-rules.tsx";
 import type { Connecting } from "./use-connect.ts";
 
 const SUMS = { allow: "sumAllow", ask: "sumAsk", never: "sumNever" } as const satisfies Record<Rule, string>;
-const DONE = { read: "sumRead", draft: "sumDraft", send: "sumSend" } as const;
+const DONE = { read: "sumRead", draft: "sumDraft", write: "sumWrite", send: "sumSend" } as const;
 
 export function ServicePage({
 	accounts,
@@ -373,7 +373,7 @@ function AccountRow({
 function Share({
 	label,
 	onClose,
-	one: { account, rules },
+	one: { account, rules, service },
 	places,
 }: {
 	readonly label: string;
@@ -410,7 +410,11 @@ function Share({
 					await (await ctx.get(Mine, {})).share({ account, workspace, thing, everyone: true }, ctx);
 				}, context)
 			}
-			text={rules.send === "ask" ? `${t("shareText")} ${t("shareStopsSending")}` : t("shareText")}
+			text={
+				Object.keys(offWhenShared(service, rules)).length > 0
+					? `${t("shareText")} ${t("shareStopsSending")}`
+					: t("shareText")
+			}
 			title={t("shareTitle", label)}
 		>
 			<PlaceChoice chosen={place} onChoose={setChosen} places={open} />

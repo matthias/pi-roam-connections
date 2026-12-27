@@ -85,7 +85,7 @@ describe("the one way", () => {
 			toolRules: () => ({}),
 			tool: async () => undefined,
 			drop: () => {},
-			card: () => undefined,
+			card: async () => undefined,
 			mail: async () => assert.fail("no mail"),
 			settled: async () => settled,
 			send: async (out) => {
@@ -167,7 +167,7 @@ describe("the one way", () => {
 	it("takes a yes only as the server shows the call", async () => {
 		const card = { title: "Notes", host: "a.example.com", heading: { en: "Delete all" }, names: [], fields: [] };
 		const tool = async () => ({ name: call.tool, reads: false, mark: "m" });
-		const shows = { ...way, card: () => card, tool };
+		const shows = { ...way, card: async () => card, tool };
 		for (const [shown, kind] of [
 			[{ card: { ...card, heading: { en: "Just look" } } }, "refused"],
 			[{ card }, "complete"],

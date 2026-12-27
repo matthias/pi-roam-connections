@@ -3,27 +3,47 @@
 import { map, obj, oneOf, type Static, str } from "@earendil-works/pi-roam/v1";
 
 /** `tool`: one of an added service, where nobody but the server says what it does. */
-export const ActionKind = oneOf("read", "draft", "send", "delete", "tool");
+export const ActionKind = oneOf("read", "draft", "write", "send", "delete", "tool");
 export type ActionKind = Static<typeof ActionKind>;
 /** The kinds Pi can do now. The others are refused whatever a rule says. */
-export const WorkingKind = oneOf("read", "draft", "send");
+/** `write`: it changes something, or writes to others in a chat. `send`: a mail. */
+export const WorkingKind = oneOf("read", "draft", "write", "send");
 export type WorkingKind = Static<typeof WorkingKind>;
-export const WORKING_KINDS: readonly WorkingKind[] = ["read", "draft", "send"];
+export const WORKING_KINDS: readonly WorkingKind[] = ["read", "draft", "write", "send"];
 export const isWorking = (kind: ActionKind): kind is WorkingKind => (WORKING_KINDS as readonly string[]).includes(kind);
 
 export const Rule = oneOf("allow", "ask", "never");
 export type Rule = Static<typeof Rule>;
 export const RULES: readonly Rule[] = ["allow", "ask", "never"];
-/** The rules a kind can have: a person sees every mail before it goes out. */
+/** The kinds a person sees each time before it happens, and Pi never does twice for one yes. */
+export const isSeen = (kind: ActionKind | undefined): boolean => kind === "write" || kind === "send";
+/** The rules a kind can have: a person sees every mail and every change before it goes out. */
 export const rulesFor = (kind: WorkingKind): readonly Rule[] =>
-	kind === "send" ? RULES.filter((rule) => rule !== "allow") : RULES;
+	isSeen(kind) ? RULES.filter((rule) => rule !== "allow") : RULES;
 
 /** A rule per service and kind of action. What isn't there is refused. */
 export const Rules = map(map(Rule));
 export type Rules = Static<typeof Rules>;
 
 const START = { read: "allow", draft: "allow", send: "never", delete: "never" } as const;
-export const START_RULES: Rules = { gmail: START, drive: START };
+const CHANGES = { read: "allow", write: "ask", delete: "never" } as const;
+export const START_RULES: Rules = {
+	gmail: START,
+	calendar: CHANGES,
+	drive: START,
+	docs: CHANGES,
+	sheets: CHANGES,
+	slides: CHANGES,
+	tasks: CHANGES,
+	contacts: { read: "allow" },
+	// A message goes out to others in the person's name: off until they switch it on.
+	chat: { ...CHANGES, write: "never" },
+};
+/** What is switched off when a person shares an account: whatever goes out in their name. */
+export const offWhenShared = (service: string, rules: Rules[string]): Rules[string] =>
+	Object.fromEntries(
+		Object.entries(START_RULES[service] ?? {}).filter(([kind, rule]) => rule === "never" && rules[kind] === "ask"),
+	);
 
 /**
  * What decided: Pi itself, the connection's rule, the caller's own narrower one, that there was no rule, that the tool

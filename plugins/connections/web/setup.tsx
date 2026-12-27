@@ -5,7 +5,7 @@ import { CheckIcon, ErrorLine, KeyIcon, OpenInNewIcon, RowSheet, useMessages } f
 import { useRef, useState } from "react";
 import { type ClientProblem, readClient } from "../client.ts";
 import { messages } from "../messages.ts";
-import { PROVIDER_TITLES, type ProviderId } from "../services.ts";
+import { PROVIDER_TITLES, type ProviderId, SERVICES } from "../services.ts";
 import styles from "./styles.module.css";
 
 /**
@@ -22,8 +22,9 @@ const personal = (address: string) => {
 	}).toString();
 	return url.href;
 };
-const APIS =
-	"https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com,gmailmcp.googleapis.com,drive.googleapis.com,drivemcp.googleapis.com";
+const APIS = `https://console.cloud.google.com/flows/enableapi?apiid=${Object.values(SERVICES)
+	.flatMap(({ apis }) => apis)
+	.join(",")}`;
 const NEW_CLIENT = "https://console.cloud.google.com/auth/clients/create";
 
 export function Setup({

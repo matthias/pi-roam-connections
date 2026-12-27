@@ -16,12 +16,24 @@ const REQUEST_MS = 30_000;
 export class SignInGone extends Error {}
 
 /** Where each service says whose account it is. What Pi already asks for is enough. */
-const ACCOUNTS: Readonly<Record<BuiltInId, { readonly url: string; read(body: Record<string, unknown>): unknown }>> = {
+interface Whose {
+	readonly url: string;
+	read(body: Record<string, unknown>): unknown;
+}
+const USERINFO: Whose = { url: "https://www.googleapis.com/oauth2/v3/userinfo", read: ({ email }) => email };
+const ACCOUNTS: Readonly<Record<BuiltInId, Whose>> = {
 	gmail: { url: "https://gmail.googleapis.com/gmail/v1/users/me/profile", read: (body) => body.emailAddress },
 	drive: {
 		url: "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)",
 		read: ({ user }) => (isRecord(user) ? user.emailAddress : undefined),
 	},
+	calendar: USERINFO,
+	docs: USERINFO,
+	sheets: USERINFO,
+	slides: USERINFO,
+	tasks: USERINFO,
+	contacts: USERINFO,
+	chat: USERINFO,
 };
 
 const sendScope = (service: BuiltInId, sending: Sending) => {
@@ -43,7 +55,9 @@ function signInUrl(
 		client_id: clientId,
 		redirect_uri: redirect,
 		response_type: "code",
-		scope: [...SERVICES[service].scopes, ...sendScope(service, sending)].join(" "),
+		scope: [...SERVICES[service].scopes, ...(SERVICES[service].wished ?? []), ...sendScope(service, sending)].join(
+			" ",
+		),
 		// Both are needed for a sign-in that lasts longer than an hour, also when somebody connects again.
 		access_type: "offline",
 		prompt: "consent",
