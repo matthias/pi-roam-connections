@@ -1,29 +1,89 @@
 # Connections Plugin for Pi Roam
 
-Gmail, Google Drive and other services for Pi's agents.
+Gmail, Google Drive, Notion and other services for Pi's agents. Each account belongs to you alone unless you share it, and you decide what agents may do with it.
+
+<img src=".github/readme/connections.png" width="720" alt="The Connections page in Pi, with accounts only for you and accounts shared with the team">
 
 It needs [Pi Roam](https://pi.dev/roam) 1.12 or newer.
 
-**In the Mac app**, and wherever Pi has no npm: open **Plugins**, choose **Add plugin** and enter `git:github.com/matthias/pi-roam-connections@plugin`. This needs git. On a Mac without Apple's Command Line Tools, run `xcode-select --install` in Terminal first.
+## Install
 
-**With npm:**
+### Ask Pi
+
+Copy this into a chat in Pi Roam. Your agent then installs the plugin.
+
+```text
+Install the Connections plugin in this Pi.
+
+1. Install the plugin source git:github.com/matthias/pi-roam-connections@plugin with your tool pi__control__plugins__install, not in the terminal.
+2. Check with pi__control__plugins__list that Connections is on and loaded.
+3. Then tell me what to do next: open my settings, then Connections, and press Connect beside a service.
+
+If the installation fails, show me the error and how to do it by hand: press Cmd+K, type "plugins", open the Plugins page, choose "Add plugin", paste git:github.com/matthias/pi-roam-connections@plugin, press "Look up", then "Install".
+If git is missing on this Mac, tell me to run xcode-select --install in Terminal first.
+If you aren't allowed to install plugins, tell me that this chat's agents need Work on "This device".
+
+Install and change nothing else.
+```
+
+This needs an AI model connected in Pi, and agents with Work on "This device" in that chat. The owner of a Pi has that already in an ordinary chat. Like any plugin with server code, Connections runs with access to all of your Pi's data.
+
+### By hand
+
+Press Cmd+K, type "plugins" and open the Plugins page. Choose **Add plugin**, paste this, press **Look up**, then **Install**:
+
+```text
+git:github.com/matthias/pi-roam-connections@plugin
+```
+
+Both ways work in the Mac app, and wherever Pi has no npm. They need git. On a Mac without Apple's Command Line Tools, run `xcode-select --install` in Terminal first.
+
+### With npm
 
 ```bash
 pi-roam plugin install npm:@getwizards/pi-roam-connections
 ```
 
-This is an early version. gSales, LinkedIn and X have only been tested against simulated services so far, not with real accounts.
+This is an early version.
 
-Gmail and Drive go through Google's own MCP servers: agents search, read and write drafts there. Sending mail is off until a person switches it on, and then a person sees every mail before it goes out. Agents can't delete, share, label or change anything. Any other service with a public MCP server can be added.
+## Services
 
-When Google wants a person to approve a call, the question appears in the conversation and the Inbox, with every answer Google offers. Once answered, it keeps the question and says what was chosen. The call waits, also over a restart. When Google holds results back, the agent and the person are told.
+| | Service | What agents can do | At first | Tested with |
+| :---: | --- | --- | --- | --- |
+| <img src=".github/readme/logos/gmail.svg" width="36" height="36" alt="Gmail logo"> | **Gmail** | Search and read mail, write drafts, send | Reading and drafts allowed, sending off | Real accounts |
+| <img src=".github/readme/logos/google-drive.svg" width="36" height="36" alt="Google Drive logo"> | **Google Drive** | Search and read files | Allowed | Real accounts |
+| <img src=".github/readme/logos/notion.svg" width="36" height="36" alt="Notion logo"> | **Notion** | Search, read, write and change pages | Asks first | Real accounts |
+| <img src=".github/readme/logos/gsales.svg" width="36" height="36" alt=""> | **gSales** | Read customers, offers, invoices, contracts and articles | Asks first | A simulated service only |
+| <img src=".github/readme/logos/x.svg" width="36" height="36" alt="X logo"> | **X** | Search and read posts, publish a post | Reading asks first, posting off | A simulated service only |
+| <img src=".github/readme/logos/linkedin.svg" width="36" height="36" alt="LinkedIn logo"> | **LinkedIn** | Publish a post on your own profile | Posting off | A simulated service only |
+
+Gmail and Drive go through Google's own MCP servers. Agents can't delete, share or label anything there.
+
+**Any other service with a public MCP server** can be added by search or by its address. For example, these run one:
+
+| <img src=".github/readme/logos/airtable.svg" width="36" height="36" alt=""> | <img src=".github/readme/logos/intercom.svg" width="36" height="36" alt=""> | <img src=".github/readme/logos/linear.svg" width="36" height="36" alt=""> | <img src=".github/readme/logos/miro.svg" width="36" height="36" alt=""> | <img src=".github/readme/logos/monday.svg" width="36" height="36" alt=""> | <img src=".github/readme/logos/sentry.svg" width="36" height="36" alt=""> | <img src=".github/readme/logos/stripe.svg" width="36" height="36" alt=""> | <img src=".github/readme/logos/todoist.svg" width="36" height="36" alt=""> | <img src=".github/readme/logos/webflow.svg" width="36" height="36" alt=""> |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Airtable | Intercom | Linear | Miro | monday.com | Sentry | Stripe | Todoist | Webflow |
+
+We haven't tried each of these. Some services only let in apps they know or that you register there. More: [Add a service](#add-a-service).
 
 ## Personal and shared
 
-A connection is **personal** unless you choose otherwise.
+When you connect an account, Pi asks who may use it. It is **personal** unless you choose otherwise.
 
-- **Personal**: agents use it only in chats that are yours alone. As soon as someone else is in the chat or wrote in it, it doesn't work there. Admins of the whole Pi can open every chat, so their access alone doesn't count, but a message by them does. Pi checks this on the server before every call and again after an approval, and refuses when it can't tell. Only you see the account, its rules and its activity, and only you answer its questions.
-- **Shared**: for mailboxes such as office@. Everyone with access to the place you choose can have agents use it there. Editors and Admins of the place answer its questions and change its rules.
+<img src=".github/readme/connect.png" width="720" alt="Connecting a Gmail account: Only me, or Share with the team in a place you choose">
+
+| | Personal: **Only me** | Shared: **Share with the team** |
+| --- | --- | --- |
+| Meant for | Your own mailbox, files and notes | Accounts of the team, such as office@ |
+| Where agents use it | Only in chats that are yours alone | In every chat of the place you share it with |
+| Who can have agents use it | You | Everyone with access to that place |
+| Who answers the confirm dialog | Only you | Editors and Admins of the place |
+| Who sees its rules and activity | Only you | Editors and Admins of the place |
+| Sending mail | Off until you switch it on | Off until an Editor or Admin switches it on |
+| Posting on X and LinkedIn | Off until you switch it on | Not possible |
+
+**When someone joins your chat**, your personal accounts stop working there. The same goes for a chat someone else wrote in. Admins of the whole Pi can open every chat, so their access alone doesn't count, but a message by them does. Pi checks this on the server before every call and again after an approval, and refuses when it can't tell.
 
 You can share a personal account later, with a confirmation of its own, and take it back. Taking it back ends the others' use at once. When a person is removed from Pi, their personal sign-ins are deleted.
 
@@ -32,6 +92,29 @@ Pi finishes a sign-in by itself, also when the page it was started on is closed 
 A service can have several accounts, each with its own sign-in, rules and activity. One is the default. Agents see the accounts they may use by address. Without a name they read from the default; for drafts and sending they must name the account, and the question to you shows it.
 
 A chat in a shared place is open to the people there. For personal accounts it has to be private: when you ask for one there, the chat shows a button that opens **Share**, where **Private** is. In a Pi with only one person nothing has to be turned on.
+
+## The confirm dialog
+
+Where a rule says **Ask first**, the agent stops and Pi shows what it is about to do. The dialog appears in the conversation and in the Inbox. Nothing goes out until somebody answers.
+
+<img src=".github/readme/confirm.png" width="720" alt="The confirm dialog for pages an agent wants to create in Notion, with one page opened">
+
+- **What will happen** is the heading, in plain words.
+- **Which service and account** stands below it, with the address of the server for services other than Gmail and Drive.
+- **Everything that goes out** is listed field by field. Several things, such as five pages, are a list to open one by one, and a long text opens in place.
+- **Show details** has the exact call.
+- **Allow once** lets this one call through. The next one asks again.
+- **Don't allow** stops it, and the agent is told.
+
+For a personal account only you can answer, for a shared one the Editors and Admins of the place. Afterwards the dialog shrinks to one line with the answer, which you can open again. What the agent did there follows in the chat, with links:
+
+<img src=".github/readme/result.png" width="720" alt="Four pages created in Notion, each with a link">
+
+A mail has a dialog of its own. It shows the account it goes out from, the recipients, the subject, the attachments' names and the whole text, never shortened, with **Send** and **Don't send**:
+
+<img src=".github/readme/send-mail.png" width="720" alt="The confirm dialog for a mail, with recipients, subject and the whole text">
+
+**Google may ask a question too**, for example before an agent reads mail from outside your organization. It appears in the same places, says that it comes from Google and has every answer Google offers. It waits for your answer, also over a restart of Pi. When Google holds results back, you and the agent are told.
 
 ## Connect
 
@@ -70,23 +153,27 @@ A service may ask a person something while its call is out. That call waits up t
 
 ## Connector packs
 
-A pack makes a service better to work with. It gives the approval card its words, shows results in the chat with a link to the service, and brings skills that agents read when they work there. Notion comes with one; its page in **Connections** also has example prompts. Gmail and Google Drive have skills and example prompts too; what agents may do there stays as described here.
+A pack makes a service better to work with. It gives the approval card its words, shows results in the chat with a link to the service, and brings skills that agents read when they work there. Notion and gSales come with one; Notion's page in **Connections** also has example prompts. Gmail and Google Drive have skills and example prompts too; what agents may do there stays as described here.
 
 **X** has one as well: agents search and read posts, and can publish one after you switch that on. X asks you a second time for it, and it works only from your own account, never from a shared one. Before each post you see its text, its length and its price. X charges for reading too, and you need an app of your own there.
 
 **LinkedIn** can only publish posts on your own profile, with the same rules. It can't read, and it can't post for a company page. LinkedIn ends the sign-in after 60 days; you then sign in again.
 
-Packs are data, without scripts or HTML. They can make rules stricter, never looser, and can't hide a field. How to write one, and what isn't built yet: `docs/connector-packs.md`.
+Packs are data, without scripts or HTML. They can make rules stricter, never looser, and can't hide a field. How to write one, and what isn't built yet: [docs/connector-packs.md](docs/connector-packs.md).
 
 ## Rules and Activity
+
+<img src=".github/readme/rules.png" width="720" alt="The rules of a Gmail account: read mail, write drafts and send mail">
 
 Gmail and Drive have one rule per kind of action: **Allow**, **Ask first** or **Never**. Reading and drafts start as Allow. Sending starts as Never and can only be set to **Ask first**. Deleting and sharing aren't possible, whatever a rule says. No model takes part in the decision, a missing rule means no, and so does anything that goes wrong before the call goes out.
 
 Every account has its own rules and its own activity.
 
-With **Ask first**, a person sees the whole call in the conversation and the Inbox: what it does, the account, and every field in words. Several things, such as five pages, are a list to open one by one. **Show details** has the exact call. Their yes counts for that call, once. Google may still ask its own question after that.
+With **Ask first**, Pi shows [the confirm dialog](#the-confirm-dialog) before each call.
 
-**Activity** lists the calls, the newest first: when, who, where, which action, the rule and how it ended. It never keeps what was in a call or an answer. Lines go after 90 days, and a service keeps about the last 500.
+**Latest**, on the service's page, lists the calls, the newest first: when, who, where, which action, the rule and how it ended. It never keeps what was in a call or an answer. Lines go after 90 days, and a service keeps about the last 500.
+
+<img src=".github/readme/activity.png" width="720" alt="The latest calls to a Gmail account: what the agent did, in which chat, by which rule and when">
 
 ## Send mail
 
@@ -124,7 +211,7 @@ const round = await calls.call(
 - `view` beside `complete` is the result as a pack shows it, for the chat.
 - `input` means the service asks something: send the same call with `line` and `answers`, or without `answers` when nobody answered.
 
-A plugin can bring connector packs of its own through `Packs` (`@getwizards/pi-roam-connections/contract.server`), see `docs/connector-packs.md`.
+A plugin can bring connector packs of its own through `Packs` (`@getwizards/pi-roam-connections/contract.server`), see [docs/connector-packs.md](docs/connector-packs.md).
 
 ## Work on it
 
@@ -137,6 +224,6 @@ npm run test:page
 
 How changes get into the changelog, and how a release is made: [RELEASING.md](RELEASING.md).
 
-Needs Pi Roam 1.11 or newer and Node 26.15.1; the tests need 1.12. The tests use a fake Google, a fake directory and fake servers, and no real account.
+Needs Pi Roam 1.12 or newer and Node 26.15.1. The tests use a fake Google, a fake directory and fake servers, and no real account.
 
-MIT. Parts are adapted from howaboua-agent-stuff, see `THIRD-PARTY-NOTICES`.
+MIT. Parts are adapted from howaboua-agent-stuff, see [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES). The logos and names of the services belong to their owners.
