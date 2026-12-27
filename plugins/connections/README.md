@@ -44,7 +44,7 @@ Both ways work in the Mac app, and wherever Pi has no npm. They need git. On a M
 pi-roam plugin install npm:@getwizards/pi-roam-connections
 ```
 
-This is an early version.
+This is an early version. Tell us what works and what doesn't: [open an issue](https://github.com/matthias/pi-roam-connections/issues).
 
 ## Connect and find
 
@@ -54,21 +54,21 @@ While nothing is connected, press **Connect Accounts & Services** under a new ch
 
 ## Services
 
-| Service | What agents can do | At first | Tested with |
-| --- | --- | --- | --- |
-| **Gmail** | Search and read mail, write drafts, send | Reading and drafts allowed, sending off | Real accounts |
-| **Google Drive** | Search and read files | Allowed | Real accounts |
-| **Google Calendar** | Find events and free times, create and change events, answer invitations | Reading allowed, changes ask first | Real accounts |
-| **Google Docs** | Read and edit documents | Reading allowed, changes ask first | A simulated Google only |
-| **Google Sheets** | Read and edit spreadsheets | Reading allowed, changes ask first | A simulated Google only |
-| **Google Slides** | Read and edit presentations | Reading allowed, changes ask first | A simulated Google only |
-| **Google Tasks** | Read, create, change and complete tasks | Reading allowed, changes ask first | A simulated Google only |
-| **Google Contacts** | Look people up | Allowed | A simulated Google only |
-| **Google Chat** | Search and read messages, write messages | Reading allowed, writing off | A simulated Google only |
-| **Notion** | Search, read, write and change pages | Asks first | Real accounts |
-| **gSales** | Read customers, offers, invoices, contracts and articles | Asks first | A simulated service only |
-| **X** | Search and read posts, publish a post | Reading asks first, posting off | A simulated service only |
-| **LinkedIn** | Publish a post on your own profile | Posting off | A simulated service only |
+| Service | What agents can do | At first |
+| --- | --- | --- |
+| **Gmail** | Search and read mail, write drafts, send | Reading and drafts allowed, sending off |
+| **Google Drive** | Search and read files | Allowed |
+| **Google Calendar** | Find events and free times, create and change events, answer invitations | Reading allowed, changes ask first |
+| **Google Docs** | Read and edit documents | Reading allowed, changes ask first |
+| **Google Sheets** | Read and edit spreadsheets | Reading allowed, changes ask first |
+| **Google Slides** | Read and edit presentations | Reading allowed, changes ask first |
+| **Google Tasks** | Read, create, change and complete tasks | Reading allowed, changes ask first |
+| **Google Contacts** | Look people up | Allowed |
+| **Google Chat** | Search and read messages, write messages | Reading allowed, writing off |
+| **Notion** | Search, read, write and change pages | Asks first |
+| **gSales** | Read customers, offers, invoices, contracts and articles | Asks first |
+| **X** | Search and read posts, publish a post | Reading asks first, posting off |
+| **LinkedIn** | Publish a post on your own profile | Posting off |
 
 Any other service with a public MCP server can be added by search or by its address.
 

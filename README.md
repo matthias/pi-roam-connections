@@ -44,25 +44,25 @@ Both ways work in the Mac app, and wherever Pi has no npm. They need git. On a M
 pi-roam plugin install npm:@getwizards/pi-roam-connections
 ```
 
-This is an early version.
+This is an early version. Tell us what works and what doesn't: [open an issue](https://github.com/matthias/pi-roam-connections/issues).
 
 ## Services
 
-| | Service | What agents can do | At first | Tested with |
-| :---: | --- | --- | --- | --- |
-| <img src=".github/readme/logos/gmail.svg" width="36" height="36" alt="Gmail logo"> | **Gmail** | Search and read mail, write drafts, send | Reading and drafts allowed, sending off | Real accounts |
-| <img src=".github/readme/logos/google-drive.svg" width="36" height="36" alt="Google Drive logo"> | **Google Drive** | Search and read files | Allowed | Real accounts |
-| <img src=".github/readme/logos/google-calendar.svg" width="36" height="36" alt="Google Calendar logo"> | **Google Calendar** | Find events and free times, create and change events, answer invitations | Reading allowed, changes ask first | Real accounts |
-| <img src=".github/readme/logos/google-docs.svg" width="36" height="36" alt="Google Docs logo"> | **Google Docs** | Read and edit documents | Reading allowed, changes ask first | A simulated Google only |
-| <img src=".github/readme/logos/google-sheets.svg" width="36" height="36" alt="Google Sheets logo"> | **Google Sheets** | Read and edit spreadsheets | Reading allowed, changes ask first | A simulated Google only |
-| <img src=".github/readme/logos/google-slides.svg" width="36" height="36" alt="Google Slides logo"> | **Google Slides** | Read and edit presentations | Reading allowed, changes ask first | A simulated Google only |
-| <img src=".github/readme/logos/google-tasks.svg" width="36" height="36" alt="Google Tasks logo"> | **Google Tasks** | Read, create, change and complete tasks | Reading allowed, changes ask first | A simulated Google only |
-| <img src=".github/readme/logos/google-contacts.svg" width="36" height="36" alt="Google Contacts logo"> | **Google Contacts** | Look people up | Allowed | A simulated Google only |
-| <img src=".github/readme/logos/google-chat.svg" width="36" height="36" alt="Google Chat logo"> | **Google Chat** | Search and read messages, write messages | Reading allowed, writing off | A simulated Google only |
-| <img src=".github/readme/logos/notion.svg" width="36" height="36" alt="Notion logo"> | **Notion** | Search, read, write and change pages | Asks first | Real accounts |
-| <img src=".github/readme/logos/gsales.svg" width="36" height="36" alt=""> | **gSales** | Read customers, offers, invoices, contracts and articles | Asks first | A simulated service only |
-| <img src=".github/readme/logos/x.svg" width="36" height="36" alt="X logo"> | **X** | Search and read posts, publish a post | Reading asks first, posting off | A simulated service only |
-| <img src=".github/readme/logos/linkedin.svg" width="36" height="36" alt="LinkedIn logo"> | **LinkedIn** | Publish a post on your own profile | Posting off | A simulated service only |
+| | Service | What agents can do | At first |
+| :---: | --- | --- | --- |
+| <img src=".github/readme/logos/gmail.svg" width="36" height="36" alt="Gmail logo"> | **Gmail** | Search and read mail, write drafts, send | Reading and drafts allowed, sending off |
+| <img src=".github/readme/logos/google-drive.svg" width="36" height="36" alt="Google Drive logo"> | **Google Drive** | Search and read files | Allowed |
+| <img src=".github/readme/logos/google-calendar.svg" width="36" height="36" alt="Google Calendar logo"> | **Google Calendar** | Find events and free times, create and change events, answer invitations | Reading allowed, changes ask first |
+| <img src=".github/readme/logos/google-docs.svg" width="36" height="36" alt="Google Docs logo"> | **Google Docs** | Read and edit documents | Reading allowed, changes ask first |
+| <img src=".github/readme/logos/google-sheets.svg" width="36" height="36" alt="Google Sheets logo"> | **Google Sheets** | Read and edit spreadsheets | Reading allowed, changes ask first |
+| <img src=".github/readme/logos/google-slides.svg" width="36" height="36" alt="Google Slides logo"> | **Google Slides** | Read and edit presentations | Reading allowed, changes ask first |
+| <img src=".github/readme/logos/google-tasks.svg" width="36" height="36" alt="Google Tasks logo"> | **Google Tasks** | Read, create, change and complete tasks | Reading allowed, changes ask first |
+| <img src=".github/readme/logos/google-contacts.svg" width="36" height="36" alt="Google Contacts logo"> | **Google Contacts** | Look people up | Allowed |
+| <img src=".github/readme/logos/google-chat.svg" width="36" height="36" alt="Google Chat logo"> | **Google Chat** | Search and read messages, write messages | Reading allowed, writing off |
+| <img src=".github/readme/logos/notion.svg" width="36" height="36" alt="Notion logo"> | **Notion** | Search, read, write and change pages | Asks first |
+| <img src=".github/readme/logos/gsales.svg" width="36" height="36" alt=""> | **gSales** | Read customers, offers, invoices, contracts and articles | Asks first |
+| <img src=".github/readme/logos/x.svg" width="36" height="36" alt="X logo"> | **X** | Search and read posts, publish a post | Reading asks first, posting off |
+| <img src=".github/readme/logos/linkedin.svg" width="36" height="36" alt="LinkedIn logo"> | **LinkedIn** | Publish a post on your own profile | Posting off |
 
 All of Google's services go through its own MCP servers. Agents can't delete, share or label files, mails, events or tasks there, and they can't create new documents, spreadsheets or presentations: Google's servers only edit the ones you have. An edit can take text, rows or slides out of a file; you see it before you allow it, and the file's version history keeps the old state.
 
