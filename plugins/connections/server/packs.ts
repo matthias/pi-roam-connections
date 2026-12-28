@@ -25,6 +25,7 @@ import { counted, hasLink } from "../count.ts";
 import { isRecord } from "../json.ts";
 import { As, at, type Card, CardField, type PackInfo, spoken, type View, type ViewItem, Words } from "../pack.ts";
 import { same } from "../requests.ts";
+import { BuiltInId, SERVICES } from "../services.ts";
 import { plain } from "./directory.ts";
 import { publicUrl } from "./net.ts";
 import { Actions, type Rest, wrongIn } from "./rest.ts";
@@ -51,6 +52,8 @@ const Manifest = obj({
 	extensions: map(map(unknown())),
 });
 const Ours = obj({
+	/** For skills and prompts of a service that comes with this plugin: which one. It names no server then. */
+	service: opt(BuiltInId),
 	/** What people call the service. */
 	title: opt(str({ min: 1, max: 80 })),
 	/** What it is for, in a few words. */
@@ -138,6 +141,8 @@ export interface Skill {
 export type PackApp = NonNullable<Static<typeof Ours>["app"]>;
 export interface Pack {
 	readonly name: string;
+	/** The built-in service it is for, when it names no server. */
+	readonly service?: BuiltInId;
 	readonly title: string;
 	readonly line?: Words;
 	/** Calls to a REST API that Pi makes itself. */
@@ -208,21 +213,25 @@ export function readPack(files: PackFiles): Pack {
 		links = [],
 		notes = [],
 		prompts = [],
+		service,
 		title = name,
 	} = checked(extensions[EXTENSION], `plugin.json: ${EXTENSION}`, Ours);
 	if (!links.every((host) => HOST.test(host))) no("plugin.json: links are names of hosts");
+	if (service && (app || Object.keys(files).some((path) => /^(mcp|actions|cards)\.json$/.test(path))))
+		no("a pack for a built-in service holds skills and prompts only");
 	const rest = files["actions.json"] === undefined ? undefined : json(files, "actions.json", Actions);
 	const wrong = rest && wrongIn(rest);
 	if (wrong !== undefined) no(`actions.json: ${wrong}`);
-	const hosts =
-		rest && files["mcp.json"] === undefined
+	const hosts = service
+		? []
+		: rest && files["mcp.json"] === undefined
 			? rest.server.url === undefined
 				? []
 				: [hostOf(rest.server.url)]
 			: Object.values(json(files, "mcp.json", Servers).mcpServers).map(({ url }) =>
 					URL.parse(url)?.protocol === "https:" ? hostOf(url) : no("mcp.json: a server has an https address"),
 				);
-	if (hosts.length === 0 && !rest) no("mcp.json names no server");
+	if (hosts.length === 0 && !rest && !service) no("mcp.json names no server");
 	const mcp =
 		files["mcp.json"] === undefined ? "" : Object.values(json(files, "mcp.json", Servers).mcpServers)[0]!.url;
 	if (files["mcp.json"] !== undefined && rest && !hosts.includes(hostOf(rest.server.url ?? "")))
@@ -257,6 +266,7 @@ export function readPack(files: PackFiles): Pack {
 		prompts,
 		actions,
 		skills,
+		...(service ? { service } : {}),
 		...(line ? { line } : {}),
 		...(rest ? { rest } : {}),
 		...(app ? { app } : {}),
@@ -269,6 +279,11 @@ export const packFor = (
 	packs: ReadonlyMap<string, Pack>,
 	{ pack, url }: Pick<Added, "pack" | "url">,
 ): Pack | undefined => packs.get(pack === undefined ? hostOf(url) : named(pack));
+
+const builtInKey = (service: BuiltInId) => `service ${service}`;
+/** A built-in service has a pack for its skills and prompts alone: by its name, or by its server. */
+export const packForBuiltIn = (packs: ReadonlyMap<string, Pack>, service: BuiltInId): Pack | undefined =>
+	packs.get(builtInKey(service)) ?? packFor(packs, SERVICES[service]);
 
 /** The services a pack brings: by its actions alone, or by saying how an app is registered there. */
 export const servicesOf = (packs: ReadonlyMap<string, Pack>): PackService[] =>
@@ -285,15 +300,18 @@ export const servicesOf = (packs: ReadonlyMap<string, Pack>): PackService[] =>
 			...(app ? { app: { console: app.console, steps: [...app.steps], secret: app.secret } } : {}),
 		}));
 
-/** The registry's value: the packs by host, the first for a host or name alone. */
+/**
+ * The registry's value: the packs by host, the first for a host or name alone. `ours`: what this plugin gives, by itself
+ * and not by the plugin's name, which depends on how it was installed.
+ */
 export function byHost(
 	table: RegistryTable<readonly PackFiles[]>,
 	{ report }: Pick<ComposeContext, "report">,
-	ours: string,
+	ours: readonly PackFiles[],
 ): ReadonlyMap<string, Pack> {
 	const packs = new Map<string, Pack>();
 	const names = new Map<string, string>();
-	const rows = [...table].sort((a, b) => Number(b.plugin === ours) - Number(a.plugin === ours));
+	const rows = [...table].sort((a, b) => Number(b.value === ours) - Number(a.value === ours));
 	for (const { plugin, value } of rows)
 		for (const files of value) {
 			let pack: Pack;
@@ -308,7 +326,15 @@ export function byHost(
 				report({ message: `the connector pack "${pack.name}" is there already`, plugins: [plugin] });
 				continue;
 			}
+			if (pack.service && value !== ours) {
+				report({
+					message: `the connector pack "${pack.name}" is for a service that comes with Connections`,
+					plugins: [plugin],
+				});
+				continue;
+			}
 			names.set(pack.name, plugin);
+			if (pack.service) packs.set(builtInKey(pack.service), pack);
 			for (const host of pack.hosts) packs.set(host, pack);
 			if (pack.rest && pack.mcp === "") packs.set(named(pack.name), pack);
 		}

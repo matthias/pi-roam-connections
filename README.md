@@ -1,6 +1,6 @@
 # Connections Plugin for Pi Roam
 
-Gmail, Google Drive, Calendar, Docs, Notion and other services for Pi's agents. Each account belongs to you alone unless you share it, and you decide what agents may do with it.
+Gmail, Google Drive, Outlook, OneDrive, Notion and other services for Pi's agents. Each account belongs to you alone unless you share it, and you decide what agents may do with it.
 
 <img src=".github/readme/connections.png" width="720" alt="The Connections page in Pi, with accounts only for you, accounts shared with the team, and services to add">
 
@@ -59,12 +59,18 @@ This is an early version. Tell us what works and what doesn't: [open an issue](h
 | <img src=".github/readme/logos/google-tasks.svg" width="36" height="36" alt="Google Tasks logo"> | **Google Tasks** | Read, create, change and complete tasks | Reading allowed, changes ask first |
 | <img src=".github/readme/logos/google-contacts.svg" width="36" height="36" alt="Google Contacts logo"> | **Google Contacts** | Look people up | Allowed |
 | <img src=".github/readme/logos/google-chat.svg" width="36" height="36" alt="Google Chat logo"> | **Google Chat** | Search and read messages, write messages | Reading allowed, writing off |
+| <img src=".github/readme/logos/microsoft-outlook.svg" width="36" height="36" alt="Outlook logo"> | **Outlook** | Search and read mail and attachments, write drafts, send | Reading and drafts allowed, sending off |
+| <img src=".github/readme/logos/microsoft-outlook.svg" width="36" height="36" alt="Outlook Calendar logo"> | **Outlook Calendar** | Find events and free times, create and change events, answer invitations | Reading allowed, changes ask first |
+| <img src=".github/readme/logos/microsoft-onedrive.svg" width="36" height="36" alt="OneDrive logo"> | **OneDrive** | Search and read files | Allowed |
+| <img src=".github/readme/logos/microsoft.svg" width="36" height="36" alt="Microsoft logo"> | **Microsoft Entra ID** | Look up people, teams and groups of your company, in what used to be called Active Directory | Allowed |
 | <img src=".github/readme/logos/notion.svg" width="36" height="36" alt="Notion logo"> | **Notion** | Search, read, write and change pages | Asks first |
 | <img src=".github/readme/logos/gsales.svg" width="36" height="36" alt=""> | **gSales** | Read customers, offers, invoices, contracts and articles | Asks first |
 | <img src=".github/readme/logos/x.svg" width="36" height="36" alt="X logo"> | **X** | Search and read posts, publish a post | Reading asks first, posting off |
 | <img src=".github/readme/logos/linkedin.svg" width="36" height="36" alt="LinkedIn logo"> | **LinkedIn** | Publish a post on your own profile | Posting off |
 
 All of Google's services go through its own MCP servers. Agents can't delete, share or label files, mails, events or tasks there, and they can't create new documents, spreadsheets or presentations: Google's servers only edit the ones you have. An edit can take text, rows or slides out of a file; you see it before you allow it, and the file's version history keeps the old state.
+
+Microsoft's services go through Microsoft Graph. Agents can't delete anything there, and they only read in OneDrive and in Entra ID. They read Word, Excel, PowerPoint and text files and look at pictures, but not yet at PDF files, and they don't search SharePoint or Teams. When an event has guests, Outlook writes to them at once; the dialog says so. Free times of others and Entra ID need a company account.
 
 **Any other service with a public MCP server** can be added by search or by its address. For example, these run one:
 
@@ -127,7 +133,7 @@ A mail has a dialog of its own. It shows the account it goes out from, the recip
 ## Connect
 
 1. While nothing is connected, press **Connect Accounts & Services** under a new chat. Later, press Cmd+K and choose **Connections**. It is also in your own settings, and in a place's settings. It is the same page: there it also shows what is shared with the place. Your private accounts are seen only by you.
-2. Press **Connect** beside a service, give your address if it is a Google service, and choose **Only me** or **Share with the team**. The first time with a Google account, Pi asks for a [key from Google](#the-key-from-google).
+2. Press **Connect** beside a service, give your address if it is a Google or Microsoft service, and choose **Only me** or **Share with the team**. The first time with a Google account, Pi asks for a [key from Google](#the-key-from-google), the first time with Microsoft for the [ID of an app](#the-app-at-microsoft).
 3. The service's page opens. Allow the access there.
 
 ### The key from Google
@@ -141,6 +147,17 @@ Google lets Pi in only with a key you make yourself, in a file. You need one per
 Pi keeps the key with the account, in its Secrets. When you disconnect the last service of that Google account, the key goes too.
 
 A company with a Google Cloud project of its own can use **one key for all accounts** instead: turn on the services there, create a client of the type **Desktop app**, and give Pi its file. Such a project can admit your company's addresses only, so Pi still asks a @gmail.com address for its own key, unless you choose otherwise there. In a company's Google Workspace, an admin may have to allow a personal key.
+
+### The app at Microsoft
+
+Microsoft lets Pi in as an app you register once, for all your Microsoft accounts and services. It has an ID and no secret. Pi shows these steps too:
+
+1. Open [Microsoft Entra](https://entra.microsoft.com), choose **App registrations**, then **New registration**, and enter a name such as `Pi`.
+2. Under **Supported account types** choose **Any Entra ID Tenant + Personal Microsoft accounts**, then press **Register**.
+3. Under **Authentication** choose **Add Redirect URI**, then **Mobile and desktop applications**, and enter `http://localhost` as a custom one.
+4. Copy the **Application (client) ID** from the app's **Overview** page into Pi.
+
+With a private account alone, Microsoft wants you to have a directory of your own first, which comes with an Azure account. In a company, an administrator may have to allow the app. For Entra ID one always has to, once.
 
 ### Writing in Google Chat
 
@@ -162,9 +179,9 @@ Your own accounts show only for you. Cmd+K also has **Shared connections…**, *
 
 ### Manage it
 
-Press a connected service for its accounts, what agents may do with each and what they did. An account's menu has **Reconnect**, **Disconnect**, sharing and the default. The key for all accounts is under **Advanced**.
+Press a connected service for its accounts, what agents may do with each and what they did. An account's menu has **Reconnect**, **Disconnect**, sharing and the default. The key for all accounts and the app at Microsoft are under **Advanced**.
 
-Each service asks Google only for its own access:
+Each service asks Google or Microsoft only for its own access:
 
 | Service | Access |
 | --- | --- |
@@ -175,8 +192,12 @@ Each service asks Google only for its own access:
 | Google Tasks | `tasks` |
 | Google Contacts | `contacts.readonly`, and `directory.readonly` for colleagues in a company's account |
 | Google Chat | `chat.spaces.readonly`, `chat.memberships.readonly`, `chat.messages.readonly`, `chat.messages.create` |
+| Outlook | `Mail.ReadWrite`, and `Mail.Send` only once sending is switched on |
+| Outlook Calendar | `Calendars.ReadWrite` |
+| OneDrive | `Files.Read` |
+| Microsoft Entra ID | `User.Read.All`, `GroupMember.Read.All`, `Team.ReadBasic.All` |
 
-All but Gmail and Drive also ask for `userinfo.email`, to know whose account it is. Disconnecting deletes the sign-in from Pi; to take the access back at Google as well, use your Google account's page for connected apps.
+All of Google's but Gmail and Drive also ask for `userinfo.email`, and all of Microsoft's for `User.Read`, to know whose account it is. Microsoft has no permission for drafts alone: `Mail.ReadWrite` could also change and delete mail, which Pi has no tool for. An app at Microsoft keeps every permission you once gave it, so Pi itself holds each service to its own. Disconnecting deletes the sign-in from Pi; to take the access back at Google as well, use your Google or Microsoft account's page for connected apps.
 
 Connections made with an earlier version become personal for the person who connected them, without a new sign-in. If Pi can't tell who that was, the connection stays off until someone claims it by signing in.
 
@@ -205,7 +226,7 @@ A service may ask a person something while its call is out. That call waits up t
 
 ## Connector packs
 
-A pack makes a service better to work with. It gives the approval card its words, shows results in the chat with a link to the service, and brings skills that agents read when they work there. Notion and gSales come with one; Notion's page in **Connections** also has example prompts. Google's services have skills and example prompts too; what agents may do there stays as described here.
+A pack makes a service better to work with. It gives the approval card its words, shows results in the chat with a link to the service, and brings skills that agents read when they work there. Notion and gSales come with one; Notion's page in **Connections** also has example prompts. Google's and Microsoft's services have skills and example prompts too; what agents may do there stays as described here.
 
 **X** has one as well: agents search and read posts, and can publish one after you switch that on. X asks you a second time for it, and it works only from your own account, never from a shared one. Before each post you see its text, its length and its price. X charges for reading too, and you need an app of your own there.
 
@@ -217,7 +238,7 @@ Packs are data, without scripts or HTML. They can make rules stricter, never loo
 
 <img src=".github/readme/rules.png" width="720" alt="The rules of a Gmail account: read mail, write drafts and send mail">
 
-Google's services have one rule per kind of action: **Allow**, **Ask first** or **Never**. Reading and drafts start as Allow. Changes to events, files and tasks start as **Ask first**, sending mail and writing in Chat as **Never**; none of them can be set to Allow. Deleting files, mails, events and tasks and sharing them aren't possible, whatever a rule says. Sharing an account switches sending and writing in Chat off again.
+Google's and Microsoft's services have one rule per kind of action: **Allow**, **Ask first** or **Never**. Reading and drafts start as Allow. Changes to events, files and tasks start as **Ask first**, sending mail and writing in Chat as **Never**; none of them can be set to Allow. Deleting files, mails, events and tasks and sharing them aren't possible, whatever a rule says. Sharing an account switches sending and writing in Chat off again.
 
 One yes is for one change. When a change breaks off, by a timeout or a restart, Pi says that it is unclear and never makes it again by itself.
 
@@ -233,14 +254,14 @@ With **Ask first**, Pi shows [the confirm dialog](#the-confirm-dialog) before ea
 
 ## Send mail
 
-Open Gmail in **Connections** and set **Send mail** to **Ask first** for the account that may send. Pi says why Google asks once more, then opens Google's page for `gmail.send`, the narrowest permission that sends. Without it, reading and drafts keep working and sending stays off. Set back to **Never**, Pi stops at once; the next **Reconnect** also gives the permission up.
+Open Gmail or Outlook in **Connections** and set **Send mail** to **Ask first** for the account that may send. Pi says why Google or Microsoft asks once more, then opens its page for `gmail.send` or `Mail.Send`, the narrowest permission that sends. Without it, reading and drafts keep working and sending stays off. Set back to **Never**, Pi stops at once; the next **Reconnect** also gives the permission up.
 
 The card names the account and shows what goes out as plain text: from, to, cc, bcc, subject, the attachments' names and the whole text. **Send** counts for exactly this mail, once. Google may still ask its own question; the card then says that it is Google's. For a personal account only its owner can say yes. Sharing an account switches sending off; it can be switched on again in the place's settings, where Editors and Admins then answer.
 
 - Agents can send a new mail, answer in a conversation, or send a draft. Pi reads a draft for the card and again right before it goes out; when it changed, nothing is sent and the agent has to ask again.
 - To forward, an agent sends a new mail with the text in it. Google's own forward tool would need the right to change and trash mail, so Pi leaves it out. The original's attachments don't come along.
 - Pi refuses what the card couldn't show: HTML or a signature given by the agent, invisible characters, drafts with pictures or unusual formatting, mails over about 20,000 characters.
-- When sending breaks off, by a timeout or a restart, Pi says that it is unclear and points to Gmail's Sent folder. It never sends that mail again by itself.
+- When sending breaks off, by a timeout or a restart, Pi says that it is unclear and points to the Sent folder. It never sends that mail again by itself.
 
 ## For other plugins
 
@@ -280,6 +301,6 @@ npm run test:page
 
 How changes get into the changelog, and how a release is made: [RELEASING.md](RELEASING.md).
 
-Needs Node 26.15.1; the page tests run on Pi Roam 1.12. The tests use a fake Google, a fake directory and fake servers, and no real account.
+Needs Node 26.15.1; the page tests run on Pi Roam 1.12. The tests use a fake Google, a fake Microsoft, a fake directory and fake servers, and no real account.
 
 MIT. Parts are adapted from howaboua-agent-stuff, see [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES). The logos and names of the services belong to their owners.

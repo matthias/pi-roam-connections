@@ -46,6 +46,13 @@ const Contacts = () => (
 /** The others' are among the files. */
 const LOGOS: Readonly<Partial<Record<BuiltInId, ComponentType>>> = { gmail: Gmail, drive: Drive, contacts: Contacts };
 
+/** All of Microsoft's services answer at one host: their logos go by where people open them. */
+const PAGES: Readonly<Partial<Record<BuiltInId, string>>> = {
+	outlook: "outlook.office.com",
+	"outlook-calendar": "outlook.office.com",
+	onedrive: "onedrive.live.com",
+};
+
 /** The logo that belongs to a server's host: of its own domain, whatever name others gave it. */
 export function fileOf(host: string) {
 	const parts = host.toLowerCase().split(".");
@@ -71,7 +78,7 @@ export function Logo({
 	const known = builtIn(service);
 	const Own = known && LOGOS[known];
 	if (Own) return <Own />;
-	const [url, kind] = fileOf(known ? hostOf(SERVICES[known].url) : host) ?? [];
+	const [url, kind] = fileOf(known ? (PAGES[known] ?? hostOf(SERVICES[known].url)) : host) ?? [];
 	if (url === undefined) return otherwise;
 	if (kind === "outline")
 		return <span className={styles.outline} data-logo="" style={{ maskImage: `url("${url}")` }} />;

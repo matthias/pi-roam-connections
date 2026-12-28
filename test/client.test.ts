@@ -11,8 +11,8 @@ it("knows one Google account by each way to write its address", () => {
 });
 
 it("asks a private address for a key of its own, also where a company's is there", () => {
-	assert.ok(hasClient("ada@work.example", [], true));
-	assert.ok(!hasClient("ada@work.example", ["kim@work.example"], false));
-	assert.ok(!hasClient("ada@gmail.com", [], true));
-	assert.ok(hasClient("a.da@gmail.com", ["ada@gmail.com"], false));
+	assert.ok(hasClient("google", "ada@work.example", [], true));
+	assert.ok(!hasClient("google", "ada@work.example", ["kim@work.example"], false));
+	assert.ok(!hasClient("google", "ada@gmail.com", [], true));
+	assert.ok(hasClient("google", "a.da@gmail.com", ["ada@gmail.com"], false));
 });

@@ -5,7 +5,7 @@ import { CheckIcon, ErrorLine, KeyIcon, OpenInNewIcon, RowSheet, useMessages } f
 import { useRef, useState } from "react";
 import { type ClientProblem, readClient } from "../client.ts";
 import { messages } from "../messages.ts";
-import { PROVIDER_TITLES, type ProviderId, SERVICES } from "../services.ts";
+import { PROVIDER_TITLES, SERVICES } from "../services.ts";
 import styles from "./styles.module.css";
 
 /**
@@ -33,7 +33,6 @@ export function Setup({
 	onClose,
 	onKept,
 	onReady,
-	provider,
 }: {
 	/** The account the key is for. */
 	readonly address: string;
@@ -44,7 +43,6 @@ export function Setup({
 	readonly onKept: (() => void) | undefined;
 	/** Called in the press, with the file's text, and whether it is for all accounts. */
 	readonly onReady: (file: string, everyone: boolean) => void;
-	readonly provider: ProviderId;
 }) {
 	const { t } = useMessages(messages);
 	const input = useRef<HTMLInputElement>(null);
@@ -52,9 +50,9 @@ export function Setup({
 	const [file, setFile] = useState<string>();
 	const [problem, setProblem] = useState<ClientProblem>();
 	const [over, setOver] = useState(false);
-	const by = PROVIDER_TITLES[provider];
+	const by = PROVIDER_TITLES.google;
 	const take = (text: string) => {
-		const client = readClient(text);
+		const client = readClient("google", text);
 		setProblem(typeof client === "string" ? client : undefined);
 		setFile(typeof client === "string" ? undefined : text);
 	};

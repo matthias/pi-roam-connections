@@ -38,6 +38,10 @@ export const START_RULES: Rules = {
 	contacts: { read: "allow" },
 	// A message goes out to others in the person's name: off until they switch it on.
 	chat: { ...CHANGES, write: "never" },
+	outlook: START,
+	"outlook-calendar": CHANGES,
+	onedrive: { read: "allow" },
+	entra: { read: "allow" },
 };
 /** What is switched off when a person shares an account: whatever goes out in their name. */
 export const offWhenShared = (service: string, rules: Rules[string]): Rules[string] =>

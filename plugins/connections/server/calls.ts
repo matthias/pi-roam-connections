@@ -25,9 +25,9 @@ import {
 	type ToolNow,
 	type ToolRules,
 } from "../rules.ts";
-import { kindOf, type ServiceId } from "../services.ts";
+import { kindOf, type ServiceId, titleOf } from "../services.ts";
+import { ServiceError, Unclear } from "./failures.ts";
 import type { OpenLine } from "./log.ts";
-import { GoogleError, Unclear } from "./mcp.ts";
 
 export interface Way {
 	readonly connections: ConnectionsId;
@@ -286,7 +286,7 @@ export async function callThrough(way: Way, by: Caller, call: CallArgs, context:
 		if (isSeen(kind) && !isChordError(error, "invalid"))
 			throw invalid(
 				"args",
-				`connections: ${kind === "send" ? "this mail wasn't sent" : "nothing was changed"}. ${error instanceof GoogleError ? error.message : "Google can't be reached right now"}`,
+				`connections: ${kind === "send" ? "this mail wasn't sent" : "nothing was changed"}. ${error instanceof ServiceError ? error.message : `${titleOf(service)} can't be reached right now`}`,
 			);
 		throw error;
 	}

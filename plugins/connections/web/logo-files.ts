@@ -89,6 +89,8 @@ import _malwarebytes from "./logos/malwarebytes.svg?url";
 import _mcafee from "./logos/mcafee.svg?url";
 import _meetup from "./logos/meetup.svg?url";
 import _microsoft from "./logos/microsoft.svg?url";
+import _microsoft_onedrive from "./logos/microsoft-onedrive.svg?url";
+import _microsoft_outlook from "./logos/microsoft-outlook.svg?url";
 import _mintlify from "./logos/mintlify.svg?url";
 import _miro from "./logos/miro.svg?url";
 import _mixpanel from "./logos/mixpanel.svg?url";
@@ -267,7 +269,9 @@ export const LOGO_FILES: Readonly<Record<string, readonly [url: string, kind: Lo
 	"notion.com": [_notion, "mixed"],
 	"novu.co": [_novu, "outline"],
 	"nuxt.com": [_nuxt, "picture"],
+	"onedrive.live.com": [_microsoft_onedrive, "picture"],
 	"openrouter.ai": [_openrouter, "outline"],
+	"outlook.office.com": [_microsoft_outlook, "picture"],
 	"pagerduty.com": [_pagerduty, "picture"],
 	"paypal.com": [_paypal, "mixed"],
 	"perplexity.ai": [_perplexity, "picture"],

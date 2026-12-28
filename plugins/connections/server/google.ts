@@ -5,15 +5,14 @@ import type { Client } from "../client.ts";
 import { isRecord } from "../json.ts";
 import { type BuiltInId, SERVICES } from "../services.ts";
 import { comeBack, random, SignInProblem } from "./come-back.ts";
+import { readDraft } from "./draft.ts";
+import { SignInGone } from "./failures.ts";
+import { callTool, listTools } from "./mcp.ts";
 import type { Credential, Provider, Sending } from "./providers.ts";
 
 const AUTHORIZE = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
-const EARLY_MS = 60_000;
 const REQUEST_MS = 30_000;
-
-/** Google no longer takes the kept sign-in: only a person can sign in again. */
-export class SignInGone extends Error {}
 
 /** Where each service says whose account it is. What Pi already asks for is enough. */
 interface Whose {
@@ -21,19 +20,12 @@ interface Whose {
 	read(body: Record<string, unknown>): unknown;
 }
 const USERINFO: Whose = { url: "https://www.googleapis.com/oauth2/v3/userinfo", read: ({ email }) => email };
-const ACCOUNTS: Readonly<Record<BuiltInId, Whose>> = {
+const ACCOUNTS: Readonly<Partial<Record<BuiltInId, Whose>>> = {
 	gmail: { url: "https://gmail.googleapis.com/gmail/v1/users/me/profile", read: (body) => body.emailAddress },
 	drive: {
 		url: "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)",
 		read: ({ user }) => (isRecord(user) ? user.emailAddress : undefined),
 	},
-	calendar: USERINFO,
-	docs: USERINFO,
-	sheets: USERINFO,
-	slides: USERINFO,
-	tasks: USERINFO,
-	contacts: USERINFO,
-	chat: USERINFO,
 };
 
 const sendScope = (service: BuiltInId, sending: Sending) => {
@@ -114,8 +106,6 @@ async function exchange(
 	return { service, client, access, refresh, expires: expiry(body), scopes: [...granted] };
 }
 
-export const isFresh = ({ expires }: Credential) => expires - EARLY_MS > Date.now();
-
 async function renew(kept: Credential): Promise<Credential> {
 	const { body, ok } = await askForToken({
 		grant_type: "refresh_token",
@@ -148,18 +138,19 @@ async function signIn(
 
 async function account(service: BuiltInId, access: string, signal?: AbortSignal): Promise<string> {
 	const limit = AbortSignal.timeout(REQUEST_MS);
+	const whose = ACCOUNTS[service] ?? USERINFO;
 	try {
-		const response = await fetch(ACCOUNTS[service].url, {
+		const response = await fetch(whose.url, {
 			headers: { Authorization: `Bearer ${access}` },
 			redirect: "error",
 			signal: signal ? AbortSignal.any([signal, limit]) : limit,
 		});
 		const body: unknown = response.ok ? await response.json() : undefined;
-		const address = isRecord(body) ? ACCOUNTS[service].read(body) : undefined;
+		const address = isRecord(body) ? whose.read(body) : undefined;
 		return typeof address === "string" ? address : "";
 	} catch {
 		return "";
 	}
 }
 
-export const google: Provider = { signIn, renew, account };
+export const google: Provider = { signIn, renew, account, tools: listTools, call: callTool, draft: readDraft };

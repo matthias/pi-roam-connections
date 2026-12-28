@@ -4,6 +4,7 @@ import type { Answers, ServiceRound, ServiceTool } from "../contract.ts";
 import { isRecord } from "../json.ts";
 import { isSeen } from "../rules.ts";
 import { type BuiltInId, kindOf, SERVICES } from "../services.ts";
+import { refused, ServiceError, Unauthorized, Unclear } from "./failures.ts";
 
 const PROTOCOL = "2026-07-28";
 const REQUEST_MS = 120_000;
@@ -16,24 +17,8 @@ const META = {
 	"io.modelcontextprotocol/clientCapabilities": { elicitation: { form: {} } },
 };
 
-/** Google refused the access token. */
-export class Unauthorized extends Error {}
-export class GoogleError extends Error {
-	readonly code: number | undefined;
-	/** Whether it says that nothing was done. */
-	readonly sure: boolean;
-	constructor(message: string, code?: number, sure = false) {
-		super(message);
-		this.code = code;
-		this.sure = sure;
-	}
-}
-
-/** It broke off while a mail or a change was going out: nobody knows whether it did. */
-export class Unclear extends Error {}
 /** Answers that say for certain that nothing was done. */
 const SURE = new Set([-32700, -32600, -32601, -32602]);
-const refused = (status: number) => status >= 400 && status < 500 && status !== 408;
 
 let nextId = 1;
 
@@ -88,13 +73,13 @@ async function request(
 	if (response.status === 401) throw new Unauthorized();
 	const answer = answerIn(body, response.headers.get("content-type") ?? "", id);
 	if (answer && isRecord(answer.error))
-		throw new GoogleError(
+		throw new ServiceError(
 			typeof answer.error.message === "string" ? answer.error.message : "Google answered with an error",
 			typeof answer.error.code === "number" ? answer.error.code : undefined,
 			refused(response.status) || SURE.has(Number(answer.error.code)),
 		);
 	if (!answer || !isRecord(answer.result))
-		throw new GoogleError(`Google answered with status ${response.status}`, undefined, refused(response.status));
+		throw new ServiceError(`Google answered with status ${response.status}`, undefined, refused(response.status));
 	return answer.result;
 }
 
@@ -134,14 +119,14 @@ export async function callTool(
 ): Promise<ServiceRound> {
 	const result = await request(service, token, "tools/call", { name, arguments: args, ...answers }, signal).catch(
 		(error: unknown) => {
-			const sure = error instanceof Unauthorized || (error instanceof GoogleError && error.sure);
+			const sure = error instanceof Unauthorized || (error instanceof ServiceError && error.sure);
 			throw isSeen(kindOf(service, name)) && !sure ? new Unclear() : error;
 		},
 	);
 	const { inputRequests, requestState, resultType, ...rest } = result;
 	if (resultType === undefined || resultType === "complete") return { kind: "complete", result: rest };
 	if (resultType !== "input_required" || !isRecord(inputRequests))
-		throw new GoogleError("Google answered in a way Pi doesn't know");
+		throw new ServiceError("Google answered in a way Pi doesn't know");
 	return {
 		kind: "input",
 		requests: Object.fromEntries(

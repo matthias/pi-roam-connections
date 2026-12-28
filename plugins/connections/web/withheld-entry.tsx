@@ -30,7 +30,7 @@ export function UnclearEntry({ entry }: EntryRendererProps<{ readonly service: S
 			<Notice.Icon />
 			<Notice.Title>
 				{t(mail ? "unclearTitle" : "unclearChange")}
-				<Text>{mail ? t("unclearText") : t("unclearLook", titleOf(service))}</Text>
+				<Text>{mail ? t("unclearText", titleOf(service)) : t("unclearLook", titleOf(service))}</Text>
 			</Notice.Title>
 		</Notice.Root>
 	);

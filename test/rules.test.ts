@@ -285,14 +285,17 @@ describe("the one way", () => {
 		const using = (what: RegExp) =>
 			files.filter((file) => what.test(readFileSync(new URL(file, root), "utf8"))).sort();
 		assert.deepEqual(using(/tools\/call/), ["server/mcp.ts"]);
-		assert.deepEqual(using(/\bcallTool\b/), ["server/account.ts", "server/added.ts", "server/mcp.ts"]);
+		assert.deepEqual(using(/\bcallTool\b/), ["server/added.ts", "server/google.ts", "server/mcp.ts"]);
+		assert.deepEqual(using(/\bnew Graph\(/), ["server/microsoft.ts"]);
+		assert.deepEqual(using(/from "\.\/(?:google|microsoft)\.ts"/), ["server/providers.ts"]);
 		assert.deepEqual(using(/\bAddedCalls\b/), ["server/account.ts", "server/added.ts"]);
 		assert.deepEqual(using(/\bMcpClient\b/), ["server/added.ts"]);
 		assert.deepEqual(using(/\bcallThrough\b/), ["server/account.ts", "server/calls.ts"]);
 		const account = readFileSync(new URL("server/account.ts", root), "utf8");
-		assert.equal(account.match(/\bcallTool\(/g)?.length, 1);
+		assert.equal(account.match(/\.provider\]\.call\(/g)?.length, 1);
+		assert.doesNotMatch(account, /\bprovider\.call\b/);
 		const through = account.indexOf("callThrough(\n");
-		assert.ok(through > 0 && account.indexOf("callTool(") > through, "given to the one way as its send");
+		assert.ok(through > 0 && account.indexOf(".provider].call(") > through, "given to the one way as its send");
 		assert.equal(account.match(/\bsendAdded\(/g)?.length, 1);
 		assert.ok(account.indexOf("sendAdded(") > through, "an added service's too");
 		assert.equal(account.match(/\baddedCalls\.send\(/g)?.length, 1);

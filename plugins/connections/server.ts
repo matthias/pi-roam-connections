@@ -37,7 +37,7 @@ const SHOWN = 5 * KEPT_LINES;
 
 export default defineFacet((host, facet) => {
 	serveRequestTypes(facet, [ApprovalRequest, ConsentRequest]);
-	host.serve(Packs, { compose: (table, context) => byHost(table, context, connectionsPlugin.name) });
+	host.serve(Packs, { compose: (table, context) => byHost(table, context, PACKS) });
 	facet.contribute(Packs, PACKS);
 	serveLog(host);
 	serveBook(host);

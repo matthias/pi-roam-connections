@@ -52,6 +52,8 @@ export class FakeWeb {
 	lasts = 5_184_000;
 	rest: { [path: string]: { status?: number; body?: unknown; headers?: Record<string, string>; cut?: true } } = {};
 	key = "good-key";
+	/** What can be downloaded at files.example.com, by its path. */
+	readonly files = new Map<string, Buffer>();
 	/** The access tokens that count at the service with a sign-in. */
 	readonly access = new Set<string>();
 	refreshes = 0;
@@ -213,6 +215,10 @@ export class FakeWeb {
 				return json({ path: pathname, query: [...searchParams] });
 			case "plain.example.com":
 				return void response.writeHead(200, { "content-type": "text/html" }).end("<h1>Hello</h1>");
+			case "files.example.com": {
+				const file = this.files.get(pathname);
+				return void response.writeHead(file ? 200 : 404).end(file);
+			}
 			default:
 				console.error(`No test may reach ${host}`);
 				return void response.writeHead(502).end();

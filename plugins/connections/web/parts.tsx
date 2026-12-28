@@ -20,6 +20,10 @@ const LINES = {
 	tasks: "tasksLine",
 	contacts: "contactsLine",
 	chat: "chatLine",
+	outlook: "outlookLine",
+	"outlook-calendar": "outlookCalendarLine",
+	onedrive: "onedriveLine",
+	entra: "entraLine",
 } as const satisfies Record<BuiltInId, string>;
 const FEATURED_LINES = {
 	Linear: "linearLine",
@@ -125,7 +129,13 @@ export function Back({
 }
 
 /** Problems another client solves. */
-export const CLIENT_PROBLEMS: ReadonlySet<SignInProblemKey> = new Set(["wrongClient", "notAClient", "wrongType"]);
+export const CLIENT_PROBLEMS: ReadonlySet<SignInProblemKey> = new Set([
+	"wrongClient",
+	"notAClient",
+	"wrongType",
+	"wrongAppId",
+	"notAnAppId",
+]);
 
 /** While a sign-in is out: the way back to the provider's page. When it didn't work: why. */
 export function Progress({
@@ -161,7 +171,7 @@ export function Progress({
 			<ErrorLine text={t(problem.why)} />
 			{CLIENT_PROBLEMS.has(problem.why) ? (
 				<Button hierarchy="secondary" onClick={() => onSetup(problem)}>
-					{t("newFile")}
+					{t(problem.why === "wrongAppId" || problem.why === "notAnAppId" ? "newAppId" : "newFile")}
 				</Button>
 			) : onAgain ? (
 				<Button hierarchy="secondary" onClick={onAgain}>

@@ -10,6 +10,7 @@ const named = (path: string, en: string, de: string, more: Partial<CardField> = 
 	...more,
 });
 const MOST = named("pageSize", "At most", "Höchstens", { minor: true });
+const LIMIT = named("limit", "At most", "Höchstens", { minor: true });
 const SEARCH = named("query", "Search for", "Suche nach");
 const ZONE = named("timeZone", "Time zone", "Zeitzone", { minor: true });
 
@@ -86,6 +87,41 @@ const TOOLS: Readonly<Partial<Record<BuiltInId, Readonly<Record<string, Words>>>
 		search_messages: w("Search messages", "Nachrichten suchen"),
 		list_memberships: w("Look at who is in a conversation", "Teilnehmer ansehen"),
 		send_message: w("Send a message", "Nachricht senden"),
+	},
+	outlook: {
+		search_messages: w("Search mail", "Mails suchen"),
+		get_message: w("Read a mail", "Mail lesen"),
+		get_conversation: w("Read a conversation", "Unterhaltung lesen"),
+		read_attachment: w("Read an attachment", "Anhang lesen"),
+		list_folders: w("Look at mail folders", "Mailordner ansehen"),
+		list_drafts: w("Look at drafts", "Entwürfe ansehen"),
+		get_draft: w("Read a draft", "Entwurf lesen"),
+		create_draft: w("Write a draft", "Entwurf schreiben"),
+		send_message: w("Send a mail", "Mail senden"),
+	},
+	"outlook-calendar": {
+		list_calendars: w("Look at calendars", "Kalender ansehen"),
+		list_events: w("Look at events", "Termine ansehen"),
+		get_event: w("Read an event", "Termin lesen"),
+		check_availability: w("See when people are free", "Freie Zeiten ansehen"),
+		create_event: w("Create an event", "Termin anlegen"),
+		update_event: w("Change an event", "Termin ändern"),
+		respond_to_event: w("Answer an invitation", "Einladung beantworten"),
+	},
+	onedrive: {
+		search_files: w("Search files", "Dateien suchen"),
+		list_folder: w("Look at a folder", "Ordner ansehen"),
+		get_file: w("Look at a file", "Datei ansehen"),
+		read_file: w("Read a file", "Datei lesen"),
+	},
+	entra: {
+		search_people: w("Search people", "Personen suchen"),
+		get_person: w("Look at a person", "Person ansehen"),
+		list_direct_reports: w("See who works for someone", "Unterstellte ansehen"),
+		list_person_groups: w("Look at a person's groups", "Gruppen einer Person ansehen"),
+		list_my_teams: w("Look at your teams", "Eigene Teams ansehen"),
+		search_groups: w("Search groups", "Gruppen suchen"),
+		list_group_members: w("See who is in a group", "Mitglieder einer Gruppe ansehen"),
 	},
 };
 export const toolWords = (service: ServiceId, tool: string): Words | undefined => {
@@ -175,6 +211,63 @@ const FIELDS: Readonly<Record<BuiltInId, readonly CardField[]>> = {
 		named("conversationId", "Conversation ID", "Unterhaltungs-ID", { minor: true }),
 		named("threadId", "Thread ID", "Thread-ID", { minor: true }),
 		MOST,
+	],
+	outlook: [
+		SEARCH,
+		named("to", "To", "An"),
+		named("cc", "Cc", "Cc"),
+		named("bcc", "Bcc", "Bcc"),
+		named("subject", "Subject", "Betreff"),
+		named("body", "Text", "Text"),
+		named("unread", "Unread only", "Nur ungelesene"),
+		named("replyToAll", "To everyone in it", "An alle darin"),
+		named("replyToMessageId", "Answers the mail", "Antwort auf die Mail", { minor: true }),
+		named("conversationId", "Conversation", "Unterhaltung", { minor: true }),
+		named("messageId", "Mail", "Mail", { minor: true }),
+		named("folderId", "Folder", "Ordner", { minor: true }),
+		LIMIT,
+	],
+	"outlook-calendar": [
+		named("title", "Title", "Titel"),
+		named("answer", "Answer", "Antwort", {
+			values: { yes: ANSWERS.accepted, maybe: ANSWERS.tentative, no: ANSWERS.declined },
+		}),
+		named("comment", "Comment", "Kommentar"),
+		named("start", "Starts", "Beginn", { as: "date" }),
+		named("end", "Ends", "Ende", { as: "date" }),
+		named("place", "Place", "Ort"),
+		named("guests", "Guests", "Gäste"),
+		named("optionalGuests", "Guests who needn't come", "Gäste, die nicht müssen"),
+		named("addGuests", "New guests", "Neue Gäste"),
+		named("removeGuests", "Guests taken out", "Entfernte Gäste"),
+		named("addresses", "Whose", "Von wem"),
+		named("text", "Description", "Beschreibung"),
+		named("onlineMeeting", "With a Teams link", "Mit Teams-Link"),
+		named("showAs", "Shows as", "Wird gezeigt als", {
+			values: {
+				free: w("free", "frei"),
+				tentative: w("tentative", "mit Vorbehalt"),
+				busy: w("busy", "beschäftigt"),
+				oof: w("away", "abwesend"),
+			},
+		}),
+		ZONE,
+		named("calendarId", "Calendar ID", "Kalender-ID", { minor: true }),
+		named("eventId", "Event ID", "Termin-ID", { minor: true }),
+		LIMIT,
+	],
+	onedrive: [
+		SEARCH,
+		named("fileId", "File ID", "Datei-ID", { minor: true }),
+		named("folderId", "Folder ID", "Ordner-ID", { minor: true }),
+		named("driveId", "Drive ID", "Laufwerks-ID", { minor: true }),
+		LIMIT,
+	],
+	entra: [
+		SEARCH,
+		named("personId", "Person", "Person"),
+		named("groupId", "Group ID", "Gruppen-ID", { minor: true }),
+		LIMIT,
 	],
 };
 /** What names a call, and one of several changes in it. */

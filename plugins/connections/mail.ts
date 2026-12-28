@@ -15,7 +15,7 @@ export const Mail = obj({
 	attachments: arr(str()),
 	/** Whether it goes into a conversation there is already. */
 	reply: bool(),
-	/** Which state of a draft it is: Gmail gives a draft a new one with every change. */
+	/** Which state of a draft it is: Gmail and Outlook give a draft a new one with every change. */
 	draft: opt(str()),
 });
 export type Mail = Static<typeof Mail>;
@@ -128,6 +128,9 @@ export function mailIn(args: Readonly<Record<string, unknown>>, from: string): M
 	return mail;
 }
 
+const notShown = (title: string) =>
+	no(`this draft has pictures or formatting Pi can't show the person. They can send it in ${title}`);
+
 /** The mail a draft is now, from what Google says of the draft and of its message. */
 export function mailOfDraft(
 	draft: Readonly<Record<string, unknown>>,
@@ -143,8 +146,7 @@ export function mailOfDraft(
 	const html = text(draft.htmlBody, "htmlBody");
 	const plain = text(draft.plaintextBody, "plaintextBody");
 	const shown = html === "" ? plain : textOf(html);
-	if (shown === undefined)
-		throw no("this draft has pictures or formatting Pi can't show the person. They can send it in Gmail");
+	if (shown === undefined) throw notShown("Gmail");
 	return checked({
 		from: text(draft.sender, "sender") || account,
 		to: texts(draft.toRecipients, "to"),
@@ -157,6 +159,45 @@ export function mailOfDraft(
 		reply: text(draft.threadId, "threadId") !== "" && draft.threadId !== id,
 		draft: id,
 	});
+}
+/** The mail a draft in Outlook is now, from what `get_draft` says of it. */
+export function mailOfOutlookDraft(draft: Readonly<Record<string, unknown>>, account: string): Mail {
+	const id = text(draft.draftId, "draftId");
+	const version = text(draft.version, "version");
+	if (id === "" || version === "") throw no("Pi can't read this draft whole");
+	const body = text(draft.body, "body");
+	const shown = draft.isHtml === true ? outlookText(body) : body;
+	if (shown === undefined) throw notShown("Outlook");
+	return checked({
+		from: text(draft.from, "from") || account,
+		to: texts(draft.to, "to"),
+		cc: texts(draft.cc, "cc"),
+		bcc: texts(draft.bcc, "bcc"),
+		subject: text(draft.subject, "subject"),
+		text: shown,
+		attachments: texts(draft.attachments, "attachments"),
+		reply: draft.reply === true,
+		draft: `${id} ${version}`,
+	});
+}
+
+/** What Outlook itself puts around a text. Any other head could hide some of it. */
+const HEAD =
+	/^(?:\s|<meta (?:http-equiv="Content-Type"|name="Generator")[^<>]*>|<!-- converted from text -->|<style[^<>]*>\s*(?:<!--)?\s*(?:(?:p|\.EmailQuote)\s*\{(?:\s*(?:margin|padding|border)[a-z-]*\s*:[\s\w.#-]*;?)*\s*\}\s*)*(?:-->)?\s*<\/style>)*$/i;
+/** Letters that are pictures, as Wingdings has, aren't among them. */
+const FONTS =
+	/(^|;)\s*font-family\s*:(?:(?:&quot;|'|,|\s)*(?:Aptos(?:_EmbeddedFont|_MSFontService)?|Calibri|Cambria|Arial|Helvetica|Verdana|Georgia|Tahoma|Segoe UI|Times New Roman|Courier New|sans-serif|serif|monospace))+(?:&quot;|'|\s)*(?=;|$)/gi;
+function outlookText(html: string): string | undefined {
+	const [, head, dir = "", inner] =
+		/^\s*<html[^<>]*>\s*<head>([\s\S]*?)<\/head>\s*<body((?:\s+dir="(?:ltr|rtl)")?)\s*>([\s\S]*)<\/body>\s*<\/html>\s*$/i.exec(
+			html,
+		) ?? [];
+	if (/<(?:html|head|body)\b/i.test(html) && (head === undefined || !HEAD.test(head))) return undefined;
+	const known = `<div${dir}>${inner ?? html}</div>`
+		.replace(/ class="(?:elementToProof|PlainText)"/g, "")
+		.replace(/(<font)(?: size="\d")/gi, "$1")
+		.replace(/ style="([^"<>]*)"/gi, (_all, style: string) => ` style="${style.replace(FONTS, "$1")}"`);
+	return textOf(known);
 }
 const words = (value: string) => value.replace(/[^\p{L}\p{N}]+/gu, "");
 
