@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Setting something to **Never** now counts until the moment it goes out. A mail you had said yes to could still be sent if you switched sending off while Pi was checking it.
+
 ## [0.1.4] - 2026-12-28
 
 ### New

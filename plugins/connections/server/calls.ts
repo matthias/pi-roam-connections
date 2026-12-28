@@ -150,13 +150,13 @@ export async function callThrough(way: Way, by: Caller, call: CallArgs, context:
 	)
 		return { kind: "unclear" };
 
-	let decision: Decision = !mine
-		? OTHERS
-		: added
+	const ruled = (): Decision =>
+		added
 			? decideTool(way.toolRules(), call.service, added, by.limits)
 			: kind
 				? decide(way.rules(), call.service, kind, by.limits)
 				: { rule: "never", by: "pi" };
+	let decision: Decision = mine ? ruled() : OTHERS;
 	let mail: Mail | undefined;
 	/** Writes how far the call is. A line that isn't where it should be stops the call. */
 	const mark = async (to: Outcome, approved = known?.approved ?? false) => {
@@ -270,6 +270,13 @@ export async function callThrough(way: Way, by: Caller, call: CallArgs, context:
 		way.drop(line);
 		await log.move({ line, from: "running", to: "refused", ...OTHERS }, context);
 		return { kind: "refused", why: "others" };
+	}
+	// The last look before it goes out: someone may have set it to Never while a draft was read for the card.
+	const latest = ruled();
+	if (latest.rule === "never") {
+		way.drop(line);
+		await log.move({ line, from: "running", to: "refused", ...latest }, context);
+		return { kind: "refused", why: "rule" };
 	}
 	try {
 		round = await way.send(

@@ -264,6 +264,20 @@ describe("the one way", () => {
 		};
 		assert.deepEqual(await callThrough(way, by, blind, context), { kind: "refused", why: "unanswered" });
 
+		// Switched off after the yes, while Pi still reads the draft once more.
+		const late = await begin();
+		let send: Rule = "ask";
+		const slow: Way = {
+			...way,
+			rules: () => ({ gmail: { send } }),
+			mail: async () => {
+				send = "never";
+				return now;
+			},
+		};
+		assert.deepEqual(await callThrough(slow, by, late, context), { kind: "refused", why: "rule" });
+		assert.deepEqual([sent, outcomes().at(-1)], [[], "refused"]);
+
 		for (const result of [{}, { isError: true, content: [{ type: "text", text: "Deadline exceeded" }] }]) {
 			const once = await begin();
 			const send: Way["send"] = async (out) => {
@@ -275,7 +289,7 @@ describe("the one way", () => {
 			assert.deepEqual(await callThrough({ ...way, send }, by, once, context), { kind: "unclear" });
 			assert.equal(sent.length, before);
 		}
-		assert.deepEqual(outcomes(), ["changed", "unanswered", "done", "unclear"]);
+		assert.deepEqual(outcomes(), ["changed", "unanswered", "refused", "done", "unclear"]);
 	});
 	it("is the only code that can call a service", () => {
 		const root = new URL("../plugins/connections/", import.meta.url);
