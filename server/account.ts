@@ -32,13 +32,14 @@ import type { Card } from "../pack.ts";
 import { connectionsPlugin } from "../plugin.ts";
 import { Rule } from "../rules.ts";
 import { type BuiltInId, builtIn, SERVICES, titleOf } from "../services.ts";
-import { AddedCalls, Closed, listAdded, type Opens, ToolChanged, wordsOf } from "./added.ts";
+import { AddedCalls, Closed, listAdded, NotGranted, type Opens, ToolChanged, wordsOf } from "./added.ts";
 import { Alone } from "./alone.ts";
 import { type AccountRow, Book, PERSONAL, PlaceId, secretThing } from "./book.ts";
 import { callThrough } from "./calls.ts";
 import { changeCard } from "./change-card.ts";
 import { Earlier } from "./earlier.ts";
 import { ServiceError, SignInGone, Unauthorized } from "./failures.ts";
+import { Known } from "./known.ts";
 import { Log } from "./log.ts";
 import type { AddedCredential } from "./oauth.ts";
 import { OpenCalls } from "./open-calls.ts";
@@ -104,6 +105,7 @@ export function serveAccounts(host: FacetHost): void {
 			place === PERSONAL ? tools : tools.filter(({ group }) => group !== "send");
 		const addedCalls = new AddedCalls();
 		const openCalls = new OpenCalls();
+		const names = new Known();
 		/** The cards of changes a person is being asked about. */
 		const shownCards = new Map<CallId, Card>();
 		const statuses = self.writable<{ readonly [account: AccountId]: Status }>({});
@@ -372,6 +374,12 @@ export function serveAccounts(host: FacetHost): void {
 			} catch (error) {
 				if (error instanceof ToolChanged)
 					throw invalid("args", "connections: the service changed this tool, so nothing was done. Call it again.");
+				// The sign-in still counts for the rest: the account stays as it is.
+				if (error instanceof NotGranted)
+					throw invalid(
+						"args",
+						`connections: ${one.title} refused this. The sign-in there lacks a permission${error.message && `: ${error.message}`}. Tell the person which and what for. Only they can add it: at ${one.title}, or with a new sign-in under Connections.`,
+					);
 				if (error instanceof Closed) {
 					if (wantedOf(account) === wanted) set(account, AGAIN);
 					throw invalid("args", `connections: ${one.title} needs a person to sign in again`);
@@ -516,6 +524,7 @@ export function serveAccounts(host: FacetHost): void {
 							const tool = statusOf(account)?.tools.find((one) => one.name === name);
 							return row.added && tool ? cardOf(row.added, packOf(row), tool, args) : undefined;
 						},
+						about: (call) => names.of({ session: by.session, account }, call),
 						drop: (line) => addedCalls.drop(line),
 					},
 					by,
@@ -526,6 +535,7 @@ export function serveAccounts(host: FacetHost): void {
 				if (round.kind === "ask" || round.kind === "input") {
 					if (owner !== "" && live) openCalls.watch(round.line, by.session as SessionId, owner, live);
 				} else if (call.line) openCalls.over(call.line);
+				if (round.kind === "complete") names.learn({ session: by.session, account }, call, round.result);
 				const view =
 					round.kind === "complete" && row.added
 						? viewOf(row.added, packOf(row), call.tool, round.result)

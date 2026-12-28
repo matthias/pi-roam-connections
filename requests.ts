@@ -1,7 +1,20 @@
-// The questions a person answers: a service's own (`ApprovalRequest`), and Pi's where a rule says ask (`ConsentRequest`).
+// The questions a person answers: a service's own (`ApprovalRequest`), Pi's where a rule says ask (`ConsentRequest`), and
+// an agent's that needs a service nobody connected yet (`ConnectRequest`).
 // Adapted from howaboua-agent-stuff, MIT, (c) 2026 Igor Warzocha (THIRD-PARTY-NOTICES).
-import { editor, invalid, type JsonValue, map, obj, opt, type Static, str, unknown } from "@earendil-works/pi-roam/v1";
-import { CallId } from "./activity.ts";
+import {
+	editor,
+	invalid,
+	type JsonValue,
+	map,
+	obj,
+	opt,
+	participant,
+	type Static,
+	str,
+	unknown,
+} from "@earendil-works/pi-roam/v1";
+import { About } from "./about.ts";
+import { AccountId, CallId } from "./activity.ts";
 import { Mail } from "./mail.ts";
 import { Card } from "./pack.ts";
 import { connectionsPlugin } from "./plugin.ts";
@@ -70,6 +83,8 @@ const CALL = {
 	mail: opt(Mail),
 	/** How the call was shown, as the server made it. Without it the call is shown under its own names. */
 	card: opt(Card),
+	/** Which mail or file it is about, as the server named it. */
+	about: opt(About),
 };
 const ConsentInput = obj({ ...CALL, ...SHOWN });
 export type ConsentInput = Static<typeof ConsentInput>;
@@ -79,7 +94,7 @@ export type ConsentAnswer = Static<typeof ConsentAnswer>;
 
 /** The same people answer it: with a yes to one call, or a decline. */
 export const ConsentRequest = connectionsPlugin.request("consent", {
-	version: 8,
+	version: 9,
 	migrate: OLDER,
 	input: ConsentInput,
 	answer: ConsentAnswer,
@@ -90,10 +105,38 @@ export const ConsentRequest = connectionsPlugin.request("consent", {
 	title: "Connections",
 	describe: ({ account, service, title }) => `Your agent wants to use ${named(titleOf(service, title), account)}`,
 	waiting: "Waiting for an answer",
-	validateAnswer: ({ account, arguments: args, card, line, mail, service, tool }, { yes }) => {
-		const shown = { ...(mail ? { mail } : {}), ...(card ? { card } : {}) };
+	validateAnswer: ({ about, account, arguments: args, card, line, mail, service, tool }, { yes }) => {
+		const shown = { ...(mail ? { mail } : {}), ...(card ? { card } : {}), ...(about ? { about } : {}) };
 		const more = { ...(account === undefined ? {} : { account }), ...shown };
 		if (same(yes) !== same({ service, tool, arguments: args, line, ...more }))
 			throw invalid("args", "connections: this answer belongs to another call");
 	},
+});
+
+const ConnectInput = obj({
+	/** The service by its name (`CONNECTABLE`), or the title of an added one whose sign-in ended. */
+	service: str({ min: 1, max: 80 }),
+	/** The account to sign in to again; left out: a new one. */
+	account: opt(AccountId),
+});
+export type ConnectInput = Static<typeof ConnectInput>;
+const ConnectAnswer = obj({ account: AccountId });
+export type ConnectAnswer = Static<typeof ConnectAnswer>;
+
+/**
+ * An agent needs a service. The person who asked it for something connects it from the card, or doesn't. The answer
+ * grants nothing: it only says which account to look for, and the agent gets what the rules of that one give anyway.
+ */
+export const ConnectRequest = connectionsPlugin.request("connect", {
+	version: 1,
+	input: ConnectInput,
+	answer: ConnectAnswer,
+	raisedBy: "agents",
+	workerRaise: true,
+	notice: false,
+	answeredBy: { atLeast: participant },
+	title: "Connections",
+	describe: ({ account, service }) =>
+		account ? `Your agent needs you to sign in to ${service} again` : `Your agent would like to use ${service}`,
+	waiting: "Waiting for an answer",
 });

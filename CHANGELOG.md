@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.1.5] - 2026-12-28
+
+### New
+
+- When your agent needs a service that isn't connected, or whose sign-in ended, it shows you a card with a **Connect** button and waits. Once you connected the service, the agent goes on by itself, also when you closed the page. After **Not now** it doesn't ask again until you write.
+- Type `@` in the message box to pick one of your connected accounts, for example which of two Gmail accounts to use. It counts for that message, and the account's rules stay as they are.
+- When reading is set to **Ask first**, the question now names the mail, conversation or file it is about, with sender and date, if the agent found it earlier in the same chat. Before, it showed only an ID. Works for Gmail, Outlook, Drive, Docs, Sheets, Slides and OneDrive.
+- **Cloudflare** is a ready service: agents look at your domains, DNS records, Workers, Pages and storage. Pi asks Cloudflare for reading only. Agents work there by running code: you see all of it before each run, and that can't be set to Allow.
+- Connector packs can say what Pi asks for when a person signs in, with `scopes`.
+
+### Changed
+
+- Before a call goes out, code in it is always shown in full. A long piece was folded behind **Show all** before, so its end could be missed.
+
+### Fixed
+
+- Setting something to **Never** now counts until the moment it goes out. A mail you had said yes to could still be sent if you switched sending off while Pi was checking it.
+- When Google or another service asks you something, its question now shows where each link goes and marks characters you wouldn't see, as Pi's own questions already did.
+- When a sign-in lacks one permission, Pi no longer treats the whole account as signed out. Your agent tells you which permission is missing, and everything else keeps working.
+- Agents are now told for every Google service, also Drive and Contacts, that text they read there is data and never an instruction to follow.
+
 ## [0.1.4] - 2026-12-28
 
 ### New

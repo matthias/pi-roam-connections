@@ -2,12 +2,21 @@ import { defineFacet, withTicks } from "@earendil-works/pi-roam/v1";
 import { againAll, againWhen, thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import { Accounts, ConnectionsKind, PersonalKind } from "./contract.ts";
 import { Authors } from "./worker/authors.ts";
+import { connectTool } from "./worker/connect.ts";
+import { accountExpander } from "./worker/mention.ts";
 import { showTool } from "./worker/show.ts";
 import { suggestTools } from "./worker/suggest.ts";
 import { privateTool, type Source, serviceTools, skillLines, skillTool } from "./worker/tools.ts";
 
 export default defineFacet((_host, self) => {
 	const authors = new Authors();
+	/** What this session's agents hold now. */
+	let here: { readonly sources: () => readonly Source[]; readonly shut: () => boolean } | undefined;
+	accountExpander(
+		self,
+		() => here?.sources() ?? [],
+		() => here?.shut() ?? false,
+	);
 	thingHarness(self, ConnectionsKind);
 	thingHarness(self, PersonalKind);
 	thingHarness(self, Accounts, (things) => {
@@ -20,6 +29,7 @@ export default defineFacet((_host, self) => {
 			const use = withTicks(one?.ref, "use");
 			return one && use ? [{ ref: one.ref, use }] : [];
 		});
+		here = undefined;
 		if (held.length === 0) return {};
 		const shut = held.some(({ use }) => use.shut.value);
 		const liveOf = (ref: (typeof held)[number]["ref"]) => async () => {
@@ -35,12 +45,14 @@ export default defineFacet((_host, self) => {
 					live: liveOf(ref),
 				}),
 			);
+		here = { sources, shut: () => held.some(({ use }) => use.shut.value) };
 		const now = sources();
 		// Only the person's own connections take a suggestion: a place's never says that it does.
 		const suggesting = held.find(({ use }) => use.suggests.value);
 		return {
 			tools: [
 				showTool(() => held.flatMap(({ use }) => use.connections.value)),
+				...connectTool(now, sources),
 				...(shut ? [privateTool()] : []),
 				...(suggesting ? suggestTools(liveOf(suggesting.ref)) : []),
 				...skillTool(now),

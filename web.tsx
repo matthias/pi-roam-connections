@@ -7,11 +7,13 @@ import { ConnectionsKind, PersonalKind } from "./contract.ts";
 import { ConnectionsNote, ConnectorNote, PrivateNote, ResultNote, UnclearNote, WithheldNote } from "./entries.ts";
 import { messages } from "./messages.ts";
 import { connectionsPlugin } from "./plugin.ts";
-import { ApprovalRequest, ConsentRequest } from "./requests.ts";
+import { ApprovalRequest, ConnectRequest, ConsentRequest } from "./requests.ts";
 import { CableIcon } from "./web/cable-icon.tsx";
 import { ConnectionsEntry } from "./web/chat-card.tsx";
 import { connectionCommands } from "./web/commands.tsx";
+import { ConnectDescription, ConnectForm } from "./web/connect-card.tsx";
 import { ConsentDescription, ConsentForm } from "./web/consent-form.tsx";
+import { accountMentions } from "./web/mention.tsx";
 import { SECTION } from "./web/overview.tsx";
 import { QuestionDescription, QuestionForm } from "./web/question-form.tsx";
 import { ResultEntry } from "./web/result-entry.tsx";
@@ -44,6 +46,7 @@ export default defineFacet((_host, self) => {
 		component: MyConnections,
 	});
 	connectionCommands(self);
+	accountMentions(self);
 	composerPart(self, { slot: "below", part: connectionsPlugin.id("first"), component: FirstConnection });
 	requestForm(self, ApprovalRequest, QuestionForm, {
 		title: messages.message("questionTitle"),
@@ -54,6 +57,11 @@ export default defineFacet((_host, self) => {
 		title: messages.message("questionTitle"),
 		icon: CableIcon,
 		description: ConsentDescription,
+	});
+	requestForm(self, ConnectRequest, ConnectForm, {
+		title: messages.message("questionTitle"),
+		icon: CableIcon,
+		description: ConnectDescription,
 	});
 	requestForm(self, ConnectorRequest, ConnectorForm, {
 		title: messages.message("questionTitle"),

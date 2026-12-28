@@ -82,7 +82,7 @@ function ImageShown({ alt, src, title }: MarkdownImageProps) {
 		<span className={styles.target}>{`${t("picture")}: ${[alt, title].filter(Boolean).join(" · ")} ${src}`}</span>
 	);
 }
-const COMPONENTS: Partial<MarkdownComponents> = {
+export const COMPONENTS: Partial<MarkdownComponents> = {
 	link: LinkShown,
 	image: ImageShown,
 	images: ({ children }) => children,
@@ -91,7 +91,7 @@ const COMPONENTS: Partial<MarkdownComponents> = {
 const MOST_CHARACTERS = 600;
 const MOST_LINES = 10;
 
-/** One text, whole. A long one is folded, says how long it is, and opens in place. `row`: in a table, a day is enough. */
+/** One text, whole. A long one is folded, says how long it is, and opens in place; code never is. `row`: in a table, a day is enough. */
 export function Drawn({
 	as,
 	row = false,
@@ -134,7 +134,8 @@ export function Drawn({
 	) : (
 		<div className={as === "code" ? styles.code : styles.plainText}>{text}</div>
 	);
-	if (text.length <= MOST_CHARACTERS && text.split("\n").length <= MOST_LINES) return whole;
+	// Code does something once it is allowed: none of it hides behind a button.
+	if (as === "code" || (text.length <= MOST_CHARACTERS && text.split("\n").length <= MOST_LINES)) return whole;
 	return (
 		<div>
 			<div className={open ? undefined : styles.folded}>{whole}</div>

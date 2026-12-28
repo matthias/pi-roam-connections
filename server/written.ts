@@ -181,7 +181,7 @@ export function reviewOf(files: PackFiles, pack: Pack, before?: Pack): Review {
 			...host("console", app?.console),
 			...pack.links.filter((one) => !hosts.includes(one)).map((one) => ({ what: "links" as const, host: one })),
 		],
-		scopes: [...(app?.scopes ?? []), ...(app?.sendScopes ?? [])],
+		scopes: [...(pack.scopes ?? []), ...(app?.scopes ?? []), ...(app?.sendScopes ?? [])],
 		headers: Object.entries(rest?.server.headers ?? {}).map(([key, value]) => `${key}: ${value}`),
 		listed: mcp !== "",
 		reads: shown(of("read")),
