@@ -236,7 +236,7 @@ function OwnAddress({
 	readonly open: boolean;
 }) {
 	const { t } = useMessages(messages);
-	const { app, pack, title, url } = one;
+	const { app, key, pack, title, url, written } = one;
 	const [asked, setAsked] = useState(open);
 	const [address, setAddress] = useState("");
 	const at = url || address;
@@ -244,7 +244,11 @@ function OwnAddress({
 	return (
 		<Hit
 			failed={failed}
-			line={!url ? t("ownAddressLine") : app ? `${hostOf(url)} · ${t("withOwnApp")}` : hostOf(url)}
+			line={[
+				url ? hostOf(url) : t("ownAddressLine"),
+				...(url && (app || key) ? [t(app ? "withOwnApp" : "withKey")] : []),
+				...(written ? [t("writtenTag")] : []),
+			].join(" · ")}
 			name={title}
 			onConnect={() => (url ? lookAtPack(looking, one) : setAsked(true))}
 			pending={at !== "" && looking.at === at}
@@ -265,7 +269,7 @@ function OwnAddress({
 						autoFocus
 						inputMode="url"
 						onChange={(event) => setAddress(event.currentTarget.value)}
-						placeholder={`https://${pack}.example.com`}
+						placeholder={`https://${written ? "name" : pack}.example.com`}
 						value={address}
 					/>
 					<Button disabled={address.trim() === ""} hierarchy="secondary" type="submit">

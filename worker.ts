@@ -2,6 +2,8 @@ import { defineFacet, withTicks } from "@earendil-works/pi-roam/v1";
 import { againAll, againWhen, thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import { Accounts, ConnectionsKind, PersonalKind } from "./contract.ts";
 import { Authors } from "./worker/authors.ts";
+import { showTool } from "./worker/show.ts";
+import { suggestTools } from "./worker/suggest.ts";
 import { privateTool, type Source, serviceTools, skillLines, skillTool } from "./worker/tools.ts";
 
 export default defineFacet((_host, self) => {
@@ -20,21 +22,30 @@ export default defineFacet((_host, self) => {
 		});
 		if (held.length === 0) return {};
 		const shut = held.some(({ use }) => use.shut.value);
+		const liveOf = (ref: (typeof held)[number]["ref"]) => async () => {
+			const now = ref.state.value.kind === "live" ? withTicks(ref, "use") : undefined;
+			if (!now) throw new Error("This connection is no longer available here");
+			return now;
+		};
 		const sources = () =>
 			held.map(
 				({ ref, use }): Source => ({
 					connections: use.connections.value,
 					authors,
-					live: async () => {
-						const now = ref.state.value.kind === "live" ? withTicks(ref, "use") : undefined;
-						if (!now) throw new Error("This connection is no longer available here");
-						return now;
-					},
+					live: liveOf(ref),
 				}),
 			);
 		const now = sources();
+		// Only the person's own connections take a suggestion: a place's never says that it does.
+		const suggesting = held.find(({ use }) => use.suggests.value);
 		return {
-			tools: [...(shut ? [privateTool()] : []), ...skillTool(now), ...serviceTools(now)],
+			tools: [
+				showTool(() => held.flatMap(({ use }) => use.connections.value)),
+				...(shut ? [privateTool()] : []),
+				...(suggesting ? suggestTools(liveOf(suggesting.ref)) : []),
+				...skillTool(now),
+				...serviceTools(now),
+			],
 			prompt: [
 				{
 					key: "connections-shut",
@@ -47,6 +58,7 @@ export default defineFacet((_host, self) => {
 					againAll(
 						againWhen([use.connections], (now) => now),
 						againWhen([use.shut], (now) => now),
+						againWhen([use.suggests], (now) => now),
 					),
 				),
 			),

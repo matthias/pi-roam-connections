@@ -9,6 +9,7 @@ import {
 	type PiRoamPrincipal,
 	type ThingId,
 	until,
+	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { callerKey, Gives, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
@@ -64,11 +65,14 @@ export async function copySecret({ place, token }: Loose, to: PlaceId, ctx: Cont
 }
 
 /** Whether `person` is one of the whole Pi's Admins, or its owner. */
-export async function runsPi(person: PersonId, ctx: Context): Promise<boolean> {
-	const pi = await (await ctx.get(Things, {})).pi({}, ctx);
+export const runsPi = async (person: PersonId, ctx: Context): Promise<boolean> =>
+	runs(await (await ctx.get(Things, {})).pi({}, ctx), person, ctx);
+
+/** Whether they are an Admin of a place. */
+export async function runs(workspace: WorkspaceId, person: PersonId, ctx: Context): Promise<boolean> {
 	const { answers } = await ctx.get(Gives, {
-		workspace: pi,
+		workspace,
 		callerKey: callerKey({ kind: "person", person, name: "" }),
 	});
-	return answers.value[pi]?.ticks.includes("share") ?? false;
+	return answers.value[workspace]?.ticks.includes("share") ?? false;
 }

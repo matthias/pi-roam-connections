@@ -1,8 +1,8 @@
 // Connecting one account: who may use it comes first, then the service's own sign-in.
-import { Button, Checkbox, CopyButton, Input, Radio } from "@earendil-works/elanor-react";
+import { Button, ButtonLink, Checkbox, CopyButton, Input, Radio } from "@earendil-works/elanor-react";
 import { OpenInNewIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useId, useState } from "react";
-import { type Added, type AppHelp, hostOf } from "../added.ts";
+import { type Added, type AppHelp, hostOf, type KeyHelp } from "../added.ts";
 import { RETURN_ADDRESS, sameGoogle } from "../client.ts";
 import type { Connection } from "../contract.ts";
 import { messages } from "../messages.ts";
@@ -86,7 +86,6 @@ export function ConnectPage({
 		() => (failed ?? connecting.now)?.address ?? otherAddress(service, mine) ?? "",
 	);
 	const place = chosen ?? open.find(({ workspace }) => workspace === start) ?? open[0];
-	const at = !shared ? MINE : place ? atPlace(place, t("sharedName")) : undefined;
 	const busy = connecting.now !== undefined;
 	const signIn = added?.signIn ?? "oauth";
 	/** A built-in service says whose account it is. For any other only the person knows whether it is there already. */
@@ -103,11 +102,16 @@ export function ConnectPage({
 		({ mcp, pack, url }) => pack === added?.pack || (mcp && hostOf(url) === hostOf(added?.url ?? "")),
 	);
 	const help = about?.app;
+	/** One an agent wrote is for this person alone at first: an Admin shares the account later. */
+	const written = about?.written === true;
+	const at = !shared || written ? MINE : place ? atPlace(place, t("sharedName")) : undefined;
 	const id = app.id.trim();
 	const secret = app.secret.trim();
 	/** An account that is there has its app already. */
 	const appGiven = id !== "" ? help?.secret !== "needed" || secret !== "" : renewed !== undefined && secret === "";
-	const builtInOne = builtIn(service) !== undefined;
+	const own = builtIn(service);
+	const provider = own && SERVICES[own].provider;
+	const builtInOne = own !== undefined;
 	const ready =
 		at &&
 		(!builtInOne || looksLikeAddress(address)) &&
@@ -145,7 +149,7 @@ export function ConnectPage({
 						: t(signIn === "key" ? "connectKeyLine" : "connectOpenLine", title)}
 				</span>
 			</div>
-			{added ? <Facts added={added} by={about?.pack} /> : null}
+			{added ? <Facts added={added} by={written ? "" : about?.pack} written={written} /> : null}
 			{about && about.notes.length > 0 ? (
 				<ul className={styles.notes}>
 					{about.notes.map((note) => (
@@ -164,11 +168,13 @@ export function ConnectPage({
 						onKeyDown={(event) => {
 							if (event.key === "Enter" && !busy) connect();
 						}}
-						placeholder="name@gmail.com"
+						placeholder={provider === "microsoft" ? "name@outlook.com" : "name@gmail.com"}
 						type="email"
 						value={address}
 					/>
-					<p className={styles.quiet}>{t("addressAtLine")}</p>
+					<p className={styles.quiet}>
+						{service === "entra" ? `${t("msWork")} ${t("msAdmin")}` : t("addressAtLine")}
+					</p>
 				</section>
 			) : null}
 			{added?.near ? (
@@ -182,7 +188,8 @@ export function ConnectPage({
 					</span>
 				</label>
 			) : null}
-			<section className={styles.section}>
+			{written ? <p className={styles.quiet}>{t("onlyMeWritten")}</p> : null}
+			<section className={styles.section} hidden={written}>
 				<h4 id={heading}>{t("whoMayUse")}</h4>
 				<Radio.Group
 					aria-labelledby={heading}
@@ -193,7 +200,7 @@ export function ConnectPage({
 				>
 					<Choice line={t("onlyMeLine")} title={t("onlyMe")} value="mine" />
 					<Choice
-						line={`${t(service === "gmail" ? "shareChoiceMail" : "shareChoiceOther")} ${t("whoAnswers")}`}
+						line={`${t(service === "gmail" || service === "outlook" ? "shareChoiceMail" : "shareChoiceOther")} ${t("whoAnswers")}`}
 						title={t("shareChoice")}
 						value="shared"
 					/>
@@ -225,6 +232,7 @@ export function ConnectPage({
 			) : null}
 			{signIn === "key" ? (
 				<div className={styles.section}>
+					{about?.key ? <KeySteps help={about.key} title={title} /> : null}
 					<Input
 						aria-label={t("keyLabel")}
 						autoComplete="off"
@@ -275,6 +283,29 @@ export function ConnectPage({
 				</div>
 			)}
 		</div>
+	);
+}
+
+/** How a person makes a key at the service. */
+function KeySteps({ help, title }: { readonly help: KeyHelp; readonly title: string }) {
+	const { t } = useMessages(messages);
+	const words = useWords();
+	return (
+		<>
+			<h4>{t("keyTitle")}</h4>
+			<div className={styles.inline}>
+				<ButtonLink hierarchy="secondary" href={help.console} rel="noopener noreferrer" target="_blank">
+					{t("keyOpen", title)} <OpenInNewIcon />
+				</ButtonLink>
+			</div>
+			<ol className={styles.steps}>
+				{help.steps.map((step) => (
+					<li key={step.en}>
+						<span>{words(step)}</span>
+					</li>
+				))}
+			</ol>
+		</>
 	);
 }
 
@@ -369,10 +400,12 @@ function Choice({ line, title, value }: { readonly line: string; readonly title:
 function Facts({
 	added: { from, title, url },
 	by,
+	written,
 }: {
 	readonly added: Added;
 	/** The pack that brings it. */
 	readonly by: string | undefined;
+	readonly written: boolean;
 }) {
 	const { t } = useMessages(messages);
 	return (
@@ -382,7 +415,9 @@ function Facts({
 			<dt>{t("factServer")}</dt>
 			<dd>{hostOf(url) || url}</dd>
 			<dt>{t("factFrom")}</dt>
-			<dd>{by ? t("fromPack", by) : from ? t("fromDirectory", from) : t("fromAddress")}</dd>
+			<dd>
+				{written ? t("fromAgent") : by ? t("fromPack", by) : from ? t("fromDirectory", from) : t("fromAddress")}
+			</dd>
 		</dl>
 	);
 }

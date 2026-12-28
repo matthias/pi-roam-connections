@@ -68,6 +68,7 @@ license is the one the collection states for the drawing.
 | firecrawl.dev | firecrawl | MIT | @thesvg/icons | https://www.firecrawl.dev/ |
 | g2.com | g2 | CC0-1.0 | @thesvg/icons | https://www.g2.com |
 | githubcopilot.com | github | CC0-1.0 | @thesvg/icons | https://github.com/ |
+| gitlab.com | gitlab | CC0-1.0 | @thesvg/icons | https://gitlab.com/ |
 | glama.ai | glama | MIT | @thesvg/icons | https://glama.ai |
 | godaddy.com | godaddy | CC0-1.0 | @thesvg/icons | https://www.godaddy.com/ |
 | greptile.com | greptile | MIT | @thesvg/icons | https://greptile.com |
@@ -111,7 +112,9 @@ license is the one the collection states for the drawing.
 | notion.com | notion | CC0-1.0 | @thesvg/icons | https://notion.so/ |
 | novu.co | novu | CC0-1.0 | @thesvg/icons | https://handbook.novu.co/logos-assets |
 | nuxt.com | nuxt | CC0-1.0 | @thesvg/icons | https://nuxt.com/ |
+| onedrive.live.com | microsoft-onedrive | MIT | @thesvg/icons | https://www.microsoft.com/microsoft-365/onedrive/online-cloud-storage |
 | openrouter.ai | openrouter | CC0-1.0 | @thesvg/icons | https://openrouter.ai/ |
+| outlook.office.com | microsoft-outlook | MIT | @thesvg/icons | https://www.microsoft.com/microsoft-365/outlook/email-and-calendar-software-application |
 | pagerduty.com | pagerduty | CC0-1.0 | @thesvg/icons | https://www.pagerduty.com/brand/ |
 | paypal.com | paypal | CC0-1.0 | @thesvg/icons | https://paypal.com |
 | perplexity.ai | perplexity | CC0-1.0 | @thesvg/icons | https://www.perplexity.ai |

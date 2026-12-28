@@ -6,7 +6,7 @@ import { useId, useState } from "react";
 import type { Connection, ServiceTool } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { decideTool, RULES, type Rule, rulesFor, type WorkingKind } from "../rules.ts";
-import { type BuiltInId, kindsOf } from "../services.ts";
+import { type BuiltInId, kindsOf, PROVIDER_TITLES, SERVICES } from "../services.ts";
 import type { Manage } from "./places.ts";
 import styles from "./styles.module.css";
 
@@ -21,6 +21,10 @@ const DOES = {
 	tasks: { read: "doReadTasks", write: "doChangeTasks", cant: "tasksCant" },
 	contacts: { read: "doReadContacts", write: "doDraft", cant: "contactsCant" },
 	chat: { read: "doReadChat", write: "doWriteChat", cant: "chatCant" },
+	outlook: { read: "doRead", write: "doDraft", cant: "outlookCant" },
+	"outlook-calendar": { read: "doReadEvents", write: "doChangeEvents", cant: "outlookCalendarCant" },
+	onedrive: { read: "doReadFiles", write: "doDraft", cant: "driveCant" },
+	entra: { read: "doReadPeople", write: "doDraft", cant: "entraCant" },
 } as const satisfies Record<BuiltInId, { read: string; write: string; cant: string }>;
 
 export const RULE_TEXT = { allow: "ruleAllow", ask: "ruleAsk", never: "ruleNever" } as const;
@@ -87,6 +91,7 @@ export function BuiltInRules({
 	const { t } = useMessages(messages);
 	const [wanted, setWanted] = useState(false);
 	const { cant, read, write } = DOES[service];
+	const by = PROVIDER_TITLES[SERVICES[service].provider];
 	const names = { read, write, draft: "doDraft", send: "doSend" } as const;
 	const lines = { write: service === "chat" ? "chatCard" : "changeCard", send: "sendCard" } as const;
 	const pick = (kind: WorkingKind) => async (rule: Rule, ctx: Parameters<Manage["setRule"]>[1]) => {
@@ -116,9 +121,9 @@ export function BuiltInRules({
 			</ul>
 			{manage && sends !== true && kindsOf(service).includes("send") && (wanted || on) ? (
 				<div className={styles.need}>
-					<strong>{t("sendTitle")}</strong>
-					{on ? <p>{t("sendMissing")}</p> : null}
-					<p>{t("sendWhy")}</p>
+					<strong>{t("sendTitle", by)}</strong>
+					{on ? <p>{t("sendMissing", by)}</p> : null}
+					<p>{t("sendWhy", by)}</p>
 					<div className={styles.actions}>
 						{on ? null : (
 							<Button hierarchy="tertiary" onClick={() => setWanted(false)}>
@@ -132,7 +137,7 @@ export function BuiltInRules({
 								onSending();
 							}}
 						>
-							{t("sendAllow")} <OpenInNewIcon />
+							{t("sendAllow", by)} <OpenInNewIcon />
 						</Button>
 					</div>
 				</div>

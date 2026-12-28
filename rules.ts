@@ -38,6 +38,10 @@ export const START_RULES: Rules = {
 	contacts: { read: "allow" },
 	// A message goes out to others in the person's name: off until they switch it on.
 	chat: { ...CHANGES, write: "never" },
+	outlook: START,
+	"outlook-calendar": CHANGES,
+	onedrive: { read: "allow" },
+	entra: { read: "allow" },
 };
 /** What is switched off when a person shares an account: whatever goes out in their name. */
 export const offWhenShared = (service: string, rules: Rules[string]): Rules[string] =>
@@ -90,20 +94,28 @@ export interface ToolNow {
 	readonly reads: boolean;
 	/** What it does beyond reading, where a pack says so. */
 	readonly group?: ToolGroup;
+	/** Off until a person switches it on: a change through a connector an agent wrote. */
+	readonly off?: boolean;
 	readonly mark: string;
 }
 
 /**
  * An added service's tool: a person is asked before each call, unless they chose otherwise for this very tool. One that
- * sends is off until they switch it on. Allow
- * counts only while the server says the tool just reads, and only until anything about the tool changes.
+ * sends, or changes something through a connector an agent wrote, is off until they switch it on. Allow counts only
+ * while the server says the tool just reads, and only until anything about the tool changes.
  */
 export function decideTool(rules: ToolRules, service: string, tool: ToolNow, caller?: Rules[string]): Decision {
 	if (tool.group === "delete") return { rule: "never", by: "pi" };
 	const all = Object.hasOwn(rules, service) ? rules[service] : undefined;
 	const own = all && Object.hasOwn(all, tool.name) ? all[tool.name] : undefined;
 	const rule =
-		own === undefined ? (tool.group === "send" ? "never" : "ask") : RULES.includes(own.rule) ? own.rule : "never";
+		own === undefined
+			? tool.group === "send" || tool.off
+				? "never"
+				: "ask"
+			: RULES.includes(own.rule)
+				? own.rule
+				: "never";
 	const decision: Decision =
 		rule === "allow" && !(tool.reads && tool.mark !== "" && own?.mark === tool.mark)
 			? { rule: "ask", by: "changed" }

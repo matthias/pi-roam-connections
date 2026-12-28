@@ -20,7 +20,7 @@ import { openModalRoute } from "@earendil-works/pi-roam/v1/web/kit";
 import type { PreferenceSectionProps } from "@earendil-works/pi-roam/v1/web/preferences";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { AccountId, Line } from "../activity.ts";
-import type { Added } from "../added.ts";
+import { type Added, FEATURED } from "../added.ts";
 import { hasClient } from "../client.ts";
 import {
 	type Connection,
@@ -34,6 +34,7 @@ import { messages } from "../messages.ts";
 import { builtIn, type ProviderId, SERVICES, type ServiceId } from "../services.ts";
 import { AddPage, foundOf, KeySheet, lookAtPack, useLook } from "./add.tsx";
 import { ConnectPage } from "./connect.tsx";
+import { MicrosoftSetup } from "./microsoft-setup.tsx";
 import { type Here, Overview, SECTION } from "./overview.tsx";
 import { Back, useServiceWords } from "./parts.tsx";
 import { type At, type Edit, type Manage, MINE, usePlaces } from "./places.ts";
@@ -46,7 +47,9 @@ type Page =
 	| { readonly kind: "overview" }
 	| { readonly kind: "service"; readonly service: ServiceId }
 	| { readonly kind: "connect"; readonly service: ServiceId; readonly another?: true }
-	| { readonly kind: "add" };
+	| { readonly kind: "add"; readonly words?: string }
+	/** Goes on to where the service of this name is connected, once Pi knows how. */
+	| { readonly kind: "start"; readonly name: string };
 const OVERVIEW: Page = { kind: "overview" };
 /** The place whose settings a page is in. */
 interface InHere extends Here {
@@ -58,6 +61,8 @@ const shape: RouteShape<Page> = {
 	parse: ([kind, service, ...rest]) => {
 		if (kind === undefined) return { value: OVERVIEW, inner: [] };
 		if (kind === "add" && service === undefined) return { value: { kind }, inner: [] };
+		if (kind === "add" && service && rest.length === 0) return { value: { kind, words: service }, inner: [] };
+		if (kind === "start" && service && rest.length === 0) return { value: { kind, name: service }, inner: [] };
 		if (kind === "connect" && service && rest.length === 1 && rest[0] === "another")
 			return { value: { kind, service, another: true }, inner: [] };
 		if (rest.length > 0) return undefined;
@@ -66,7 +71,8 @@ const shape: RouteShape<Page> = {
 	},
 	format: (page) => {
 		if (page.kind === "overview") return [];
-		if (page.kind === "add") return ["add"];
+		if (page.kind === "add") return ["add", ...(page.words ? [page.words] : [])];
+		if (page.kind === "start") return ["start", page.name];
 		return [page.kind, page.service, ...(page.kind === "connect" && page.another ? ["another"] : [])];
 	},
 };
@@ -238,7 +244,7 @@ function Pages({
 	const { t } = useMessages(messages);
 	const places = usePlaces();
 	const retry = useAction(manage);
-	const [words, setWords] = useState("");
+	const [words, setWords] = useState(page.kind === "add" ? (page.words ?? "") : "");
 	/** The pack whose service was pressed on the first page. */
 	const [pack, setPack] = useState<string>();
 	const [offer, setOffer] = useState<Added>();
@@ -270,6 +276,25 @@ function Pages({
 		setOffer(added);
 		onPage({ kind: "connect", service: added.service });
 	});
+	const starting = page.kind === "start" ? page.name : undefined;
+	const { services } = connecting;
+	const begin = useEffectEvent(() => {
+		if (starting === undefined || !manage || services.length === 0) return;
+		const known = builtIn(starting);
+		if (known) return onPage({ kind: "connect", service: known });
+		const one = services.find(({ pack }) => pack === starting);
+		if (one?.url) return lookAtPack(looking, one);
+		if (one) {
+			setPack(one.pack);
+			setWords(one.title);
+			return onPage({ kind: "add" });
+		}
+		const own = FEATURED.find(({ name }) => name === starting);
+		if (own) looking.look(own.url, foundOf(own));
+		else onPage(OVERVIEW);
+	});
+	// biome-ignore lint/correctness/useExhaustiveDependencies: once for each service, as soon as Pi has the list.
+	useEffect(() => begin(), [starting, manage === undefined, services.length === 0]);
 	const addedOf = (service: ServiceId) =>
 		connections.find((one) => one.service === service)?.added ??
 		(offer?.service === service ? offer : undefined) ??
@@ -283,9 +308,9 @@ function Pages({
 		if (!known) return true;
 		const { provider } = SERVICES[known];
 		const keys = connecting.keys.filter((one) => one.provider === provider).map((one) => one.address);
-		return hasClient(address, keys, clients.includes(provider));
+		return hasClient(provider, address, keys, clients.includes(provider));
 	};
-	/** In the press itself. Google's client comes first, once per account. */
+	/** In the press itself. The provider's client comes first: Google's once per account, Microsoft's once. */
 	const connect = (wanted: Wanted) => {
 		const known = builtIn(wanted.service);
 		const again = connections.find((one) => one.account === wanted.account);
@@ -335,6 +360,19 @@ function Pages({
 		);
 	};
 	const shown = () => {
+		if (page.kind === "start")
+			return (
+				<div className={styles.page}>
+					<Back onBack={() => onPage(OVERVIEW)} />
+					{looking.failed ? (
+						<ErrorLine text={t(looking.failed.why)} />
+					) : (
+						<p aria-live="polite" className={styles.quiet}>
+							{t("connecting")}
+						</p>
+					)}
+				</div>
+			);
 		if (page.kind === "add" && manage)
 			return (
 				<AddPage
@@ -448,7 +486,12 @@ function Pages({
 	return (
 		<>
 			{shown()}
-			{setup && provider ? (
+			{setup && provider && SERVICES[provider].provider === "microsoft" ? (
+				<MicrosoftSetup
+					onClose={() => setSetup(undefined)}
+					onReady={(client) => connecting.start({ ...setup, client, everyone: true })}
+				/>
+			) : setup && provider ? (
 				<Setup
 					address={addressIn(setup)}
 					everyone={setup.everyone === true}
@@ -459,7 +502,6 @@ function Pages({
 							: undefined
 					}
 					onReady={(client, everyone) => connecting.start({ ...setup, client, everyone })}
-					provider={SERVICES[provider].provider}
 				/>
 			) : null}
 			{keyFor ? (

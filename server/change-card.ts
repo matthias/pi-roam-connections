@@ -41,6 +41,22 @@ function lookFor(service: BuiltInId, args: Args): Look[] {
 							label: { en: "Event", de: "Termin" },
 						},
 					];
+		case "outlook-calendar":
+			return args.eventId === undefined
+				? []
+				: (
+						[
+							["title", { en: "Event", de: "Termin" }],
+							["when", { en: "Time", de: "Zeit" }],
+							["guests.who", { en: "Guests", de: "Gäste" }],
+							["organizer", { en: "Organized by", de: "Organisiert von" }],
+						] as const
+					).map(([path, label]) => ({
+						tool: "get_event",
+						args: some(args, "eventId", "timeZone"),
+						paths: [path],
+						label,
+					}));
 		case "docs":
 			return [
 				{
@@ -133,6 +149,14 @@ async function named({ args, label, paths, tool }: Look, read: Read, context: Co
 	}
 }
 
+const INVITES: Words = {
+	en: "Outlook writes to the guests about this at once.",
+	de: "Outlook schreibt den Gästen dazu sofort.",
+};
+const REPLIES: Words = {
+	en: "Outlook sends the answer to who organizes it.",
+	de: "Outlook schickt die Antwort an den, der einlädt.",
+};
 const MAILS: Words = {
 	en: "Google may email the guests about this.",
 	de: "Google schreibt den Gästen dazu eventuell eine Mail.",
@@ -150,5 +174,10 @@ export async function changeCard(
 	const facts = (await Promise.all(lookFor(service, args).map((look) => named(look, read, context)))).flat();
 	const guests = tool === "update_event" || args.attendees !== undefined || args.attendeeEmails !== undefined;
 	if (service === "calendar" && guests && args.notificationLevel !== "NONE") facts.push(MAILS);
+	if (service === "outlook-calendar") {
+		if (tool === "respond_to_event") facts.push(REPLIES);
+		else if ([args.guests, args.optionalGuests, args.addGuests].some(Boolean) || tool === "update_event")
+			facts.push(INVITES);
+	}
 	return facts.length > 0 ? { ...card, facts } : card;
 }

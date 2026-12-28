@@ -37,16 +37,15 @@ import { Alone } from "./alone.ts";
 import { type AccountRow, Book, PERSONAL, PlaceId, secretThing } from "./book.ts";
 import { callThrough } from "./calls.ts";
 import { changeCard } from "./change-card.ts";
-import { readDraft } from "./draft.ts";
 import { Earlier } from "./earlier.ts";
-import { isFresh, SignInGone } from "./google.ts";
+import { ServiceError, SignInGone, Unauthorized } from "./failures.ts";
 import { Log } from "./log.ts";
-import { callTool, GoogleError, listTools, Unauthorized } from "./mcp.ts";
 import type { AddedCredential } from "./oauth.ts";
 import { OpenCalls } from "./open-calls.ts";
 import { renewWithApp, runsOut } from "./own-app.ts";
-import { cardOf, infoOf, type Pack, packFor, under, viewOf } from "./packs.ts";
-import { type Credential, PROVIDERS } from "./providers.ts";
+import { cardOf, infoOf, type Pack, packFor, packForBuiltIn, under, viewOf } from "./packs.ts";
+import { type Credential, isFresh, PROVIDERS } from "./providers.ts";
+import { packsFor, Written } from "./written.ts";
 
 type FacetHost = Parameters<typeof contribute>[0];
 
@@ -91,11 +90,14 @@ export function serveAccounts(host: FacetHost): void {
 		const secrets = self.get(Secrets, {});
 		const log = self.get(Log, {});
 		const packs = self.registry(Packs);
-		const packOf = ({ added }: Pick<AccountRow, "added">) => (added ? packFor(packs.value, added) : undefined);
+		/** The connectors agents wrote: each account has those of its own person or place. */
+		const written = self.liveQuery(self.get(Written, {}).connectors.all, {}, { first: MOST });
+		const packOf = ({ added, owner }: Pick<AccountRow, "added" | "owner">) =>
+			added ? packFor(packsFor(packs.value, written.value.rows, { place, owner }), added) : undefined;
 		/** A built-in service has a pack for its skills and prompts alone: what its calls may do stands in `services.ts`. */
-		const aboutOf = ({ added, service }: Pick<AccountRow, "added" | "service">, all: typeof packs.value) => {
-			const known = builtIn(service);
-			return known ? packFor(all, SERVICES[known]) : added ? packFor(all, added) : undefined;
+		const aboutOf = (row: Pick<AccountRow, "added" | "owner" | "service">) => {
+			const known = builtIn(row.service);
+			return known ? packForBuiltIn(packs.value, known) : packOf(row);
 		};
 		/** What goes out to others in a person's name goes from their own account only. */
 		const here = (tools: ServiceTool[]) =>
@@ -117,7 +119,7 @@ export function serveAccounts(host: FacetHost): void {
 
 		const renew = async (token: string, old: Credential): Promise<Credential> => {
 			const next = await PROVIDERS[SERVICES[old.service].provider].renew(old);
-			// Google may hand out another lasting sign-in: it must not get lost with whoever asked.
+			// The provider may hand out another lasting sign-in: it must not get lost with whoever asked.
 			if (next.refresh !== old.refresh) {
 				const value = encode(next);
 				try {
@@ -128,7 +130,7 @@ export function serveAccounts(host: FacetHost): void {
 			}
 			return next;
 		};
-		/** The access token to use now. `refused` is one Google just turned down. */
+		/** The access token to use now. `refused` is one the service just turned down. */
 		const access = async (row: AccountRow, refused?: string): Promise<string> => {
 			const { account } = row;
 			const token = tokenOf(account);
@@ -187,11 +189,12 @@ export function serveAccounts(host: FacetHost): void {
 			const token = tokenOf(account);
 			if (!token) return set(account, OFF);
 			set(account, { status: "connecting", problem: "", tools: [] });
+			const provider = PROVIDERS[SERVICES[service].provider];
 			try {
 				const [tools, address] = await signedIn(row, (bearer) =>
 					Promise.all([
-						listTools(service, bearer, context.abortSignal),
-						row.name || PROVIDERS[SERVICES[service].provider].account(service, bearer, context.abortSignal),
+						provider.tools(service, bearer, context.abortSignal),
+						row.name || provider.account(service, bearer, context.abortSignal),
 					]),
 				);
 				if (context.abortSignal?.aborted || tokenOf(account) !== token) return;
@@ -203,7 +206,7 @@ export function serveAccounts(host: FacetHost): void {
 				if (context.abortSignal?.aborted || tokenOf(account) !== token) return;
 				if (statusOf(account)?.status === "again") return;
 				// Only the service's own words: other failures may name what they carried.
-				const problem = error instanceof GoogleError ? error.message : "";
+				const problem = error instanceof ServiceError ? error.message : "";
 				set(account, { status: "failed", problem, tools: [] });
 			}
 		};
@@ -216,9 +219,13 @@ export function serveAccounts(host: FacetHost): void {
 			if (!row?.claimed) return "";
 			if (!row.added) return row.token;
 			const { header, signIn } = row.added;
-			return signIn === "none" || row.token ? JSON.stringify([signIn, header, row.token]) : "";
+			// Under another version of its connector it is looked at anew.
+			const { written } = packOf(row) ?? {};
+			const how = [signIn, header, row.token, ...(written === undefined ? [] : [written])];
+			return signIn === "none" || row.token ? JSON.stringify(how) : "";
 		};
-		const read = async ({ added, service, token }: AccountRow): Promise<Opens> => {
+		const read = async (row: AccountRow): Promise<Opens> => {
+			const { service, token } = row;
 			const kept = await withSecret(
 				secrets,
 				{ thing: thing(), token },
@@ -235,7 +242,7 @@ export function serveAccounts(host: FacetHost): void {
 					bearer: () => {
 						const mine = turn.then(async () => {
 							if (!runsOut(tokens)) return tokens.access;
-							const next = await renewWithApp(packOf({ added })?.app?.token ?? "", app, tokens);
+							const next = await renewWithApp(packOf(row)?.app?.token ?? "", app, tokens);
 							const value = encode({ service, app, sends, tokens: next });
 							try {
 								await secrets.replace({ thing: thing(), token, value }, BACKGROUND_CONTEXT);
@@ -398,6 +405,7 @@ export function serveAccounts(host: FacetHost): void {
 			}
 		};
 		self.on(rows, follow);
+		self.on(written, follow);
 		self.onLive(async (context) => {
 			if (place !== PERSONAL) await (await context.get(Earlier, { thing: place })).takeIn({}, context);
 			live = context;
@@ -422,10 +430,10 @@ export function serveAccounts(host: FacetHost): void {
 					(account === undefined ? place !== PERSONAL && row.standard : row.account === account),
 			);
 		return {
-			connections: self.derive([rows, statuses, packs], ([{ rows }, now, packs]) =>
+			connections: self.derive([rows, statuses, packs, written], ([{ rows }, now]) =>
 				rows.map(({ added, claimed, place: _place, since: _since, token: _token, ...row }) => ({
 					...row,
-					...packed(aboutOf({ added, service: row.service }, packs)),
+					...packed(aboutOf({ added, owner: row.owner, service: row.service })),
 					...(claimed ? (now[row.account] ?? OFF) : { ...OFF, status: "unclaimed" as const }),
 					...(added ? { added } : {}),
 				})),
@@ -470,7 +478,9 @@ export function serveAccounts(host: FacetHost): void {
 							const { answers, arguments: args, tool } = out;
 							const known = builtIn(out.service);
 							return known
-								? signedIn(row, (token) => callTool(known, token, tool, args, answers, signal))
+								? signedIn(row, (token) =>
+										PROVIDERS[SERVICES[known].provider].call(known, token, tool, args, answers, signal),
+									)
 								: sendAdded(account, out, signal);
 						},
 						mail: async ({ arguments: args }, read, context) => {
@@ -493,7 +503,7 @@ export function serveAccounts(host: FacetHost): void {
 									`connections: ${title} doesn't say whose account this is. Nothing was sent`,
 								);
 							const mail = mailIn(args, from);
-							return "draftId" in mail ? readDraft(mail.draftId, from, read) : mail;
+							return "draftId" in mail ? provider.draft(mail.draftId, from, read) : mail;
 						},
 						card: async ({ arguments: args, tool: name }, line, read, context) => {
 							const known = builtIn(service);
@@ -524,7 +534,7 @@ export function serveAccounts(host: FacetHost): void {
 			},
 			skill: async ({ id }) => {
 				for (const row of rows.value.rows)
-					for (const skill of aboutOf(row, packs.value)?.skills ?? []) if (skill.id === id) return skill.text;
+					for (const skill of aboutOf(row)?.skills ?? []) if (skill.id === id) return skill.text;
 				throw invalid("args", "connections: no such skill here");
 			},
 			setToolRule: async ({ account, rule, tools }, ctx) => {

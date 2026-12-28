@@ -77,6 +77,8 @@ export const PackInfo = obj({
 	version: str(),
 	skills: arr(obj({ id: str(), description: str() })),
 	prompts: arr(Words),
+	/** An agent wrote it, and a person said yes to it. */
+	written: opt(bool()),
 });
 export type PackInfo = Static<typeof PackInfo>;
 

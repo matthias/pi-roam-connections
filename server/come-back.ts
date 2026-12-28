@@ -22,12 +22,13 @@ export const portProblem = (error: unknown): unknown =>
 	(error as NodeJS.ErrnoException | undefined)?.code === "EADDRINUSE" ? new SignInProblem("returnTaken") : error;
 
 /** Waits on this machine for the browser to come back with `state`. */
-async function listen(state: string, port: number) {
+async function listen(state: string, port: number, plain: boolean) {
+	const path = plain ? "/" : "/callback";
 	const back = Promise.withResolvers<URL>();
 	back.promise.catch(() => undefined);
 	const server = createServer((request, response) => {
 		const url = new URL(request.url ?? "/", "http://127.0.0.1");
-		const ours = url.pathname === "/callback" && url.searchParams.get("state") === state;
+		const ours = url.pathname === path && url.searchParams.get("state") === state;
 		const good = ours && url.searchParams.has("code");
 		response.writeHead(ours ? 200 : 404, { "Content-Type": "text/html; charset=utf-8", Connection: "close" });
 		response.end(good ? RECEIVED : returnPageHtml("failed"));
@@ -38,7 +39,7 @@ async function listen(state: string, port: number) {
 		server.listen(port, "127.0.0.1", resolve);
 	});
 	return {
-		redirect: `http://127.0.0.1:${(server.address() as AddressInfo).port}/callback`,
+		redirect: `http://${plain ? "localhost" : "127.0.0.1"}:${(server.address() as AddressInfo).port}${plain ? "" : path}`,
 		back: back.promise,
 		close: () => {
 			server.close();
@@ -49,22 +50,32 @@ async function listen(state: string, port: number) {
 
 function pasted(text: string, redirect: string, state: string): URL {
 	const url = URL.parse(text.trim());
-	if (!url || `${url.origin}${url.pathname}` !== redirect || url.searchParams.get("state") !== state)
+	if (
+		!url ||
+		`${url.origin}${url.pathname}`.replace(/\/$/, "") !== redirect ||
+		url.searchParams.get("state") !== state
+	)
 		throw new SignInProblem("badAddress");
 	return url;
 }
 
 /**
  * Sends the person to `page` and hands the code they come back with to `then`. `port`: a fixed one, for a service that
- * wants the exact address registered; 0 takes any.
+ * wants the exact address registered; 0 takes any. `plain`: comes back to `http://localhost` without a path, the only
+ * address of this machine Microsoft lets a person enter.
  */
 export async function comeBack<T>(
-	{ by, page, port = 0 }: { by: string; port?: number; page(redirect: string, state: string): string },
+	{
+		by,
+		page,
+		plain = false,
+		port = 0,
+	}: { by: string; plain?: boolean; port?: number; page(redirect: string, state: string): string },
 	{ notify, prompt, signal }: CredentialInteraction,
 	then: (code: string, redirect: string) => Promise<T>,
 ): Promise<T> {
 	const state = random();
-	const local = await listen(state, port);
+	const local = await listen(state, port, plain);
 	const over = new AbortController();
 	const until = AbortSignal.any([signal, over.signal]);
 	try {

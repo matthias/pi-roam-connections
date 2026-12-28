@@ -2,17 +2,20 @@ import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { requestForm, thingPage } from "@earendil-works/pi-roam/v1/web";
 import { preferenceSection } from "@earendil-works/pi-roam/v1/web/preferences";
 import { composerPart, entryRenderer } from "@earendil-works/pi-roam/v1/web/transcript";
+import { ConnectorRequest } from "./connector.ts";
 import { ConnectionsKind, PersonalKind } from "./contract.ts";
-import { PrivateNote, ResultNote, UnclearNote, WithheldNote } from "./entries.ts";
+import { ConnectionsNote, ConnectorNote, PrivateNote, ResultNote, UnclearNote, WithheldNote } from "./entries.ts";
 import { messages } from "./messages.ts";
 import { connectionsPlugin } from "./plugin.ts";
 import { ApprovalRequest, ConsentRequest } from "./requests.ts";
 import { CableIcon } from "./web/cable-icon.tsx";
+import { ConnectionsEntry } from "./web/chat-card.tsx";
 import { connectionCommands } from "./web/commands.tsx";
 import { ConsentDescription, ConsentForm } from "./web/consent-form.tsx";
 import { SECTION } from "./web/overview.tsx";
 import { QuestionDescription, QuestionForm } from "./web/question-form.tsx";
 import { ResultEntry } from "./web/result-entry.tsx";
+import { ConnectorDescription, ConnectorEntry, ConnectorForm } from "./web/review.tsx";
 import { ConnectionsSettings, MyConnections, PersonalSettings } from "./web/settings.tsx";
 import { FirstConnection } from "./web/start.tsx";
 import { ConnectionsStatus } from "./web/status.tsx";
@@ -52,6 +55,13 @@ export default defineFacet((_host, self) => {
 		icon: CableIcon,
 		description: ConsentDescription,
 	});
+	requestForm(self, ConnectorRequest, ConnectorForm, {
+		title: messages.message("questionTitle"),
+		icon: CableIcon,
+		description: ConnectorDescription,
+	});
+	entryRenderer(self, ConnectionsNote, ConnectionsEntry);
+	entryRenderer(self, ConnectorNote, ConnectorEntry);
 	entryRenderer(self, WithheldNote, WithheldEntry);
 	entryRenderer(self, PrivateNote, PrivateEntry);
 	entryRenderer(self, UnclearNote, UnclearEntry);
