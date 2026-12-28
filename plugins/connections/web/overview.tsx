@@ -18,6 +18,7 @@ import { useWords } from "./drawn.tsx";
 import { featuredLine, Tile, Titled, useServiceWords } from "./parts.tsx";
 import type { Place } from "./places.ts";
 import styles from "./styles.module.css";
+import { SuggestSwitch, WrittenConnectors } from "./written.tsx";
 
 export const SECTION = "connections";
 
@@ -89,7 +90,7 @@ export function Overview({
 	].filter((one) => one.connections.length > 0);
 	const has = (url: string) => connections.some(({ added }) => added?.url === url);
 	const offered = services.filter(
-		({ pack, url }) => !has(url) && !connections.some(({ added }) => added?.pack === pack),
+		({ pack, url, written }) => !written && !has(url) && !connections.some(({ added }) => added?.pack === pack),
 	);
 	const rows = own.map((accounts) => {
 		const [first] = accounts as [Connection];
@@ -185,6 +186,7 @@ export function Overview({
 					</ul>
 				</Titled>
 			) : null}
+			<WrittenConnectors onPack={onPack} services={services} />
 			{rows.length === 0 && shared.length === 0 ? <p className={styles.quiet}>{t("friendly")}</p> : null}
 			<Titled
 				end={
@@ -220,6 +222,7 @@ export function Overview({
 					))}
 				</ul>
 			</Titled>
+			<SuggestSwitch />
 			{here || shared.length === 0 ? <p className={styles.quiet}>{t(here ? "toMineAll" : "toShared")}</p> : null}
 		</div>
 	);

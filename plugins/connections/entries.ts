@@ -15,5 +15,8 @@ export const UnclearNote = connectionsPlugin.entry<{ readonly service: ServiceId
 /** Says that personal accounts need a private chat, with Pi's own Share a press away. Names nobody. */
 export const PrivateNote = connectionsPlugin.entry<Record<string, never>>("private");
 
+/** Says that a connector an agent wrote was added, with the way to connect it. */
+export const ConnectorNote = connectionsPlugin.entry<{ readonly title: string; readonly change: boolean }>("connector");
+
 /** Shows what a service gave back, as its pack draws it. The agent has the whole answer. */
 export const ResultNote = connectionsPlugin.entry<View>("result");

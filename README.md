@@ -211,7 +211,9 @@ A pack makes a service better to work with. It gives the approval card its words
 
 **LinkedIn** can only publish posts on your own profile, with the same rules. It can't read, and it can't post for a company page. LinkedIn ends the sign-in after 60 days; you then sign in again.
 
-Packs are data, without scripts or HTML. They can make rules stricter, never looser, and can't hide a field. How to write one, and what isn't built yet: [docs/connector-packs.md](docs/connector-packs.md).
+Packs are data, without scripts or HTML. They can make rules stricter, never looser, and can't hide a field. How to write one: [docs/connector-packs.md](docs/connector-packs.md).
+
+**Your agent can write one**, for a service that isn't there yet. An Admin of Pi first switches on **Agents may suggest new connectors** in **Connections**. Then ask for the service in a chat of your own. Pi shows you the server, everything the connector can do and what agents will read, and you choose **Add for me** or **Don't add**. It is yours alone and only reads until you switch on more. Each change asks you again, and only an Admin can share it with a place. [How it is held in check](docs/connector-packs.md#a-connector-an-agent-writes).
 
 ## Rules and Activity
 

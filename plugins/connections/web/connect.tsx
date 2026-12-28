@@ -86,7 +86,6 @@ export function ConnectPage({
 		() => (failed ?? connecting.now)?.address ?? otherAddress(service, mine) ?? "",
 	);
 	const place = chosen ?? open.find(({ workspace }) => workspace === start) ?? open[0];
-	const at = !shared ? MINE : place ? atPlace(place, t("sharedName")) : undefined;
 	const busy = connecting.now !== undefined;
 	const signIn = added?.signIn ?? "oauth";
 	/** A built-in service says whose account it is. For any other only the person knows whether it is there already. */
@@ -103,6 +102,9 @@ export function ConnectPage({
 		({ mcp, pack, url }) => pack === added?.pack || (mcp && hostOf(url) === hostOf(added?.url ?? "")),
 	);
 	const help = about?.app;
+	/** One an agent wrote is for this person alone at first: an Admin shares the account later. */
+	const written = about?.written === true;
+	const at = !shared || written ? MINE : place ? atPlace(place, t("sharedName")) : undefined;
 	const id = app.id.trim();
 	const secret = app.secret.trim();
 	/** An account that is there has its app already. */
@@ -145,7 +147,7 @@ export function ConnectPage({
 						: t(signIn === "key" ? "connectKeyLine" : "connectOpenLine", title)}
 				</span>
 			</div>
-			{added ? <Facts added={added} by={about?.pack} /> : null}
+			{added ? <Facts added={added} by={written ? "" : about?.pack} written={written} /> : null}
 			{about && about.notes.length > 0 ? (
 				<ul className={styles.notes}>
 					{about.notes.map((note) => (
@@ -182,7 +184,8 @@ export function ConnectPage({
 					</span>
 				</label>
 			) : null}
-			<section className={styles.section}>
+			{written ? <p className={styles.quiet}>{t("onlyMeWritten")}</p> : null}
+			<section className={styles.section} hidden={written}>
 				<h4 id={heading}>{t("whoMayUse")}</h4>
 				<Radio.Group
 					aria-labelledby={heading}
@@ -369,10 +372,12 @@ function Choice({ line, title, value }: { readonly line: string; readonly title:
 function Facts({
 	added: { from, title, url },
 	by,
+	written,
 }: {
 	readonly added: Added;
 	/** The pack that brings it. */
 	readonly by: string | undefined;
+	readonly written: boolean;
 }) {
 	const { t } = useMessages(messages);
 	return (
@@ -382,7 +387,9 @@ function Facts({
 			<dt>{t("factServer")}</dt>
 			<dd>{hostOf(url) || url}</dd>
 			<dt>{t("factFrom")}</dt>
-			<dd>{by ? t("fromPack", by) : from ? t("fromDirectory", from) : t("fromAddress")}</dd>
+			<dd>
+				{written ? t("fromAgent") : by ? t("fromPack", by) : from ? t("fromDirectory", from) : t("fromAddress")}
+			</dd>
 		</dl>
 	);
 }
