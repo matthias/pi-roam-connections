@@ -70,6 +70,9 @@ While nothing is connected, press **Connect Accounts & Services** under a new ch
 | **OneDrive** | Search and read files | Allowed |
 | **Microsoft Entra ID** | Look up people, teams and groups of your company, in what used to be called Active Directory | Allowed |
 | **Notion** | Search, read, write and change pages | Asks first |
+| **GitHub** | Read code, issues and pull requests, write issues, comments, files and pull requests, merge | Asks first |
+| **GitLab** | Read projects, issues, merge requests and pipelines, write and change them | Asks first |
+| **Figma** | Read files, comments and versions, make pictures of frames, write comments | Asks first |
 | **gSales** | Read customers, offers, invoices, contracts and articles | Asks first |
 | **X** | Search and read posts, publish a post | Reading asks first, posting off |
 | **LinkedIn** | Publish a post on your own profile | Posting off |

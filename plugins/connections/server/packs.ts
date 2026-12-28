@@ -80,6 +80,8 @@ const Ours = obj({
 			pkce: opt(bool()),
 		}),
 	),
+	/** For a service one gets into with a key: where a person makes it, and how. */
+	key: opt(obj({ console: str({ max: 2000 }), steps: arr(Words, { max: 8 }) })),
 });
 const Servers = obj({
 	$schema: opt(str()),
@@ -139,6 +141,7 @@ export interface Skill {
 	readonly text: string;
 }
 export type PackApp = NonNullable<Static<typeof Ours>["app"]>;
+export type PackKey = NonNullable<Static<typeof Ours>["key"]>;
 export interface Pack {
 	readonly name: string;
 	/** The built-in service it is for, when it names no server. */
@@ -152,6 +155,7 @@ export interface Pack {
 	/** The address of its MCP server, `""` without one. */
 	readonly mcp: string;
 	readonly app?: PackApp;
+	readonly key?: PackKey;
 	readonly links: readonly string[];
 	readonly prompts: readonly Words[];
 	readonly notes: readonly Words[];
@@ -212,6 +216,7 @@ export function readPack(files: PackFiles): Pack {
 	if (!NAME.test(name)) no("plugin.json: the name is lowercase words with hyphens between them");
 	const {
 		app,
+		key,
 		line,
 		links = [],
 		notes = [],
@@ -249,6 +254,11 @@ export function readPack(files: PackFiles): Pack {
 			no("plugin.json: the app names where one signs in when there is no MCP server that does");
 		if (rest?.server.key) no("actions.json: a service has either a key or an app");
 	}
+	if (key) {
+		if (!isPublic(key.console)) no("plugin.json: the key's page is a public https address");
+		if (app) no("plugin.json: a service has either a key or an app");
+		if (mcp === "" && !rest?.server.key) no("actions.json: server.key says which header the key goes in");
+	}
 	const { actions } = files["cards.json"] === undefined ? { actions: {} } : json(files, "cards.json", Cards);
 	const skills: Skill[] = [];
 	for (const [path, file] of Object.entries(files)) {
@@ -273,6 +283,7 @@ export function readPack(files: PackFiles): Pack {
 		...(line ? { line } : {}),
 		...(rest ? { rest } : {}),
 		...(app ? { app } : {}),
+		...(key ? { key } : {}),
 	};
 }
 
@@ -294,14 +305,14 @@ export const packFor = (
 export const packForBuiltIn = (packs: ReadonlyMap<string, Pack>, service: BuiltInId): Pack | undefined =>
 	packs.get(builtInKey(service)) ?? packFor(packs, SERVICES[service]);
 
-/** The services a pack brings: by its actions alone, or by saying how an app is registered there. */
+/** The services a pack brings: by its actions alone, or by saying how one gets an app or a key there. */
 export const servicesOf = (packs: ReadonlyMap<string, Pack>): PackService[] =>
 	[...packs]
 		.filter(
-			([key, { app, mcp, name, written }]) =>
-				key === named(name) || ((app !== undefined || written !== undefined) && key === hostOf(mcp)),
+			([at, { app, key, mcp, name, written }]) =>
+				at === named(name) || ((app ?? key ?? written) !== undefined && at === hostOf(mcp)),
 		)
-		.map(([, { app, line, mcp, name, notes, rest, title, written }]) => ({
+		.map(([, { app, key, line, mcp, name, notes, rest, title, written }]) => ({
 			pack: name,
 			mcp: mcp !== "",
 			title,
@@ -310,6 +321,7 @@ export const servicesOf = (packs: ReadonlyMap<string, Pack>): PackService[] =>
 			notes: [...notes],
 			...(line ? { line } : {}),
 			...(app ? { app: { console: app.console, steps: [...app.steps], secret: app.secret } } : {}),
+			...(key ? { key: { console: key.console, steps: [...key.steps] } } : {}),
 			...(written === undefined ? {} : { written: true }),
 		}));
 

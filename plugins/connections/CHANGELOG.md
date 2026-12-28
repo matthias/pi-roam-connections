@@ -6,6 +6,9 @@
 
 - Outlook, Outlook Calendar and OneDrive, for company and private Microsoft accounts. You register Pi at Microsoft once and give it the app's ID, without a secret. Agents read mail, events and files from the start and write drafts; changes to events ask you first, and sending mail is off until you switch it on.
 - Microsoft Entra ID, once called Active Directory: agents look up people, managers, teams and groups in your company. They can't change anything there, and an administrator has to allow it once.
+- GitHub: agents read code, issues and pull requests, and write there after you said yes. The connect page shows how to make the key.
+- GitLab: agents read projects, issues, merge requests and pipelines, and change them after you said yes.
+- Figma: agents read files, comments and versions, make pictures of frames, and write comments after you said yes. They can't change a design.
 - Agents can suggest a connector for a service that isn't there yet. An admin switches that on under **Connections**; it is off at first. You see the server, everything the connector can do and what agents will read, and choose **Add for me** or **Don't add**. It is yours alone and only reads until you switch on more. Every change asks you again.
 
 ### Fixed

@@ -75,12 +75,21 @@ export const AppHelp = obj({
 });
 export type AppHelp = Static<typeof AppHelp>;
 
-/** A service that is there through a pack: with the pack's own actions, or with an app the pack helps to register. */
+/** What a pack says about making a key at its service. */
+export const KeyHelp = obj({
+	/** Where a person does that. */
+	console: str(),
+	steps: arr(Words),
+});
+export type KeyHelp = Static<typeof KeyHelp>;
+
+/** A service that is there through a pack: with the pack's own actions, or with an app or a key the pack helps to get. */
 export const PackService = obj({
 	pack: str(),
 	/** It has an MCP server and is added by its address. */
 	mcp: bool(),
 	app: opt(AppHelp),
+	key: opt(KeyHelp),
 	/** What to know before connecting it. */
 	notes: arr(Words),
 	title: str(),
@@ -109,12 +118,13 @@ export const isKeyHeader = ({ before, name }: KeyHeader): boolean =>
 	HEADER.test(name) && !NOT_FOR_KEYS.test(name) && /^[\x20-\x7e]*$/.test(before);
 
 /**
- * Well-known services whose own server says an app like Pi may sign people in by itself (looked at on 2026-12-26).
- * HubSpot, Asana and Slack don't: they only take apps registered there by hand.
+ * Well-known services whose own server says an app like Pi may sign people in by itself (looked at on 2026-12-26,
+ * GitLab on 2026-12-27). HubSpot, Asana and Slack don't: they only take apps registered there by hand.
  */
 export const FEATURED = [
 	{ name: "Linear", domain: "linear.app", url: "https://mcp.linear.app/mcp" },
 	{ name: "Notion", domain: "notion.com", url: "https://mcp.notion.com/mcp" },
+	{ name: "GitLab", domain: "gitlab.com", url: "https://gitlab.com/api/v4/mcp" },
 	{ name: "Canva", domain: "canva.com", url: "https://mcp.canva.com/mcp" },
 	{ name: "monday", domain: "monday.com", url: "https://mcp.monday.com/mcp" },
 ] as const;

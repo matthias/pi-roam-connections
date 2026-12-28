@@ -236,7 +236,7 @@ function OwnAddress({
 	readonly open: boolean;
 }) {
 	const { t } = useMessages(messages);
-	const { app, pack, title, url, written } = one;
+	const { app, key, pack, title, url, written } = one;
 	const [asked, setAsked] = useState(open);
 	const [address, setAddress] = useState("");
 	const at = url || address;
@@ -246,7 +246,7 @@ function OwnAddress({
 			failed={failed}
 			line={[
 				url ? hostOf(url) : t("ownAddressLine"),
-				...(url && app ? [t("withOwnApp")] : []),
+				...(url && (app || key) ? [t(app ? "withOwnApp" : "withKey")] : []),
 				...(written ? [t("writtenTag")] : []),
 			].join(" · ")}
 			name={title}

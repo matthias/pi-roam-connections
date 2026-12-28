@@ -11,7 +11,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
 import type { AccountId } from "../activity.ts";
-import { type Added, hostOf, isKeyHeader } from "../added.ts";
+import { type Added, BEARER, hostOf, isKeyHeader, type Offer } from "../added.ts";
 import { type Client, sameGoogle } from "../client.ts";
 import { Packs } from "../contract.server.ts";
 import type { SignInMethod } from "../contract.ts";
@@ -194,15 +194,20 @@ export function managing(
 		look: async (
 			{ found, pack, url }: { url: string; found?: Parameters<typeof lookAt>[1]; pack?: string },
 			ctx: Context,
-		) => {
+		): Promise<Offer> => {
 			const packs = await packsNow(ctx);
 			if (pack === undefined) {
-				// A pack that knows how to sign in there also knows the address, such as the one that only reads.
+				// A pack that knows how to get in there also knows the address, such as the one that only reads.
 				const at = packFor(packs, { url: addressOf(url) });
-				const offer = await lookAt(at?.app && at.mcp ? at.mcp : url, found, ctx.abortSignal);
+				const offer = await lookAt((at?.app || at?.key) && at.mcp ? at.mcp : url, found, ctx.abortSignal);
 				// The pack's name for it is a checked one.
 				const known = packFor(packs, { url: offer.added.url });
-				return known ? { ...offer, added: { ...offer.added, title: known.title } } : offer;
+				if (!known) return offer;
+				const added = { ...offer.added, title: known.title };
+				// Its server wants an app registered there, and takes the key the pack helps to make as well.
+				if (known.key && (added.signIn === "app" || offer.unfit === "ownApp"))
+					return { added: { ...added, signIn: "key", header: BEARER }, unfit: "" };
+				return { ...offer, added };
 			}
 			const known = packFor(packs, { pack, url });
 			if (!known?.rest) throw invalid("args", "connections: no such service");

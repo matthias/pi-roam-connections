@@ -69,6 +69,17 @@ Any other file makes Pi refuse the pack. `plugin.json` and `mcp.json` follow the
 | `sendScopes` | What sending needs beyond them. Pi asks for it only when the person switches sending on, with a second sign-in |
 | `authorize`, `token`, `pkce` | Only without `mcp.json`: the addresses of the service's OAuth 2.0, and whether it knows PKCE. An MCP server says so itself |
 
+- `key`: for a service one gets into with a key the person makes there (optional). A service has either `key` or `app`.
+
+```json
+"key": {
+	"console": "https://example.com/settings/keys",
+	"steps": [{ "en": "Press New key", "de": "Drück auf New key" }]
+}
+```
+
+`console` is the page where the person makes it, `steps` are up to 8 lines on what to choose there. Both stand above the field for the key. With `mcp.json` the service shows among those to add, and Pi asks for the key also where the server would take an app; the key goes in `Authorization` as `Bearer`. With `actions.json` alone, `server.key` there names the header.
+
 Without a pack Pi finds out by itself that a service wants an app, and shows the page without steps.
 
 Words for people are `{ "en": "…", "de": "…" }`; only `en` is needed.
@@ -79,7 +90,7 @@ Words for people are `{ "en": "…", "de": "…" }`; only `en` is needed.
 { "mcpServers": { "notion": { "type": "streamable-http", "url": "https://mcp.notion.com/mcp" } } }
 ```
 
-The pack is used for every connected service on the same host. For Google's services, which are built in, only its skills and prompts count. It doesn't add the service: a person does that. With `app` in `plugin.json` the service shows among those to add, and Pi always uses the address here, whatever address on that host the person typed.
+The pack is used for every connected service on the same host. For Google's services, which are built in, only its skills and prompts count. It doesn't add the service: a person does that. With `app` or `key` in `plugin.json` the service shows among those to add, and Pi always uses the address here, whatever address on that host the person typed.
 
 ### cards.json
 
@@ -200,7 +211,7 @@ For a service with an API but no MCP server, or whose server lacks an action. `a
 | `server.url` or `server.path` | One fixed address, or the API's path where everybody has an address of their own. The person then types theirs. |
 | `server.key` | The header the key goes in, and what stands before it there. Left out: no key. |
 | `server.onlyReads` | The key may do more than Pi does with it. Nothing but `GET` ever goes out, and the connect page says so. |
-| `server.check` | A reading action without required inputs. It runs while connecting, so a wrong key shows at once. |
+| `server.check` | A reading action without required inputs. It runs while connecting, so a wrong key shows at once. For it, 403 counts as a wrong key too. |
 | `server.me` | Where the service says who signed in: a `path` to `GET` and the `field` with the ID. `{me}` in an action's fixed `body` becomes that ID; a `{me}` in an input stays text. Pi also asks it while connecting. |
 | `server.accept`, `server.headers` | The `Accept` header, and fixed ones such as a version. |
 | `group` | `read`, `write`, `send` (goes out to others) or `delete`. |

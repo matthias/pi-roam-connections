@@ -228,6 +228,7 @@ export const messages = connectionsPlugin.messages({
 		wrongApp: "The service doesn't accept this app. Check its client ID, its secret and the return address.",
 		returnTaken: "Another program on this computer uses the port Pi needs for signing in. Close it and try again.",
 		withOwnApp: "with an app of your own",
+		withKey: "with a key you make there",
 		appTitle: "Your own app",
 		appLine: (name: string) => `${name} only lets apps in that you register there yourself. You do that once.`,
 		appOpen: (name: string) => `Open ${name}'s page for apps`,
@@ -316,6 +317,8 @@ export const messages = connectionsPlugin.messages({
 		fromAddress: "Added by its address",
 		needsKey: "With a key from the service",
 		keyLabel: "Key",
+		keyTitle: "The key",
+		keyOpen: (name: string) => `Open ${name}'s page for keys`,
 		keyLine: (header: string) => `Pi keeps it in its Secrets and sends it to this server only, as ${header}.`,
 		trustLine: "Only add services you trust. Pi asks you before each call until you decide otherwise.",
 		allConnections: "All connections",
@@ -402,6 +405,7 @@ export const messages = connectionsPlugin.messages({
 		entraLine: "Once Active Directory: look up people, teams and groups",
 		linearLine: "Issues and projects",
 		notionLine: "Pages and databases",
+		gitlabLine: "Issues, merge requests, pipelines",
 		canvaLine: "Find and make designs",
 		mondayLine: "Boards and tasks",
 
@@ -724,6 +728,7 @@ export const messages = connectionsPlugin.messages({
 		returnTaken:
 			"Ein anderes Programm auf diesem Rechner belegt den Port, den Pi zum Anmelden braucht. Beende es und versuch es nochmal.",
 		withOwnApp: "mit deiner eigenen App",
+		withKey: "mit einem Schlüssel, den du dort machst",
 		appTitle: "Deine eigene App",
 		appLine: (name: string) => `${name} lässt nur Apps zu, die du dort selbst registrierst. Das machst du einmal.`,
 		appOpen: (name: string) => `Seite für Apps bei ${name} öffnen`,
@@ -814,6 +819,8 @@ export const messages = connectionsPlugin.messages({
 		fromAddress: "Über die Adresse hinzugefügt",
 		needsKey: "Mit einem Schlüssel vom Dienst",
 		keyLabel: "Schlüssel",
+		keyTitle: "Der Schlüssel",
+		keyOpen: (name: string) => `Seite für Schlüssel bei ${name} öffnen`,
 		keyLine: (header: string) =>
 			`Pi legt ihn in seinen Secrets ab und schickt ihn nur an diesen Server, als ${header}.`,
 		trustLine:
@@ -903,6 +910,7 @@ export const messages = connectionsPlugin.messages({
 		entraLine: "Früher Active Directory: Personen, Teams und Gruppen nachschlagen",
 		linearLine: "Aufgaben und Projekte",
 		notionLine: "Seiten und Datenbanken",
+		gitlabLine: "Issues, Merge Requests, Pipelines",
 		canvaLine: "Designs finden und erstellen",
 		mondayLine: "Boards und Aufgaben",
 

@@ -68,6 +68,7 @@ license is the one the collection states for the drawing.
 | firecrawl.dev | firecrawl | MIT | @thesvg/icons | https://www.firecrawl.dev/ |
 | g2.com | g2 | CC0-1.0 | @thesvg/icons | https://www.g2.com |
 | githubcopilot.com | github | CC0-1.0 | @thesvg/icons | https://github.com/ |
+| gitlab.com | gitlab | CC0-1.0 | @thesvg/icons | https://gitlab.com/ |
 | glama.ai | glama | MIT | @thesvg/icons | https://glama.ai |
 | godaddy.com | godaddy | CC0-1.0 | @thesvg/icons | https://www.godaddy.com/ |
 | greptile.com | greptile | MIT | @thesvg/icons | https://greptile.com |
