@@ -220,7 +220,9 @@ A pack makes a service better to work with. It gives the approval card its words
 - GitLab: gitlab.com. An owner of your group may have to allow MCP access there. Agents can't delete pipelines. A GitLab server of your own can be added by its address, `https://…/api/v4/mcp`, without the pack's words and skills.
 - Figma: Pi can't change a design. Figma's MCP server only lets in apps on its own list, so Pi uses Figma's REST API. With a View or Collab seat Figma allows up to 20 reads of file contents a month. Its keys last 90 days at most.
 
-Packs are data, without scripts or HTML. They can make rules stricter, never looser, and can't hide a field. How to write one, and what isn't built yet: [docs/connector-packs.md](docs/connector-packs.md).
+Packs are data, without scripts or HTML. They can make rules stricter, never looser, and can't hide a field. How to write one: [docs/connector-packs.md](docs/connector-packs.md).
+
+**Your agent can write one**, for a service that isn't there yet. An Admin of Pi first switches on **Agents may suggest new connectors** in **Connections**. Then ask for the service in a chat of your own. Pi shows you the server, everything the connector can do and what agents will read, and you choose **Add for me** or **Don't add**. It is yours alone and only reads until you switch on more. Each change asks you again, and only an Admin can share it with a place. [How it is held in check](docs/connector-packs.md#a-connector-an-agent-writes).
 
 ## Rules and Activity
 

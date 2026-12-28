@@ -28,6 +28,8 @@ import { type Pack, packFor } from "./packs.ts";
 import { restUrl } from "./rest.ts";
 import { dropSecrets, personalThing } from "./secret.ts";
 import { problem, SignIns } from "./sign-ins.ts";
+import { accountsNow, connectorsNow, usedBy } from "./suggest.ts";
+import { ofWhom, packsFor, Written } from "./written.ts";
 
 type Context = Ctx<PiRoamPrincipal>;
 
@@ -142,7 +144,11 @@ export function managing(
 ) {
 	const book = self.get(Book, {});
 	const accounts = self.get(Accounts, { place });
-	const packs = self.registry(Packs);
+	const known = self.registry(Packs);
+	const written = self.get(Written, {});
+	const connectors = self.liveQuery(written.connectors.all, {}, { first: 5000 });
+	/** The packs for these accounts, with the connectors agents wrote for them. */
+	const packsNow = async (ctx: Context) => packsFor(known.value, await connectorsNow(ctx), { place, owner });
 	const own = async (account: AccountId, ctx: Context): Promise<AccountRow> => {
 		const row = await book.read({ account }, ctx);
 		if (!row || row.place !== place || row.owner !== owner) throw invalid("args", "connections: no such account");
@@ -155,6 +161,17 @@ export function managing(
 		return row;
 	};
 	const signIns = (ctx: Context) => ctx.get(SignIns, { person: person() });
+	/** A place keeps a connector an agent wrote only as long as an account there uses it. */
+	const sweep = async (ctx: Context) => {
+		if (owner !== "") return;
+		const rows = await connectorsNow(ctx);
+		const there = ofWhom(rows, { place, owner });
+		if (there.length === 0) return;
+		const all = await accountsNow(ctx);
+		for (const { name } of there)
+			if (usedBy(all, known.value, rows, { place, owner }, name).length === 0)
+				await written.remove({ place, owner, name }, ctx);
+	};
 	const methods = {
 		setRule: async ({ account, kind, rule }: { account: AccountId; kind: WorkingKind; rule: Rule }, ctx: Context) => {
 			const { service } = await active(account, ctx);
@@ -178,12 +195,13 @@ export function managing(
 			{ found, pack, url }: { url: string; found?: Parameters<typeof lookAt>[1]; pack?: string },
 			ctx: Context,
 		): Promise<Offer> => {
+			const packs = await packsNow(ctx);
 			if (pack === undefined) {
 				// A pack that knows how to get in there also knows the address, such as the one that only reads.
-				const at = packFor(packs.value, { url: addressOf(url) });
+				const at = packFor(packs, { url: addressOf(url) });
 				const offer = await lookAt((at?.app || at?.key) && at.mcp ? at.mcp : url, found, ctx.abortSignal);
 				// The pack's name for it is a checked one.
-				const known = packFor(packs.value, { url: offer.added.url });
+				const known = packFor(packs, { url: offer.added.url });
 				if (!known) return offer;
 				const added = { ...offer.added, title: known.title };
 				// Its server wants an app registered there, and takes the key the pack helps to make as well.
@@ -191,12 +209,12 @@ export function managing(
 					return { added: { ...added, signIn: "key", header: BEARER }, unfit: "" };
 				return { ...offer, added };
 			}
-			const known = packFor(packs.value, { pack, url });
+			const known = packFor(packs, { pack, url });
 			if (!known?.rest) throw invalid("args", "connections: no such service");
 			return lookAtRest(url, known, ctx.abortSignal);
 		},
 		add: async (given: Added, ctx: Context) => {
-			const added = checked(given, packs.value);
+			const added = checked(given, await packsNow(ctx));
 			if (added.signIn !== "none") throw invalid("args", "connections: this one needs a sign-in");
 			const account = await book.add({ place, owner, by: person(), added }, ctx);
 			await (await signIns(ctx)).opened({ place, workspace, service: added.service, account }, ctx);
@@ -234,7 +252,7 @@ export function managing(
 			if (builtIn(service))
 				return (await signIns(ctx)).start({ ...at, service, ...(address ? { address } : {}) }, ctx);
 			if (!added) throw invalid("args", "connections: add this service first");
-			const known = checked(added, packs.value);
+			const known = checked(added, await packsNow(ctx));
 			const there = (await book.accounts.ofPlace.page({ place }, 1000, ctx)).items;
 			if (!another && there.some((one) => one.claimed && one.owner === owner && one.service === known.service))
 				throw problem("alreadyThere");
@@ -244,6 +262,7 @@ export function managing(
 			await own(account, ctx);
 			await dropSecrets(await book.remove({ account }, ctx), ctx);
 			await (await ctx.get(Log, {})).forgetAccount({ account }, ctx);
+			await sweep(ctx);
 			return null;
 		},
 	};
@@ -260,7 +279,7 @@ export function managing(
 				return [...new Set(names)].map((address) => ({ provider, address }));
 			}),
 		);
-	return { accounts, book, clients, keys, methods, own };
+	return { accounts, book, clients, connectors, keys, known, methods, own, packsNow, sweep };
 }
 
 export const mustBePerson = (caller: PiRoamPrincipal | { readonly kind: string; readonly person?: PersonId }) => {

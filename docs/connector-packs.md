@@ -9,7 +9,7 @@ Without a pack a service works too: its card shows every field under a spoken na
 | Packs for MCP services, built into Connections | Built |
 | Packs from another plugin, through `Packs` | Built, tested with files only, no such plugin exists yet |
 | Actions for a REST API, without an MCP server or beside one | Built |
-| An agent in Pi writes a pack and a person adds it in the settings | **Not built**, planned below |
+| An agent in Pi writes a pack and a person says yes to it, see [below](#a-connector-an-agent-writes) | Built |
 
 ## The folder
 
@@ -231,8 +231,30 @@ Cards, results, rules, sharing and Activity work as for any other service.
 
 **WordPress** has an official [MCP adapter](https://wordpress.org/plugins/mcp-adapter/). With it a site is an ordinary MCP service, and a pack for it needs no actions. Its address differs per site, and a pack with `mcp.json` names fixed hosts, so this still needs a way to match by the person's own site.
 
-## Planned: a pack written by an agent (not built)
+## A connector an agent writes
 
-1. The agent reads this page and the service's documentation, and writes the folder.
-2. Pi checks it as above and shows a person what it does: the server, each action with its rule, the prompts and the whole skill text.
-3. The person adds it, for themselves or for a place. Until then nothing uses it. A change is shown and confirmed again.
+An agent can write a pack for a service that isn't there yet, and a person decides whether it is added. In Pi it is called a connector.
+
+1. An Admin of Pi switches on **Agents may suggest new connectors** in **Connections**. It is off at first, and agents have no tool for it while it is off. Switching it off again leaves the connectors that were added.
+2. A person asks their agent for a service, in a chat that is theirs alone. The agent reads a short guide (`worker/guide.ts`) and the service's documentation, and writes the files.
+3. Pi reads them as above and more strictly, see below. What is wrong goes back to the agent, and nobody is asked.
+4. The person sees a card: the server, where one signs in, each action with the method and the path that go out, what is always sent along, and the whole text of the skills. The files are one press away. They answer **Add for me** or **Don't add**. There is no lasting yes.
+5. It is added for that person alone. They connect their account as for any other service.
+
+What Pi holds it to:
+
+- A yes counts once, for exactly the files and words on the card, from the person whose chat it is. If the switch, the chat or anything else changed meanwhile, nothing is added.
+- It can only read at first. Each action that changes or sends something is off until the person switches it on, and then asks before each call. Deleting never runs.
+- It can't take the server or the name of a service Connections knows, and has one public server. Characters nobody can see, headers and fields that turn a call into another one, and more than 60 actions are refused.
+- The question before a call says that an agent wrote the connector, and shows the method, the path and whatever goes out beyond what the agent was asked to fill in.
+- A change is a question of its own, with what is new marked. It keeps the server, the sign-in and the key's header; what changes or sends something is off again.
+- Only an Admin of a place can share an account that uses one. The place gets that version, and later changes don't reach it.
+- After a no, the very same connector isn't asked about again. Five suggestions without a yes are enough for one chat and day.
+
+What this doesn't cover:
+
+- A server can do something else than an action's name says. Pi shows the method and the path, but can't know what the service does with them: also a deletion can hide behind a `POST`.
+- An official address is no proof of a good connector, and an unknown one may belong to anyone. Compare the server with the one in the service's own documentation.
+- An agent that may run commands on this computer can change Pi itself, as with every pack.
+
+The code is in `server/written.ts` and `server/suggest.ts`, the tests are in `test/written.test.ts` and `test/connector-form.test.tsx`.

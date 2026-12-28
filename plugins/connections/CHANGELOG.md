@@ -7,6 +7,7 @@
 - GitHub: agents read code, issues and pull requests, and write there after you said yes. The connect page shows how to make the key.
 - GitLab: agents read projects, issues, merge requests and pipelines, and change them after you said yes.
 - Figma: agents read files, comments and versions, make pictures of frames, and write comments after you said yes. They can't change a design.
+- Agents can suggest a connector for a service that isn't there yet. An admin switches that on under **Connections**; it is off at first. You see the server, everything the connector can do and what agents will read, and choose **Add for me** or **Don't add**. It is yours alone and only reads until you switch on more. Every change asks you again.
 
 ## [0.1.3] - 2026-12-27
 

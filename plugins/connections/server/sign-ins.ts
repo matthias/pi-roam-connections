@@ -36,6 +36,8 @@ import { packFor } from "./packs.ts";
 import { PROVIDERS } from "./providers.ts";
 import { dropSecrets, personalThing, runsPi } from "./secret.ts";
 import type { SignedIn, Wanted } from "./sign-in.ts";
+import { connectorsNow } from "./suggest.ts";
+import { packsFor } from "./written.ts";
 
 type Context = Ctx<PiRoamPrincipal>;
 
@@ -141,12 +143,13 @@ interface Going {
 
 /** Takes a finished sign-in's credential, once, and keeps it as an account. */
 async function keep(
-	{ attempt, owner, place, sending, workspace }: Going,
+	going: Going,
 	person: PersonId,
 	/** The actions of a service that send, where its pack says so. */
-	sendTools: (added: Added) => string[],
+	sendTools: (added: Added, going: Going, ctx: Context) => Promise<string[]>,
 	ctx: Context,
 ): Promise<AccountId> {
+	const { attempt, owner, place, sending, workspace } = going;
 	if (place !== PERSONAL && !(workspace && (await mayEdit({ person, thing: place, workspace }, ctx))))
 		throw problem("noEdit");
 	const book = await ctx.get(Book, {});
@@ -185,7 +188,9 @@ async function keep(
 	if (sending) {
 		const row = await book.read({ account: kept.account }, ctx);
 		const ask = { rule: "ask", mark: "" } as const;
-		const toolRules = Object.fromEntries((row?.added ? sendTools(row.added) : []).map((tool) => [tool, ask]));
+		const toolRules = Object.fromEntries(
+			(row?.added ? await sendTools(row.added, going, ctx) : []).map((tool) => [tool, ask]),
+		);
 		await book.setRules({ account: kept.account, ...(known ? { rules: { send: "ask" } } : { toolRules }) }, ctx);
 	}
 	return kept.account;
@@ -198,10 +203,12 @@ export function serveSignIns(host: FacetHost<PiRoamPrincipal>): void {
 			const { attempt } = self.get(CredentialSignIns, { person });
 			const now = self.writable<SignInNow | null>(null);
 			const packs = self.registry(Packs);
-			const sendTools = (added: Added) =>
-				Object.entries(packFor(packs.value, added)?.rest?.actions ?? {}).flatMap(([name, { group }]) =>
+			const sendTools = async (added: Added, whose: Going, ctx: Context) => {
+				const all = packsFor(packs.value, await connectorsNow(ctx), whose);
+				return Object.entries(packFor(all, added)?.rest?.actions ?? {}).flatMap(([name, { group }]) =>
 					group === "send" ? [name] : [],
 				);
+			};
 			const live = Promise.withResolvers<Context>();
 			self.onLive(async (ctx) => {
 				live.resolve(ctx);
@@ -242,6 +249,8 @@ export function serveSignIns(host: FacetHost<PiRoamPrincipal>): void {
 					const wanted: Wanted = {
 						service,
 						person,
+						place,
+						owner,
 						...(account ? { account } : {}),
 						...(added ? { added } : {}),
 						...(address ? { address } : {}),
