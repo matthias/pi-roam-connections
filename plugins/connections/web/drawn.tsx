@@ -82,7 +82,7 @@ function ImageShown({ alt, src, title }: MarkdownImageProps) {
 		<span className={styles.target}>{`${t("picture")}: ${[alt, title].filter(Boolean).join(" · ")} ${src}`}</span>
 	);
 }
-const COMPONENTS: Partial<MarkdownComponents> = {
+export const COMPONENTS: Partial<MarkdownComponents> = {
 	link: LinkShown,
 	image: ImageShown,
 	images: ({ children }) => children,

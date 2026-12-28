@@ -5,6 +5,7 @@
 ### Fixed
 
 - Setting something to **Never** now counts until the moment it goes out. A mail you had said yes to could still be sent if you switched sending off while Pi was checking it.
+- When Google or another service asks you something, its question now shows where each link goes and marks characters you wouldn't see, as Pi's own questions already did.
 
 ## [0.1.4] - 2026-12-28
 
