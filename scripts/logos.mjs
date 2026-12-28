@@ -35,6 +35,8 @@ const ALSO = {
 	"sheetsmcp.googleapis.com": "google-sheets",
 	"slidesmcp.googleapis.com": "google-slides",
 	"tasksmcp.googleapis.com": "google-tasks",
+	"outlook.office.com": "microsoft-outlook",
+	"onedrive.live.com": "microsoft-onedrive",
 };
 const FROM_GILBARBARA = { "monday.com": "monday-icon" };
 

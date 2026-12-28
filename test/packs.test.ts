@@ -29,6 +29,7 @@ import {
 	cardOf,
 	EXTENSION,
 	type PackFiles,
+	packForBuiltIn,
 	readPack,
 	under,
 	viewOf,
@@ -120,12 +121,14 @@ describe("a pack", () => {
 		const row = (plugin: string, ...value: PackFiles[]) => ({ plugin, value });
 		const table = [
 			row("aaa.other", pack({}, { "mcp.json": servers(NOTION) }), { "plugin.json": "{" }, pack()),
-			row("wizards.connections", ...PACKS),
+			row("bbb.other", { "plugin.json": manifest({ service: "outlook" }, { name: "mails" }) }),
+			{ plugin: "connections", value: PACKS },
 		] as unknown as Parameters<typeof byHost>[0];
-		const packs = byHost(table, { report } as Parameters<typeof byHost>[1], "wizards.connections");
+		const packs = byHost(table, { report } as Parameters<typeof byHost>[1], PACKS);
 		assert.deepEqual(
 			[...packs].map(([host, { name }]) => [host, name]),
 			[
+				["service entra", "entra"],
 				["gmailmcp.googleapis.com", "gmail"],
 				["calendarmcp.googleapis.com", "google-calendar"],
 				["chatmcp.googleapis.com", "google-chat"],
@@ -139,11 +142,18 @@ describe("a pack", () => {
 				["api.linkedin.com", "linkedin"],
 				["pack linkedin", "linkedin"],
 				["mcp.notion.com", "notion"],
+				["service onedrive", "onedrive"],
+				["service outlook", "outlook"],
+				["service outlook-calendar", "outlook-calendar"],
 				["api.x.com", "x"],
 				["open.example.com", "notes"],
 			],
 		);
-		assert.equal(said.length, 2);
+		assert.equal(said.length, 3);
+		assert.match(said[2] ?? "", /"mails" is for a service that comes with Connections/);
+		for (const service of ["outlook", "outlook-calendar", "onedrive", "entra"] as const)
+			assert.equal(packForBuiltIn(packs, service)?.name, service);
+		assert.equal(packForBuiltIn(packs, "gmail")?.name, "gmail");
 	});
 
 	it("only ever makes a rule stricter, and what it says counts for the mark", () => {

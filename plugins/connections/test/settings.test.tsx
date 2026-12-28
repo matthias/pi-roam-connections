@@ -169,6 +169,37 @@ it("opens Google's page once the client's file is there, and only that window fo
 	assert.equal(first.queryByRole("alert"), null, "cancelling isn't an error");
 });
 
+it("asks for the ID of an app at Microsoft once, says what is wrong with it, and opens Microsoft's page", async () => {
+	const { first, page } = await windows();
+	await page.user.click(first.getByRole("button", { name: "Connect Outlook" }));
+	await first.findByText("Connect an Outlook account");
+	await page.user.type(first.getByRole("textbox"), "me@outlook.com");
+	await page.user.click(first.getByRole("button", { name: "Continue" }));
+	const sheet = within(await page.screen.findByRole("dialog"));
+	const go = sheet.getByRole("button", { name: "Continue to Microsoft" }) as HTMLButtonElement;
+	const field = sheet.getByRole("textbox");
+	sheet.getByText("http://localhost");
+	paste(field, "x");
+	assert.equal(go.disabled, true);
+	await page.user.type(field, "Q~8secret-value-that-is-no-application-id");
+	await sheet.findByRole("alert");
+	await page.user.clear(field);
+	await page.user.type(field, "11111111-2222-3333-4444-555555555555");
+	assert.equal(sheet.queryByRole("alert"), null);
+	await page.user.click(go);
+	await waitFor(() =>
+		assert.match(opened[0]?.location.href ?? "", /^https:\/\/login\.microsoftonline\.com\/common\//),
+	);
+	const { searchParams } = new URL(opened[0]!.location.href);
+	assert.equal(searchParams.get("login_hint"), "me@outlook.com");
+	await first.findByText(/Go on in the Microsoft window/);
+	await page.user.click(first.getByRole("button", { name: "Cancel" }));
+
+	await page.user.click(first.getByRole("button", { name: "Back" }));
+	await page.user.click(await first.findByRole("button", { name: "Connect Microsoft Entra ID" }));
+	await first.findByText(/administrator/);
+});
+
 it("says why a sign-in didn't work, and clears it with the next try", async () => {
 	const { first, page } = await windows();
 	const connect = async () => {

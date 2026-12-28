@@ -34,6 +34,7 @@ import { messages } from "../messages.ts";
 import { builtIn, type ProviderId, SERVICES, type ServiceId } from "../services.ts";
 import { AddPage, foundOf, KeySheet, lookAtPack, useLook } from "./add.tsx";
 import { ConnectPage } from "./connect.tsx";
+import { MicrosoftSetup } from "./microsoft-setup.tsx";
 import { type Here, Overview, SECTION } from "./overview.tsx";
 import { Back, useServiceWords } from "./parts.tsx";
 import { type At, type Edit, type Manage, MINE, usePlaces } from "./places.ts";
@@ -283,9 +284,9 @@ function Pages({
 		if (!known) return true;
 		const { provider } = SERVICES[known];
 		const keys = connecting.keys.filter((one) => one.provider === provider).map((one) => one.address);
-		return hasClient(address, keys, clients.includes(provider));
+		return hasClient(provider, address, keys, clients.includes(provider));
 	};
-	/** In the press itself. Google's client comes first, once per account. */
+	/** In the press itself. The provider's client comes first: Google's once per account, Microsoft's once. */
 	const connect = (wanted: Wanted) => {
 		const known = builtIn(wanted.service);
 		const again = connections.find((one) => one.account === wanted.account);
@@ -448,7 +449,12 @@ function Pages({
 	return (
 		<>
 			{shown()}
-			{setup && provider ? (
+			{setup && provider && SERVICES[provider].provider === "microsoft" ? (
+				<MicrosoftSetup
+					onClose={() => setSetup(undefined)}
+					onReady={(client) => connecting.start({ ...setup, client, everyone: true })}
+				/>
+			) : setup && provider ? (
 				<Setup
 					address={addressIn(setup)}
 					everyone={setup.everyone === true}
@@ -459,7 +465,6 @@ function Pages({
 							: undefined
 					}
 					onReady={(client, everyone) => connecting.start({ ...setup, client, everyone })}
-					provider={SERVICES[provider].provider}
 				/>
 			) : null}
 			{keyFor ? (

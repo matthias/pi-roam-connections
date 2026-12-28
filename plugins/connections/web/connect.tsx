@@ -109,7 +109,9 @@ export function ConnectPage({
 	const secret = app.secret.trim();
 	/** An account that is there has its app already. */
 	const appGiven = id !== "" ? help?.secret !== "needed" || secret !== "" : renewed !== undefined && secret === "";
-	const builtInOne = builtIn(service) !== undefined;
+	const own = builtIn(service);
+	const provider = own && SERVICES[own].provider;
+	const builtInOne = own !== undefined;
 	const ready =
 		at &&
 		(!builtInOne || looksLikeAddress(address)) &&
@@ -166,11 +168,13 @@ export function ConnectPage({
 						onKeyDown={(event) => {
 							if (event.key === "Enter" && !busy) connect();
 						}}
-						placeholder="name@gmail.com"
+						placeholder={provider === "microsoft" ? "name@outlook.com" : "name@gmail.com"}
 						type="email"
 						value={address}
 					/>
-					<p className={styles.quiet}>{t("addressAtLine")}</p>
+					<p className={styles.quiet}>
+						{service === "entra" ? `${t("msWork")} ${t("msAdmin")}` : t("addressAtLine")}
+					</p>
 				</section>
 			) : null}
 			{added?.near ? (
@@ -196,7 +200,7 @@ export function ConnectPage({
 				>
 					<Choice line={t("onlyMeLine")} title={t("onlyMe")} value="mine" />
 					<Choice
-						line={`${t(service === "gmail" ? "shareChoiceMail" : "shareChoiceOther")} ${t("whoAnswers")}`}
+						line={`${t(service === "gmail" || service === "outlook" ? "shareChoiceMail" : "shareChoiceOther")} ${t("whoAnswers")}`}
 						title={t("shareChoice")}
 						value="shared"
 					/>

@@ -30,10 +30,9 @@ import { reasonIn, type SignInProblemKey, signInProblemOf } from "../problems.ts
 import { builtIn, type ProviderId, SERVICES, ServiceId } from "../services.ts";
 import { decode } from "./account.ts";
 import { Book, PERSONAL, PlaceId, secretThing } from "./book.ts";
-import { isFresh } from "./google.ts";
 import { Log } from "./log.ts";
 import { packFor } from "./packs.ts";
-import { PROVIDERS } from "./providers.ts";
+import { isFresh, PROVIDERS } from "./providers.ts";
 import { dropSecrets, personalThing, runsPi } from "./secret.ts";
 import type { SignedIn, Wanted } from "./sign-in.ts";
 import { connectorsNow } from "./suggest.ts";

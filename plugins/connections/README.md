@@ -1,6 +1,6 @@
 # Connections
 
-Gmail, Google Drive, Calendar, Docs, Notion and other services for Pi's agents. Each account belongs to you alone unless you share it, and you decide what agents may do with it.
+Gmail, Google Drive, Outlook, OneDrive, Notion and other services for Pi's agents. Each account belongs to you alone unless you share it, and you decide what agents may do with it.
 
 ![The Connections page in Pi, with accounts only for you and accounts shared with the team](https://raw.githubusercontent.com/matthias/pi-roam-connections/main/.github/readme/connections.png)
 
@@ -65,6 +65,10 @@ While nothing is connected, press **Connect Accounts & Services** under a new ch
 | **Google Tasks** | Read, create, change and complete tasks | Reading allowed, changes ask first |
 | **Google Contacts** | Look people up | Allowed |
 | **Google Chat** | Search and read messages, write messages | Reading allowed, writing off |
+| **Outlook** | Search and read mail and attachments, write drafts, send | Reading and drafts allowed, sending off |
+| **Outlook Calendar** | Find events and free times, create and change events, answer invitations | Reading allowed, changes ask first |
+| **OneDrive** | Search and read files | Allowed |
+| **Microsoft Entra ID** | Look up people, teams and groups of your company, in what used to be called Active Directory | Allowed |
 | **Notion** | Search, read, write and change pages | Asks first |
 | **gSales** | Read customers, offers, invoices, contracts and articles | Asks first |
 | **X** | Search and read posts, publish a post | Reading asks first, posting off |

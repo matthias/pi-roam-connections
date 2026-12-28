@@ -33,10 +33,10 @@ import { sessions } from "./session.ts";
 
 const ROOT = fileURLToPath(new URL("../plugins/connections/", import.meta.url));
 const OLDER = new Set<string>(["gmail", "drive"]);
-const NEW = SERVICE_IDS.filter((service) => !OLDER.has(service));
+const NEW = SERVICE_IDS.filter((service) => SERVICES[service].provider === "google" && !OLDER.has(service));
 const json = (value: unknown) => text(JSON.stringify(value));
 
-describe("what agents may do in Google's apps", () => {
+describe("what agents may do in the services", () => {
 	it("starts with reading, asks before each change, and never deletes", () => {
 		for (const service of SERVICE_IDS) {
 			const start = START_RULES[service]!;
@@ -60,7 +60,7 @@ describe("what agents may do in Google's apps", () => {
 		assert.deepEqual(offWhenShared("gmail", { read: "allow", send: "ask" }), { send: "never" });
 	});
 	it("has words for every tool", () => {
-		for (const service of NEW)
+		for (const service of SERVICE_IDS.filter((service) => !OLDER.has(service)))
 			for (const tool of Object.keys(SERVICES[service].tools)) {
 				const words = toolWords(service, tool);
 				assert.ok(words?.en && words.de, `${service} ${tool}`);

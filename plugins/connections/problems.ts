@@ -1,6 +1,9 @@
 // Why a sign-in didn't work, as a word the page says in the person's language.
 export const SIGN_IN_PROBLEMS = [
 	"wrongClient",
+	"wrongAppId",
+	"wrongPlatform",
+	"notAnAppId",
 	"notAClient",
 	"wrongType",
 	"wrongApp",

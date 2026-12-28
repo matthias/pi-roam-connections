@@ -74,6 +74,9 @@ export const messages = connectionsPlugin.messages({
 		tasksCant: "Delete tasks",
 		contactsCant: "Add, change or delete contacts",
 		chatCant: "Delete messages, add or remove people",
+		outlookCant: "Delete, move or forward mail",
+		outlookCalendarCant: "Delete events or share calendars",
+		entraCant: "Change people, teams or groups",
 
 		may: "Agents may",
 		never: "Never",
@@ -90,6 +93,7 @@ export const messages = connectionsPlugin.messages({
 		doReadTasks: "Read tasks",
 		doChangeTasks: "Create, change and complete tasks",
 		doReadContacts: "Look up contacts",
+		doReadPeople: "Look up people, teams and groups",
 		doReadChat: "Read messages",
 		doWriteChat: "Send messages",
 		doDraft: "Write drafts",
@@ -100,14 +104,14 @@ export const messages = connectionsPlugin.messages({
 		ruleAllow: "Allow",
 		ruleAsk: "Ask first",
 		ruleNever: "Never",
-		sendTitle: "Google asks you once more",
-		sendWhy:
-			"To send, Pi needs one more permission from Google: sending mail for you. It lets Pi send, not delete or change anything. Reading and drafts go on either way.",
+		sendTitle: (provider: string) => `${provider} asks you once more`,
+		sendWhy: (provider: string) =>
+			`To send, Pi needs one more permission from ${provider}: sending mail for you. Reading and drafts go on either way.`,
 		sendCard: "You see every mail before it goes out.",
 		changeCard: "You see every change before it is made.",
 		chatCard: "You see every message before it goes out. Google also wants a Chat app set up in your project.",
-		sendMissing: "Google hasn't allowed sending yet, so agents can't.",
-		sendAllow: "Allow at Google",
+		sendMissing: (provider: string) => `${provider} hasn't allowed sending yet, so agents can't.`,
+		sendAllow: (provider: string) => `Allow at ${provider}`,
 		shareStopsSending: "Sending is switched off with it. You can switch it on again there.",
 
 		googleAnswers: (provider: string) => `What you always allow at ${provider}`,
@@ -150,7 +154,7 @@ export const messages = connectionsPlugin.messages({
 		privateOpen: "Open Share",
 		privateShare: "Share",
 		unclearTitle: "It isn't clear whether this mail went out.",
-		unclearText: "Look in Gmail under Sent. Pi doesn't send it again by itself.",
+		unclearText: (name: string) => `Look in ${name} under Sent. Pi doesn't send it again by itself.`,
 		unclearChange: "It isn't clear whether this change was made.",
 		unclearLook: (name: string) => `Look in ${name}. Pi doesn't do it again by itself.`,
 
@@ -216,6 +220,10 @@ export const messages = connectionsPlugin.messages({
 		retry: "Try again",
 		wrongClient: "Google doesn't accept this key. Download the file again, or make a new key.",
 		notAClient: "This isn't the key file from Google. Its name starts with client_secret and ends with .json.",
+		wrongAppId: "Microsoft doesn't know an app with this ID, or doesn't let it in here.",
+		wrongPlatform:
+			"The app is entered as one for the web. Under Authentication, add http://localhost to Mobile and desktop applications instead.",
+		notAnAppId: "This isn't an application ID. It has 36 characters, with four hyphens.",
 		wrongType: "This key is for a website. Make one of the type Desktop app.",
 		wrongApp: "The service doesn't accept this app. Check its client ID, its secret and the return address.",
 		returnTaken: "Another program on this computer uses the port Pi needs for signing in. Close it and try again.",
@@ -239,6 +247,7 @@ export const messages = connectionsPlugin.messages({
 		notAKey: "That isn't a key.",
 		stopped: "The sign-in was stopped.",
 		newFile: "Choose another file",
+		newAppId: "Enter another ID",
 
 		addressAt: (provider: string) => `Your ${provider} address`,
 		addressAtLine: "A private address or one from your company.",
@@ -265,11 +274,30 @@ export const messages = connectionsPlugin.messages({
 		chooseFile: "Choose file",
 		pasteFile: "or paste its contents",
 		fileRead: "Key read",
+		msTitle: "Register Pi at Microsoft",
+		msLine: "Once, for all your Microsoft accounts",
+		msOpen: "Open Microsoft's admin center",
+		msOpenLine: "Choose App registrations there, then New registration. Any name will do, such as Pi.",
+		msOpenLink: "Open Microsoft Entra",
+		msKind: "Let both kinds of accounts in",
+		msKindLine: "Under Supported account types. Then press Register.",
+		msReturn: "Add the way back to Pi",
+		msReturnLine:
+			"Under Authentication, choose Add Redirect URI, then Mobile and desktop applications. Enter this as a custom one:",
+		msId: "Give Pi the application ID",
+		msIdLine: "It is on the app's Overview page. Pi needs no secret.",
+		msIdLabel: "Application (client) ID",
+		msPrivate:
+			"With a private account only? Microsoft lets you register an app once you have a directory of your own, which comes with an Azure account.",
+		msAdmin: "An administrator of your company has to approve this once on Microsoft's page.",
+		msWork: "For company accounts only.",
 		next: "Continue",
 		toProvider: (provider: string) => `Continue to ${provider}`,
 		advanced: "Advanced",
-		client: "One Google key for all accounts",
+		client: (provider: string) =>
+			provider === "Microsoft" ? "Pi's app at Microsoft" : `One ${provider} key for all accounts`,
 		clientLine: "Pi uses it for accounts without a key of their own",
+		clientLineAll: "Pi signs in to all your Microsoft accounts with it",
 		setUp: "Set up",
 		replace: "Replace",
 
@@ -338,7 +366,7 @@ export const messages = connectionsPlugin.messages({
 		sharedPlaces: "Shared connections…",
 		addConnection: "Add a connection",
 		commandTerms:
-			"Gmail, Google Drive, Calendar, Docs, Sheets, Slides, Tasks, Contacts, Chat, mail, files, accounts, integrations",
+			"Gmail, Google Drive, Calendar, Docs, Sheets, Slides, Tasks, Contacts, Chat, Microsoft, Outlook, OneDrive, Entra ID, Active Directory, mail, files, accounts, integrations",
 		nothingConnected: "Nothing connected yet",
 		nothingShared: "No place shares connections with you",
 		findPlaceholder: "Find a service, such as Notion",
@@ -368,6 +396,10 @@ export const messages = connectionsPlugin.messages({
 		tasksLine: "Read, create and complete tasks",
 		contactsLine: "Look up people and addresses",
 		chatLine: "Search and read messages, send",
+		outlookLine: "Search and read mail, write drafts, send",
+		outlookCalendarLine: "Read events, find free times, create and change events",
+		onedriveLine: "Search and read files",
+		entraLine: "Once Active Directory: look up people, teams and groups",
 		linearLine: "Issues and projects",
 		notionLine: "Pages and databases",
 		canvaLine: "Find and make designs",
@@ -410,7 +442,7 @@ export const messages = connectionsPlugin.messages({
 		unclaimedLine:
 			"Off. Pi doesn't know who connected this account. Whoever it was signs in with it again and gets it back, with its rules.",
 
-		connectTitle: (name: string) => `Connect a ${name} account`,
+		connectTitle: (name: string) => `Connect ${/^[AEIOU]/.test(name) ? "an" : "a"} ${name} account`,
 		connectLine: (provider: string) => `Next you sign in at ${provider}.`,
 		connectKeyLine: (name: string) => `${name} needs a key.`,
 		connectOpenLine: (name: string) => `${name} needs no sign-in.`,
@@ -534,6 +566,9 @@ export const messages = connectionsPlugin.messages({
 		tasksCant: "Aufgaben löschen",
 		contactsCant: "Kontakte anlegen, ändern oder löschen",
 		chatCant: "Nachrichten löschen, Personen hinzufügen oder entfernen",
+		outlookCant: "Mails löschen, verschieben oder weiterleiten",
+		outlookCalendarCant: "Termine löschen oder Kalender teilen",
+		entraCant: "Personen, Teams oder Gruppen ändern",
 
 		may: "Agenten dürfen",
 		never: "Nie",
@@ -550,6 +585,7 @@ export const messages = connectionsPlugin.messages({
 		doReadTasks: "Aufgaben lesen",
 		doChangeTasks: "Aufgaben anlegen, ändern und erledigen",
 		doReadContacts: "Kontakte nachschlagen",
+		doReadPeople: "Personen, Teams und Gruppen nachschlagen",
 		doReadChat: "Nachrichten lesen",
 		doWriteChat: "Nachrichten senden",
 		doDraft: "Entwürfe schreiben",
@@ -560,15 +596,16 @@ export const messages = connectionsPlugin.messages({
 		ruleAllow: "Erlauben",
 		ruleAsk: "Erst fragen",
 		ruleNever: "Nie",
-		sendTitle: "Google fragt dich noch einmal",
-		sendWhy:
-			"Zum Senden braucht Pi eine weitere Erlaubnis von Google: Mails in deinem Namen senden. Damit kann Pi senden, aber nichts löschen oder ändern. Lesen und Entwürfe gehen in jedem Fall weiter.",
+		sendTitle: (provider: string) => `${provider} fragt dich noch einmal`,
+		sendWhy: (provider: string) =>
+			`Zum Senden braucht Pi eine weitere Erlaubnis von ${provider}: Mails in deinem Namen senden. Lesen und Entwürfe gehen in jedem Fall weiter.`,
 		sendCard: "Du siehst jede Mail, bevor sie rausgeht.",
 		changeCard: "Du siehst jede Änderung, bevor sie gemacht wird.",
 		chatCard:
 			"Du siehst jede Nachricht, bevor sie rausgeht. Google verlangt dafür auch eine Chat-App in deinem Projekt.",
-		sendMissing: "Google hat das Senden noch nicht erlaubt, deshalb können Agenten es nicht.",
-		sendAllow: "Bei Google erlauben",
+		sendMissing: (provider: string) =>
+			`${provider} hat das Senden noch nicht erlaubt, deshalb können Agenten es nicht.`,
+		sendAllow: (provider: string) => `Bei ${provider} erlauben`,
 		shareStopsSending: "Senden wird dabei ausgeschaltet. Du kannst es dort wieder einschalten.",
 
 		googleAnswers: (provider: string) => `Was du bei ${provider} immer erlaubst`,
@@ -611,7 +648,8 @@ export const messages = connectionsPlugin.messages({
 		privateOpen: "Teilen öffnen",
 		privateShare: "Teilen",
 		unclearTitle: "Es ist unklar, ob diese Mail rausging.",
-		unclearText: "Sieh in Gmail unter „Gesendet“ nach. Pi sendet sie nicht von selbst noch einmal.",
+		unclearText: (name: string) =>
+			`Sieh in ${name} unter „Gesendet“ nach. Pi sendet sie nicht von selbst noch einmal.`,
 		unclearChange: "Es ist unklar, ob diese Änderung gemacht wurde.",
 		unclearLook: (name: string) => `Sieh in ${name} nach. Pi macht es nicht von selbst noch einmal.`,
 
@@ -677,6 +715,10 @@ export const messages = connectionsPlugin.messages({
 		wrongClient: "Google nimmt diesen Schlüssel nicht an. Lade die Datei nochmal herunter oder erstelle einen neuen.",
 		notAClient:
 			"Das ist nicht die Schlüssel-Datei von Google. Ihr Name beginnt mit client_secret und endet mit .json.",
+		wrongAppId: "Microsoft kennt keine App mit dieser ID oder lässt sie hier nicht zu.",
+		wrongPlatform:
+			"Die App ist als Web-App eingetragen. Füge http://localhost stattdessen unter Authentication bei Mobile and desktop applications hinzu.",
+		notAnAppId: "Das ist keine Anwendungs-ID. Sie hat 36 Zeichen mit vier Bindestrichen.",
 		wrongType: "Dieser Schlüssel ist für eine Website. Erstelle einen vom Typ Desktop-App.",
 		wrongApp: "Der Dienst nimmt diese App nicht an. Prüfe Client-ID, Client-Secret und Rücksprung-Adresse.",
 		returnTaken:
@@ -701,6 +743,7 @@ export const messages = connectionsPlugin.messages({
 		notAKey: "Das ist kein Schlüssel.",
 		stopped: "Die Anmeldung wurde abgebrochen.",
 		newFile: "Andere Datei wählen",
+		newAppId: "Andere ID eingeben",
 
 		addressAt: (provider: string) => `Deine ${provider}-Adresse`,
 		addressAtLine: "Eine private Adresse oder eine aus deiner Firma.",
@@ -728,11 +771,30 @@ export const messages = connectionsPlugin.messages({
 		chooseFile: "Datei wählen",
 		pasteFile: "oder Inhalt einfügen",
 		fileRead: "Schlüssel gelesen",
+		msTitle: "Pi bei Microsoft registrieren",
+		msLine: "Einmal für alle deine Microsoft-Konten",
+		msOpen: "Öffne Microsofts Admin Center",
+		msOpenLine: "Wähle dort App registrations, dann New registration. Der Name ist egal, zum Beispiel Pi.",
+		msOpenLink: "Microsoft Entra öffnen",
+		msKind: "Lass beide Arten von Konten zu",
+		msKindLine: "Unter Supported account types. Drück dann Register.",
+		msReturn: "Trag den Rückweg zu Pi ein",
+		msReturnLine:
+			"Wähle unter Authentication Add Redirect URI, dann Mobile and desktop applications. Gib das als eigene Adresse ein:",
+		msId: "Gib Pi die Anwendungs-ID",
+		msIdLine: "Sie steht auf der Seite Overview der App. Pi braucht kein Secret.",
+		msIdLabel: "Application (client) ID",
+		msPrivate:
+			"Nur ein privates Konto? Microsoft lässt dich eine App registrieren, sobald du ein eigenes Verzeichnis hast. Das kommt mit einem Azure-Konto.",
+		msAdmin: "Ein Administrator deiner Firma muss das einmal auf Microsofts Seite freigeben.",
+		msWork: "Nur für Firmenkonten.",
 		next: "Weiter",
 		toProvider: (provider: string) => `Weiter zu ${provider}`,
 		advanced: "Erweitert",
-		client: "Ein Google-Schlüssel für alle Konten",
+		client: (provider: string) =>
+			provider === "Microsoft" ? "Pis App bei Microsoft" : `Ein ${provider}-Schlüssel für alle Konten`,
 		clientLine: "Pi nutzt ihn für Konten ohne eigenen Schlüssel",
+		clientLineAll: "Damit meldet sich Pi bei allen deinen Microsoft-Konten an",
 		setUp: "Einrichten",
 		replace: "Ersetzen",
 
@@ -805,7 +867,7 @@ export const messages = connectionsPlugin.messages({
 		sharedPlaces: "Geteilte Verbindungen…",
 		addConnection: "Verbindung hinzufügen",
 		commandTerms:
-			"Connections, Gmail, Google Drive, Kalender, Docs, Sheets, Slides, Tasks, Kontakte, Chat, Mail, Dateien, Konten, Integrationen",
+			"Connections, Gmail, Google Drive, Kalender, Docs, Sheets, Slides, Tasks, Kontakte, Chat, Microsoft, Outlook, OneDrive, Entra ID, Active Directory, Mail, Dateien, Konten, Integrationen",
 		nothingConnected: "Noch nichts verbunden",
 		nothingShared: "Kein Ort teilt Verbindungen mit dir",
 		findPlaceholder: "Dienst suchen, z. B. Notion",
@@ -835,6 +897,10 @@ export const messages = connectionsPlugin.messages({
 		tasksLine: "Aufgaben lesen, anlegen und erledigen",
 		contactsLine: "Personen und Adressen nachschlagen",
 		chatLine: "Nachrichten suchen und lesen, senden",
+		outlookLine: "Mails suchen und lesen, Entwürfe schreiben, senden",
+		outlookCalendarLine: "Termine lesen, freie Zeiten finden, Termine anlegen und ändern",
+		onedriveLine: "Dateien suchen und lesen",
+		entraLine: "Früher Active Directory: Personen, Teams und Gruppen nachschlagen",
 		linearLine: "Aufgaben und Projekte",
 		notionLine: "Seiten und Datenbanken",
 		canvaLine: "Designs finden und erstellen",

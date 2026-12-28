@@ -37,16 +37,14 @@ import { Alone } from "./alone.ts";
 import { type AccountRow, Book, PERSONAL, PlaceId, secretThing } from "./book.ts";
 import { callThrough } from "./calls.ts";
 import { changeCard } from "./change-card.ts";
-import { readDraft } from "./draft.ts";
 import { Earlier } from "./earlier.ts";
-import { isFresh, SignInGone } from "./google.ts";
+import { ServiceError, SignInGone, Unauthorized } from "./failures.ts";
 import { Log } from "./log.ts";
-import { callTool, GoogleError, listTools, Unauthorized } from "./mcp.ts";
 import type { AddedCredential } from "./oauth.ts";
 import { OpenCalls } from "./open-calls.ts";
 import { renewWithApp, runsOut } from "./own-app.ts";
-import { cardOf, infoOf, type Pack, packFor, under, viewOf } from "./packs.ts";
-import { type Credential, PROVIDERS } from "./providers.ts";
+import { cardOf, infoOf, type Pack, packFor, packForBuiltIn, under, viewOf } from "./packs.ts";
+import { type Credential, isFresh, PROVIDERS } from "./providers.ts";
 import { packsFor, Written } from "./written.ts";
 
 type FacetHost = Parameters<typeof contribute>[0];
@@ -99,7 +97,7 @@ export function serveAccounts(host: FacetHost): void {
 		/** A built-in service has a pack for its skills and prompts alone: what its calls may do stands in `services.ts`. */
 		const aboutOf = (row: Pick<AccountRow, "added" | "owner" | "service">) => {
 			const known = builtIn(row.service);
-			return known ? packFor(packs.value, SERVICES[known]) : packOf(row);
+			return known ? packForBuiltIn(packs.value, known) : packOf(row);
 		};
 		/** What goes out to others in a person's name goes from their own account only. */
 		const here = (tools: ServiceTool[]) =>
@@ -121,7 +119,7 @@ export function serveAccounts(host: FacetHost): void {
 
 		const renew = async (token: string, old: Credential): Promise<Credential> => {
 			const next = await PROVIDERS[SERVICES[old.service].provider].renew(old);
-			// Google may hand out another lasting sign-in: it must not get lost with whoever asked.
+			// The provider may hand out another lasting sign-in: it must not get lost with whoever asked.
 			if (next.refresh !== old.refresh) {
 				const value = encode(next);
 				try {
@@ -132,7 +130,7 @@ export function serveAccounts(host: FacetHost): void {
 			}
 			return next;
 		};
-		/** The access token to use now. `refused` is one Google just turned down. */
+		/** The access token to use now. `refused` is one the service just turned down. */
 		const access = async (row: AccountRow, refused?: string): Promise<string> => {
 			const { account } = row;
 			const token = tokenOf(account);
@@ -191,11 +189,12 @@ export function serveAccounts(host: FacetHost): void {
 			const token = tokenOf(account);
 			if (!token) return set(account, OFF);
 			set(account, { status: "connecting", problem: "", tools: [] });
+			const provider = PROVIDERS[SERVICES[service].provider];
 			try {
 				const [tools, address] = await signedIn(row, (bearer) =>
 					Promise.all([
-						listTools(service, bearer, context.abortSignal),
-						row.name || PROVIDERS[SERVICES[service].provider].account(service, bearer, context.abortSignal),
+						provider.tools(service, bearer, context.abortSignal),
+						row.name || provider.account(service, bearer, context.abortSignal),
 					]),
 				);
 				if (context.abortSignal?.aborted || tokenOf(account) !== token) return;
@@ -207,7 +206,7 @@ export function serveAccounts(host: FacetHost): void {
 				if (context.abortSignal?.aborted || tokenOf(account) !== token) return;
 				if (statusOf(account)?.status === "again") return;
 				// Only the service's own words: other failures may name what they carried.
-				const problem = error instanceof GoogleError ? error.message : "";
+				const problem = error instanceof ServiceError ? error.message : "";
 				set(account, { status: "failed", problem, tools: [] });
 			}
 		};
@@ -479,7 +478,9 @@ export function serveAccounts(host: FacetHost): void {
 							const { answers, arguments: args, tool } = out;
 							const known = builtIn(out.service);
 							return known
-								? signedIn(row, (token) => callTool(known, token, tool, args, answers, signal))
+								? signedIn(row, (token) =>
+										PROVIDERS[SERVICES[known].provider].call(known, token, tool, args, answers, signal),
+									)
 								: sendAdded(account, out, signal);
 						},
 						mail: async ({ arguments: args }, read, context) => {
@@ -502,7 +503,7 @@ export function serveAccounts(host: FacetHost): void {
 									`connections: ${title} doesn't say whose account this is. Nothing was sent`,
 								);
 							const mail = mailIn(args, from);
-							return "draftId" in mail ? readDraft(mail.draftId, from, read) : mail;
+							return "draftId" in mail ? provider.draft(mail.draftId, from, read) : mail;
 						},
 						card: async ({ arguments: args, tool: name }, line, read, context) => {
 							const known = builtIn(service);

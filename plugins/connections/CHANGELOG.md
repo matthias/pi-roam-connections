@@ -4,7 +4,13 @@
 
 ### New
 
+- Outlook, Outlook Calendar and OneDrive, for company and private Microsoft accounts. You register Pi at Microsoft once and give it the app's ID, without a secret. Agents read mail, events and files from the start and write drafts; changes to events ask you first, and sending mail is off until you switch it on.
+- Microsoft Entra ID, once called Active Directory: agents look up people, managers, teams and groups in your company. They can't change anything there, and an administrator has to allow it once.
 - Agents can suggest a connector for a service that isn't there yet. An admin switches that on under **Connections**; it is off at first. You see the server, everything the connector can do and what agents will read, and choose **Add for me** or **Don't add**. It is yours alone and only reads until you switch on more. Every change asks you again.
+
+### Fixed
+
+- A connector pack from another plugin can no longer take the place of one that comes with Connections.
 
 ## [0.1.3] - 2026-12-27
 

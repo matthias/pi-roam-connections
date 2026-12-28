@@ -1,14 +1,24 @@
-// A provider's client as the person gives it to Pi: the file Google Cloud lets them download.
+// A provider's client as the person gives it to Pi: the file Google Cloud lets them download, or the ID Microsoft gives
+// an app.
 import { isRecord } from "./json.ts";
+import type { ProviderId } from "./services.ts";
 
 export interface Client {
 	readonly id: string;
+	/** `""` for an app at Microsoft: on a person's own machine it has none. */
 	readonly secret: string;
 }
 /** `wrongType`: a client made for a web page, which can't come back to this machine. */
-export type ClientProblem = "notAClient" | "wrongType";
+export type ClientProblem = "notAClient" | "wrongType" | "notAnAppId";
 
-export function readClient(text: string): Client | ClientProblem {
+const APP_ID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+export const readClient = (provider: ProviderId, text: string): Client | ClientProblem => {
+	if (provider === "google") return readFile(text);
+	const id = text.trim().toLowerCase();
+	return APP_ID.test(id) ? { id, secret: "" } : "notAnAppId";
+};
+
+function readFile(text: string): Client | ClientProblem {
 	let file: unknown;
 	try {
 		file = JSON.parse(text);
@@ -34,10 +44,11 @@ function googleName(address: string): string {
 
 /**
  * Whether a new account at `address` has a client to sign in with: one of its own from before, among `keys`, or the one
- * for all accounts. That is mostly a company's, which shuts private addresses out.
+ * for all accounts. At Google that is mostly a company's, which shuts private addresses out. An app at Microsoft lets
+ * both in.
  */
-export const hasClient = (address: string, keys: readonly string[], forAll: boolean) =>
-	keys.some((key) => sameGoogle(key, address)) || (forAll && !isGmail(address));
+export const hasClient = (provider: ProviderId, address: string, keys: readonly string[], forAll: boolean) =>
+	keys.some((key) => sameGoogle(key, address)) || (forAll && (provider !== "google" || !isGmail(address)));
 
 /** An app a person registered at a service for Pi. Some services give it no secret. */
 export interface OwnApp {

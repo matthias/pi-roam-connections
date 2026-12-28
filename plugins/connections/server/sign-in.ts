@@ -15,9 +15,9 @@ import { signInWithApp } from "./own-app.ts";
 import type { Pack } from "./packs.ts";
 import { type Credential, PROVIDERS } from "./providers.ts";
 
-async function askForClient({ prompt, signal }: CredentialInteraction): Promise<Client> {
+async function askForClient(provider: ProviderId, { prompt, signal }: CredentialInteraction): Promise<Client> {
 	// A secret's question: Pi neither shows nor keeps what comes back.
-	const client = readClient(await prompt({ type: "secret", message: "Client file", signal }));
+	const client = readClient(provider, await prompt({ type: "secret", message: "Client", signal }));
 	if (typeof client === "string") throw new SignInProblem(client);
 	return client;
 }
@@ -141,7 +141,7 @@ export const connectSignIn = (
 		}
 		const { provider } = SERVICES[service];
 		const known = method === "client" ? undefined : await clientOf(provider, wanted, ctx);
-		const client = known?.client ?? (await askForClient(interaction));
+		const client = known?.client ?? (await askForClient(provider, interaction));
 		const { account } = wanted;
 		const address = wanted.address ?? (account ? await nameOf(account, ctx) : "");
 		const keeps = !known && wanted.everyone === true;

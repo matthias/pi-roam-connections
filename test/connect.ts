@@ -59,7 +59,9 @@ export type On = {
 };
 /** With a key of the account's own: whose it is to be, and the client's file the person has at hand. */
 export type Own = { readonly address?: string; readonly file: string };
-type Setup = { google: FakeGoogle; owner: PagePerson; place: WorkspaceId; t: TestServer; thing: ConnectionsId };
+/** Whoever signs people in: a fake Google, or a fake Microsoft with the ID of an app instead of a file. */
+type Provider = Pick<FakeGoogle, "allow"> & { readonly file?: string };
+type Setup = { google: Provider; owner: PagePerson; place: WorkspaceId; t: TestServer; thing: ConnectionsId };
 
 export function connecting(now: () => Setup) {
 	async function as<T>(who: PagePerson, fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>): Promise<T> {
@@ -121,9 +123,14 @@ export function connecting(now: () => Setup) {
 					const prompt = step.prompt!;
 					asked.push(prompt.type);
 					if (prompt.type === "secret")
-						await sign.answer({ prompt: prompt.prompt, value: own?.file ?? clientFile(secret) }, ctx);
+						await sign.answer(
+							{ prompt: prompt.prompt, value: own?.file ?? now().google.file ?? clientFile(secret) },
+							ctx,
+						);
 					else {
-						const found = JSON.stringify(step).match(/https:\/\/accounts\.google\.com[^"\\]+/);
+						const found = JSON.stringify(step).match(
+							/https:\/\/(?:accounts\.google|login\.microsoftonline)\.com[^"\\]+/,
+						);
 						assert.ok(found, "the address to open");
 						const page = await now().google.allow(found[0], state);
 						if (state !== undefined) {

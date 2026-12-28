@@ -150,8 +150,10 @@ export function ServicePage({
 						{onClient ? (
 							<div className={styles.plain}>
 								<span className={styles.words}>
-									<span>{t("client")}</span>
-									<span className={styles.quiet}>{t("clientLine")}</span>
+									<span>{t("client", PROVIDER_TITLES[SERVICES[known].provider])}</span>
+									<span className={styles.quiet}>
+										{t(SERVICES[known].provider === "microsoft" ? "clientLineAll" : "clientLine")}
+									</span>
 								</span>
 								<Button hierarchy="secondary" onClick={onClient.press}>
 									{t(onClient.there ? "replace" : "setUp")}
