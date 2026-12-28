@@ -182,6 +182,8 @@ Your own accounts show only for you. Cmd+K also has **Shared connections…**, *
 
 **From a chat** it works too. Ask your agent to connect a service, such as "Connect GitHub" or "Connect another Gmail account", or what is connected. It shows a card with a button for each service, and the sign-in opens over the chat. Keys and passwords never go into the chat. What you connected there is ready from the agent's next answer on.
 
+**When your agent needs a service** for what you asked and it isn't connected, or its sign-in ended, it shows you a card and waits. Press **Connect**, and the agent goes on by itself once the account is there. It can only name a service from a fixed list, never an address, and sees nothing of the sign-in. The account starts with the usual rules. Only whoever wrote the last message gets the card, one at a time, and after **Not now** there is no other until you write again.
+
 ### Manage it
 
 Press a connected service for its accounts, what agents may do with each and what they did. An account's menu has **Reconnect**, **Disconnect**, sharing and the default. The key for all accounts and the app at Microsoft are under **Advanced**.

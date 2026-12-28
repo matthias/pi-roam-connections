@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### New
+
+- When your agent needs a service that isn't connected, or whose sign-in ended, it shows you a card with a **Connect** button and waits. Once you connected the service, the agent goes on by itself, also when you closed the page. After **Not now** it doesn't ask again until you write.
+
 ### Fixed
 
 - Setting something to **Never** now counts until the moment it goes out. A mail you had said yes to could still be sent if you switched sending off while Pi was checking it.

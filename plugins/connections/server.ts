@@ -21,7 +21,7 @@ import { ConnectionsKind, Mine, PERSONAL_NAME, PersonalKind } from "./contract.t
 import { messages } from "./messages.ts";
 import { PACKS } from "./packs/files.ts";
 import { connectionsPlugin } from "./plugin.ts";
-import { ApprovalRequest, ConsentRequest } from "./requests.ts";
+import { ApprovalRequest, ConnectRequest, ConsentRequest } from "./requests.ts";
 import { decide, offWhenShared } from "./rules.ts";
 import { Accounts, serveAccounts } from "./server/account.ts";
 import { Alone, serveAlone } from "./server/alone.ts";
@@ -51,7 +51,7 @@ const EARLIER_NAME = "Personal connections";
 const SHOWN = 5 * KEPT_LINES;
 
 export default defineFacet((host, facet) => {
-	serveRequestTypes(facet, [ApprovalRequest, ConsentRequest, ConnectorRequest]);
+	serveRequestTypes(facet, [ApprovalRequest, ConsentRequest, ConnectRequest, ConnectorRequest]);
 	host.serve(Packs, { compose: (table, context) => byHost(table, context, PACKS) });
 	facet.contribute(Packs, PACKS);
 	serveLog(host);

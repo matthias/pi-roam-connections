@@ -11,22 +11,26 @@ import {
 	opt,
 	PersonId,
 	type PiRoamPrincipal,
+	Request,
+	RequestInbox,
 	str,
 	union,
 	untilAborted,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { type Attempt, AttemptId } from "@earendil-works/pi-roam/v1/auth";
-import { callerKey, Gives } from "@earendil-works/pi-roam/v1/server";
+import { callerKey, Gives, ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import { CredentialSignIns, saveSignInCredential } from "@earendil-works/pi-roam/v1/server/auth";
 import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
 import { AccountId } from "../activity.ts";
 import { Added } from "../added.ts";
 import type { Client } from "../client.ts";
+import { connectable, isOf } from "../connectable.ts";
 import { Packs } from "../contract.server.ts";
 import { CONNECT_FLOW, type ConnectionsId, ConnectionsKind, SignInMethod, SignInNow } from "../contract.ts";
 import { connectionsPlugin } from "../plugin.ts";
 import { reasonIn, type SignInProblemKey, signInProblemOf } from "../problems.ts";
+import { type ConnectInput, ConnectRequest } from "../requests.ts";
 import { builtIn, type ProviderId, SERVICES, ServiceId } from "../services.ts";
 import { decode } from "./account.ts";
 import { Book, PERSONAL, PlaceId, secretThing } from "./book.ts";
@@ -208,6 +212,32 @@ export function serveSignIns(host: FacetHost<PiRoamPrincipal>): void {
 					group === "send" ? [name] : [],
 				);
 			};
+			const runtime = self.registry(ServerRuntime);
+			/**
+			 * Tells the person's agents that wait for this account (`ConnectRequest`) that it is there, wherever they connected
+			 * it and also when no page shows the card any more. It is answered as that person and with their right alone.
+			 */
+			const tell = async (account: AccountId, ctx: Context) => {
+				const row = await (await ctx.get(Book, {})).read({ account }, ctx);
+				if (!row) return;
+				const waitsFor = ({ account: same, service }: ConnectInput) => {
+					const wanted = connectable(service);
+					return same === undefined
+						? wanted !== undefined &&
+								isOf(wanted, { service: row.service, ...(row.added ? { added: row.added } : {}) })
+						: same === account;
+				};
+				await runtime.value.host.root(
+					async (as) => {
+						const { rows } = await (await as.get(RequestInbox, {})).actionablePage({ limit: 100 }, as);
+						for (const { input, request, type } of rows)
+							if (type === ConnectRequest.name && waitsFor(input as ConnectInput))
+								await (await as.get(Request, { request })).answer?.({ answer: { account } }, as);
+					},
+					ctx,
+					{ principal: { kind: "person", person, name: "" } },
+				);
+			};
 			const live = Promise.withResolvers<Context>();
 			self.onLive(async (ctx) => {
 				live.resolve(ctx);
@@ -234,7 +264,11 @@ export function serveSignIns(host: FacetHost<PiRoamPrincipal>): void {
 				void live.promise
 					.then((ctx) => keep(mine, person, sendTools, ctx))
 					.then(
-						(account) => end(id, { status: "done", account }),
+						(account) => {
+							end(id, { status: "done", account });
+							// The account is there either way; the card can still be answered by hand.
+							void live.promise.then((ctx) => tell(account, ctx)).catch(() => undefined);
+						},
 						(error: unknown) =>
 							end(id, { status: "failed", why: reasonIn(error instanceof Error ? error.message : "") }),
 					);
@@ -286,6 +320,7 @@ export function serveSignIns(host: FacetHost<PiRoamPrincipal>): void {
 					const added = await addedOf(account, ctx);
 					const how = { again: false, sending: false, status: "done", ...(added ? { added } : {}) } as const;
 					now.set({ id: account, ...at, service, account, ...how });
+					void live.promise.then((ctx) => tell(account, ctx)).catch(() => undefined);
 					return null;
 				},
 				seen: async ({ id }) => {

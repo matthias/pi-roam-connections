@@ -450,6 +450,14 @@ export const messages = connectionsPlugin.messages({
 		unclaimedLine:
 			"Off. Pi doesn't know who connected this account. Whoever it was signs in with it again and gets it back, with its rules.",
 
+		connectAsk: (name: string) => `Your agent would like to use ${name}`,
+		connectAskAgain: (name: string) => `Sign in to ${name} again`,
+		connectAskLine: "You sign in at the service, and your agent sees none of that. It goes on by itself afterwards.",
+		connectAgainLine: "Its sign-in ended. The rules stay as they are.",
+		connectWaits: "Waiting for the person who asked for it.",
+		connectCant: "Somebody who may change the place's connections has to sign in again there.",
+		notNow: "Not now",
+		goOn: "Go on",
 		connectTitle: (name: string) => `Connect ${/^[AEIOU]/.test(name) ? "an" : "a"} ${name} account`,
 		connectLine: (provider: string) => `Next you sign in at ${provider}.`,
 		connectKeyLine: (name: string) => `${name} needs a key.`,
@@ -959,6 +967,15 @@ export const messages = connectionsPlugin.messages({
 		unclaimedLine:
 			"Aus. Pi weiß nicht, wer dieses Konto verbunden hat. Wer es war, meldet sich damit neu an und bekommt es samt Regeln zurück.",
 
+		connectAsk: (name: string) => `Dein Agent möchte ${name} nutzen`,
+		connectAskAgain: (name: string) => `Bei ${name} neu anmelden`,
+		connectAskLine:
+			"Du meldest dich beim Dienst an, dein Agent sieht davon nichts. Danach macht er von selbst weiter.",
+		connectAgainLine: "Die Anmeldung ist abgelaufen. Die Regeln bleiben, wie sie sind.",
+		connectWaits: "Wartet auf die Person, die danach gefragt hat.",
+		connectCant: "Jemand, der die Verbindungen des Ortes ändern darf, muss sich dort neu anmelden.",
+		notNow: "Jetzt nicht",
+		goOn: "Weiter",
 		connectTitle: (name: string) => `${name}-Konto verbinden`,
 		connectLine: (provider: string) => `Danach meldest du dich bei ${provider} an.`,
 		connectKeyLine: (name: string) => `${name} braucht einen Schlüssel.`,
