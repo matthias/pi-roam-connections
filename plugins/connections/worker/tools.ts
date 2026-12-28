@@ -21,6 +21,7 @@ import {
 	withRequestInvocation,
 } from "@earendil-works/pi-roam/v1/worker";
 import type { CodeModeTool } from "@earendil-works/pi-roam/v1/worker/harness";
+import type { About } from "../about.ts";
 import type { AccountId, CallId } from "../activity.ts";
 import { hostOf } from "../added.ts";
 import type { CallArgs, CallRound, Connection, ServiceTool } from "../contract.ts";
@@ -79,6 +80,8 @@ type Waiting = {
 	readonly mail?: Mail;
 	/** For any other call: how they see it. */
 	readonly card?: Card;
+	/** Which mail or file it is about, as far as Pi knows. */
+	readonly about?: About;
 	/** The account the person was asked about. */
 	readonly account: AccountId;
 	/** The request the last answer came from. */
@@ -373,6 +376,7 @@ function serviceTool(
 						line: round.line,
 						...(round.mail ? { mail: round.mail } : {}),
 						...(round.card ? { card: round.card } : {}),
+						...(round.about ? { about: round.about } : {}),
 						rounds,
 						asked,
 						open: [],
@@ -424,6 +428,7 @@ function serviceTool(
 										line: fresh.line,
 										...(fresh.mail ? { mail: fresh.mail } : {}),
 										...(fresh.card ? { card: fresh.card } : {}),
+										...(fresh.about ? { about: fresh.about } : {}),
 									},
 									why: "",
 									...to,

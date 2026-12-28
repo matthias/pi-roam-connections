@@ -1,13 +1,14 @@
 // Pi's own question where a rule says ask: what the call does, everything it passes on, and yes or no.
 import { Button, Collapsible, Stack, Text } from "@earendil-works/elanor-react";
 import { ErrorLine, ExpandMoreIcon, type RequestFormProps, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { namedIn } from "../about.ts";
 import type { Mail } from "../mail.ts";
 import { messages } from "../messages.ts";
 import { ownCard, toolWords } from "../own-cards.ts";
 import { spoken, visible } from "../pack.ts";
 import type { ConsentAnswer, ConsentInput } from "../requests.ts";
 import { builtIn, kindOf, titleOf } from "../services.ts";
-import { useWords } from "./drawn.tsx";
+import { Drawn, useWords } from "./drawn.tsx";
 import { Exact, Fields, nameOf, thingsIn } from "./given.tsx";
 import { Logo } from "./logos.tsx";
 import styles from "./styles.module.css";
@@ -33,7 +34,7 @@ export function ConsentDescription({ input }: Pick<Props, "input">) {
 
 export function ConsentForm({ answer, canAnswer, decline, failed, input, pending, status }: Props) {
 	const { t } = useMessages(messages);
-	const { account, arguments: given, card, line, mail, service, tool } = input;
+	const { about, account, arguments: given, card, line, mail, service, tool } = input;
 	const yes = mail ? "send" : "allowOnce";
 	const send = () =>
 		void answer({
@@ -45,6 +46,7 @@ export function ConsentForm({ answer, canAnswer, decline, failed, input, pending
 				...(account === undefined ? {} : { account }),
 				...(mail ? { mail } : {}),
 				...(card ? { card } : {}),
+				...(about ? { about } : {}),
 			},
 		});
 	// Over: one line, and all of it again on a press. A mail stays as it was.
@@ -101,6 +103,7 @@ function Call({ input }: { readonly input: ConsentInput }) {
 	return (
 		<>
 			<Whose input={input} />
+			{mail || card ? null : <Subject input={input} />}
 			{mail ? <WholeMail account={account} mail={mail} /> : null}
 			{!mail && builtIn(input.service) && card?.facts ? (
 				<ul className={styles.concerns} data-facts="">
@@ -121,6 +124,39 @@ function Call({ input }: { readonly input: ConsentInput }) {
 	);
 }
 
+/** The mail or file a call names by its ID, as far as Pi knows it. All of it is others' text. */
+function Subject({ input: { about, arguments: given, service } }: { readonly input: ConsentInput }) {
+	const { t } = useMessages(messages);
+	if (!about) return namedIn(service, given) ? <span className={styles.quiet}>{t("aboutUnknown")}</span> : null;
+	const { date, from, title, what } = about;
+	const isMail = what === "mail" || what === "thread" || what === "draft";
+	return (
+		<>
+			<dl className={styles.fields} data-about="">
+				<div className={styles.long}>
+					<dt>{t(`what_${what}`)}</dt>
+					<dd className={styles.main}>{visible(title) || t(isMail ? "noSubject" : "untitled")}</dd>
+				</div>
+				{from ? (
+					<div>
+						<dt>{t("mailFrom")}</dt>
+						<dd>{visible(from)}</dd>
+					</div>
+				) : null}
+				{date ? (
+					<div>
+						<dt>{t("aboutDate")}</dt>
+						<dd>
+							<Drawn as="date" text={date} />
+						</dd>
+					</div>
+				) : null}
+			</dl>
+			<span className={styles.quiet}>{t("aboutFrom")}</span>
+		</>
+	);
+}
+
 function Over({ input, status }: { readonly input: ConsentInput; readonly status: Props["status"] }) {
 	const { t } = useMessages(messages);
 	const words = useWords();
@@ -128,7 +164,7 @@ function Over({ input, status }: { readonly input: ConsentInput; readonly status
 	const things = thingsIn(given);
 	const [first] = things;
 	const names = card ?? ownCard(service, tool);
-	const about = nameOf(given, names, words) || nameOf(first, names, words);
+	const about = visible(input.about?.title ?? "") || nameOf(given, names, words) || nameOf(first, names, words);
 	return (
 		<Collapsible.Root>
 			<Collapsible.Trigger className={styles.overRow}>

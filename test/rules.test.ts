@@ -86,6 +86,7 @@ describe("the one way", () => {
 			tool: async () => undefined,
 			drop: () => {},
 			card: async () => undefined,
+			about: () => undefined,
 			mail: async () => assert.fail("no mail"),
 			settled: async () => settled,
 			send: async (out) => {
@@ -223,6 +224,36 @@ describe("the one way", () => {
 			why: "rule",
 		});
 		assert.deepEqual([sent, outcomes()], [[], ["refused"]]);
+	});
+	it("takes a yes only with the name the question had, also when Pi has forgotten it since", async () => {
+		rule = "ask";
+		const read: CallArgs = { service: "gmail", tool: "get_thread", arguments: { threadId: "t1" } };
+		const about = { what: "thread", title: "Offer", from: "maria@example.com" } as const;
+		way = { ...way, about: () => about };
+		const ask = async () => {
+			const round = await callThrough(way, by, read, context);
+			assert.ok(round.kind === "ask");
+			assert.deepEqual(round.about, about);
+			return round.line;
+		};
+		const answered = async (line: CallId, more: object, now = way) => {
+			settled = {
+				kind: "resolved",
+				answers: [],
+				result: { yes: { ...read, account: way.name, line, ...more } },
+			};
+			return callThrough(now, by, { ...read, line, approval: request }, context);
+		};
+		for (const more of [{ about: { ...about, title: "Newsletter" } }, {}, { about: "Offer" }])
+			assert.deepEqual(await answered(await ask(), more), { kind: "refused", why: "unanswered" });
+		assert.deepEqual(sent, []);
+		const forgot = { ...way, about: () => undefined };
+		assert.equal((await answered(await ask(), { about }, forgot)).kind, "complete");
+		assert.equal(
+			(await answered(await ask(), { about }, { ...way, about: () => ({ ...about, title: "New" }) })).kind,
+			"complete",
+		);
+		assert.equal(sent.length, 2);
 	});
 	it("takes a yes for the mail as it was shown alone, and never sends one twice", async () => {
 		const mail = (words: string) => ({

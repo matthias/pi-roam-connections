@@ -6,6 +6,7 @@
 
 - When your agent needs a service that isn't connected, or whose sign-in ended, it shows you a card with a **Connect** button and waits. Once you connected the service, the agent goes on by itself, also when you closed the page. After **Not now** it doesn't ask again until you write.
 - Type `@` in the message box to pick one of your connected accounts, for example which of two Gmail accounts to use. It counts for that message, and the account's rules stay as they are.
+- When reading is set to **Ask first**, the question now names the mail, conversation or file it is about, with sender and date, if the agent found it earlier in the same chat. Before, it showed only an ID. Works for Gmail, Outlook, Drive, Docs, Sheets, Slides and OneDrive.
 
 ### Changed
 

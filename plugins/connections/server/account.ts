@@ -39,6 +39,7 @@ import { callThrough } from "./calls.ts";
 import { changeCard } from "./change-card.ts";
 import { Earlier } from "./earlier.ts";
 import { ServiceError, SignInGone, Unauthorized } from "./failures.ts";
+import { Known } from "./known.ts";
 import { Log } from "./log.ts";
 import type { AddedCredential } from "./oauth.ts";
 import { OpenCalls } from "./open-calls.ts";
@@ -104,6 +105,7 @@ export function serveAccounts(host: FacetHost): void {
 			place === PERSONAL ? tools : tools.filter(({ group }) => group !== "send");
 		const addedCalls = new AddedCalls();
 		const openCalls = new OpenCalls();
+		const names = new Known();
 		/** The cards of changes a person is being asked about. */
 		const shownCards = new Map<CallId, Card>();
 		const statuses = self.writable<{ readonly [account: AccountId]: Status }>({});
@@ -522,6 +524,7 @@ export function serveAccounts(host: FacetHost): void {
 							const tool = statusOf(account)?.tools.find((one) => one.name === name);
 							return row.added && tool ? cardOf(row.added, packOf(row), tool, args) : undefined;
 						},
+						about: (call) => names.of({ session: by.session, account }, call),
 						drop: (line) => addedCalls.drop(line),
 					},
 					by,
@@ -532,6 +535,7 @@ export function serveAccounts(host: FacetHost): void {
 				if (round.kind === "ask" || round.kind === "input") {
 					if (owner !== "" && live) openCalls.watch(round.line, by.session as SessionId, owner, live);
 				} else if (call.line) openCalls.over(call.line);
+				if (round.kind === "complete") names.learn({ session: by.session, account }, call, round.result);
 				const view =
 					round.kind === "complete" && row.added
 						? viewOf(row.added, packOf(row), call.tool, round.result)

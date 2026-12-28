@@ -26,6 +26,7 @@ import {
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { AttemptId, flowOf } from "@earendil-works/pi-roam/v1/auth";
+import { About } from "./about.ts";
 import { AccountId, CallId, Line, Who } from "./activity.ts";
 import { Added, Found, Offer, PackService } from "./added.ts";
 import { Suggestion, SuggestionRound, WrittenConnector } from "./connector.ts";
@@ -112,7 +113,7 @@ export type ServiceRound = Static<typeof ServiceRound>;
 export const CallRound = union([
 	obj({ kind: lit("complete"), result: map(unknown()), view: opt(View) }),
 	obj({ ...INPUT, line: CallId }),
-	obj({ kind: lit("ask"), line: CallId, mail: opt(Mail), card: opt(Card) }),
+	obj({ kind: lit("ask"), line: CallId, mail: opt(Mail), card: opt(Card), about: opt(About) }),
 	obj({
 		kind: lit("refused"),
 		why: oneOf("rule", "declined", "unanswered", "others", "account", "changed"),

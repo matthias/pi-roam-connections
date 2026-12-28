@@ -13,6 +13,7 @@ import {
 	str,
 	unknown,
 } from "@earendil-works/pi-roam/v1";
+import { About } from "./about.ts";
 import { AccountId, CallId } from "./activity.ts";
 import { Mail } from "./mail.ts";
 import { Card } from "./pack.ts";
@@ -82,6 +83,8 @@ const CALL = {
 	mail: opt(Mail),
 	/** How the call was shown, as the server made it. Without it the call is shown under its own names. */
 	card: opt(Card),
+	/** Which mail or file it is about, as the server named it. */
+	about: opt(About),
 };
 const ConsentInput = obj({ ...CALL, ...SHOWN });
 export type ConsentInput = Static<typeof ConsentInput>;
@@ -91,7 +94,7 @@ export type ConsentAnswer = Static<typeof ConsentAnswer>;
 
 /** The same people answer it: with a yes to one call, or a decline. */
 export const ConsentRequest = connectionsPlugin.request("consent", {
-	version: 8,
+	version: 9,
 	migrate: OLDER,
 	input: ConsentInput,
 	answer: ConsentAnswer,
@@ -102,8 +105,8 @@ export const ConsentRequest = connectionsPlugin.request("consent", {
 	title: "Connections",
 	describe: ({ account, service, title }) => `Your agent wants to use ${named(titleOf(service, title), account)}`,
 	waiting: "Waiting for an answer",
-	validateAnswer: ({ account, arguments: args, card, line, mail, service, tool }, { yes }) => {
-		const shown = { ...(mail ? { mail } : {}), ...(card ? { card } : {}) };
+	validateAnswer: ({ about, account, arguments: args, card, line, mail, service, tool }, { yes }) => {
+		const shown = { ...(mail ? { mail } : {}), ...(card ? { card } : {}), ...(about ? { about } : {}) };
 		const more = { ...(account === undefined ? {} : { account }), ...shown };
 		if (same(yes) !== same({ service, tool, arguments: args, line, ...more }))
 			throw invalid("args", "connections: this answer belongs to another call");

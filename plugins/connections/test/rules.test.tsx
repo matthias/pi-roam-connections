@@ -87,6 +87,27 @@ it("shows the whole call and its account as plain text, and says yes to exactly 
 	assert.equal(document.querySelector('img[src*="tracker.example"]'), null);
 });
 
+it("names the conversation a read is about, and says so when only its ID is known", async () => {
+	const page = await componentPage({ as: "editor" });
+	const about = { what: "thread", title: "Our offer", from: "maria@example.com", date: "2026-12-01" };
+	const input = { service: "gmail", tool: "get_thread", arguments: { threadId: "t1" }, line: "l1", about };
+	const given: unknown[] = [];
+	const shown = (one: object) => {
+		const props = { input: one, canAnswer: true, answer: async (value: unknown) => void given.push(value) };
+		page.render(<ConsentForm {...(props as unknown as Parameters<typeof ConsentForm>[0])} />);
+	};
+	shown(input);
+	await page.screen.findByText("Our offer");
+	page.screen.getByText("maria@example.com");
+	page.screen.getByText("December 1, 2026");
+	await page.user.click(page.screen.getByRole("button", { name: "Allow once" }));
+	await waitFor(() => assert.deepEqual(given, [{ yes: input }]));
+	const { about: _about, ...unknown } = input;
+	shown(unknown);
+	await page.screen.findByText("Pi only has the ID here, not what it is called.");
+	assert.equal(page.screen.queryByText("Our offer"), null);
+});
+
 it("shows a mail whole, and sends exactly that", async () => {
 	const page = await componentPage({ as: "editor" });
 	const text = `Dear all,\n${"A line of it.\n".repeat(60)}The very end`;
