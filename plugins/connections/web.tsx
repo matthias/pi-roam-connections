@@ -4,11 +4,12 @@ import { preferenceSection } from "@earendil-works/pi-roam/v1/web/preferences";
 import { composerPart, entryRenderer } from "@earendil-works/pi-roam/v1/web/transcript";
 import { ConnectorRequest } from "./connector.ts";
 import { ConnectionsKind, PersonalKind } from "./contract.ts";
-import { ConnectorNote, PrivateNote, ResultNote, UnclearNote, WithheldNote } from "./entries.ts";
+import { ConnectionsNote, ConnectorNote, PrivateNote, ResultNote, UnclearNote, WithheldNote } from "./entries.ts";
 import { messages } from "./messages.ts";
 import { connectionsPlugin } from "./plugin.ts";
 import { ApprovalRequest, ConsentRequest } from "./requests.ts";
 import { CableIcon } from "./web/cable-icon.tsx";
+import { ConnectionsEntry } from "./web/chat-card.tsx";
 import { connectionCommands } from "./web/commands.tsx";
 import { ConsentDescription, ConsentForm } from "./web/consent-form.tsx";
 import { SECTION } from "./web/overview.tsx";
@@ -59,6 +60,7 @@ export default defineFacet((_host, self) => {
 		icon: CableIcon,
 		description: ConnectorDescription,
 	});
+	entryRenderer(self, ConnectionsNote, ConnectionsEntry);
 	entryRenderer(self, ConnectorNote, ConnectorEntry);
 	entryRenderer(self, WithheldNote, WithheldEntry);
 	entryRenderer(self, PrivateNote, PrivateEntry);

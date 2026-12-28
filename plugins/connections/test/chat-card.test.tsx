@@ -1,0 +1,68 @@
+// The card an agent shows in the chat: what is connected, and the way to connect what isn't.
+import assert from "node:assert/strict";
+import { it } from "node:test";
+import { BACKGROUND_CONTEXT } from "@earendil-works/pi-roam/v1";
+import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
+import { waitFor, within } from "@testing-library/dom";
+import { BEARER } from "../added.ts";
+import { Mine } from "../contract.ts";
+import type { ServiceId } from "../services.ts";
+import { ConnectionsEntry, meant } from "../web/chat-card.tsx";
+import { MyConnections } from "../web/settings.tsx";
+
+const modal = () => new URL(location.href).searchParams.get("modal");
+
+async function card(...services: string[]) {
+	const page = await componentPage({ as: "editor" });
+	await page.host.root(async (ctx) => {
+		const service = "added-diary" as ServiceId;
+		const url = "https://diary.invalid/mcp";
+		await (await ctx.get(Mine, {})).add(
+			{ service, title: "Diary", url, from: "", signIn: "none", header: BEARER },
+			ctx,
+		);
+	}, BACKGROUND_CONTEXT);
+	const props = { entry: { data: { services } } } as unknown as Parameters<typeof ConnectionsEntry>[0];
+	page.render(<ConnectionsEntry {...props} />);
+	return { page, shown: within(await page.screen.findByRole("region", { name: "Connections" })) };
+}
+
+it("shows what is connected, and the way to more", async () => {
+	const { page, shown } = await card();
+	assert.equal(shown.getAllByRole("listitem").length, 2);
+	await page.user.click(shown.getByRole("button", { name: "Open Diary" }));
+	await waitFor(() => assert.match(modal() ?? "", /connections\/service\/added-/));
+});
+
+it("connects the services it was asked for, each once", async () => {
+	const { page, shown } = await card("gmail", "Google Mail", "Gmail", "Figma", "diary");
+	for (const name of ["Connect Gmail", "Connect Figma", "Open Diary"]) shown.getByRole("button", { name });
+	assert.equal(shown.getAllByRole("listitem").length, 4);
+	await page.user.click(shown.getByRole("button", { name: "Connect Figma" }));
+	await waitFor(() => assert.match(modal() ?? "", /connections\/start\/figma$/));
+});
+
+it("goes on to where the service is connected", async () => {
+	const page = await componentPage({ as: "editor" });
+	const pieces: (readonly string[])[] = [];
+	const props = { piece: ["start", "gmail"], onPiece: (piece: readonly string[]) => void pieces.push(piece) };
+	page.render(<MyConnections {...(props as unknown as Parameters<typeof MyConnections>[0])} />);
+	await waitFor(() => assert.deepEqual(pieces.at(-1), ["connect", "gmail"]));
+});
+
+it("looks for a service it doesn't know, with the name as plain text", async () => {
+	const { page, shown } = await card("Trello <b>\u202e");
+	shown.getByText("Trello <b>⟨U+202E⟩");
+	await page.user.click(shown.getByRole("button", { name: "Search" }));
+	await waitFor(() => assert.match(modal() ?? "", /connections\/add\/Trello/));
+});
+
+it("knows which service is meant", () => {
+	const all = ["Outlook", "Outlook Calendar", "X", "Google Drive"].map((title) => ({ key: title, title }));
+	const named = (name: string) => meant(name, all)?.title;
+	assert.equal(named("outlook mail"), "Outlook");
+	assert.equal(named("Outlook-Calendar"), "Outlook Calendar");
+	assert.equal(named("x"), "X");
+	assert.equal(named("Xing"), undefined);
+	assert.equal(named(" "), undefined);
+});

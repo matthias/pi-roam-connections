@@ -48,7 +48,7 @@ This is an early version. Tell us what works and what doesn't: [open an issue](h
 
 ## Connect and find
 
-While nothing is connected, press **Connect Accounts & Services** under a new chat. Later, press Cmd+K and type a service or an address to see where it is connected, or choose **Connections**.
+While nothing is connected, press **Connect Accounts & Services** under a new chat. Later, press Cmd+K and type a service or an address to see where it is connected, or choose **Connections**. You can also ask your agent in a chat, such as "Connect GitHub": it shows a card with the button.
 
 ![Cmd+K in Pi with gmail typed: your own two Gmail accounts, marked Only for you, and one shared in Studio](https://raw.githubusercontent.com/matthias/pi-roam-connections/main/.github/readme/cmd-k.png)
 

@@ -175,6 +175,25 @@ describe("a personal account", () => {
 		assert.match(await told(own, ada), /does not exist/);
 	});
 
+	it("is shown on a card in the chat, which keeps the services' names alone", async () => {
+		await has(ada, "ada@example.com");
+		const code = 'return await tools.mcp__pi_connections__show_connections({ services: [" Figma ", "Figma", ""] });';
+		const session = await chat(ada, false, code);
+		await says(ada, session);
+		assert.match(await told(session, ada), /You can use here now: Gmail \(ada@example\.com\)/);
+		const cards = (await as(ada, async (ctx) => entriesOf(session, ctx))).filter(({ kind }) =>
+			/connections$/.test(kind),
+		);
+		assert.equal(cards.length, 1);
+		assert.match(JSON.stringify(cards), /"services":\["Figma"\]/);
+		assert.doesNotMatch(JSON.stringify(cards), /ada/);
+		// Where others can look in, the agent hears nothing of it.
+		await person(t, { name: "Viv", in: [place], role: "viewer" }, context);
+		const open = await chat(ada, true, "return await tools.mcp__pi_connections__show_connections({});");
+		await says(ada, open);
+		assert.match(await told(open, ada), /You can use here now: nothing/);
+	});
+
 	it("is refused whenever it isn't sure who is there", async () => {
 		const account = await has(ada, "ada@example.com");
 		const session = await chat(ada, false);

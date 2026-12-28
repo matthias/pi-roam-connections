@@ -2,6 +2,7 @@ import { defineFacet, withTicks } from "@earendil-works/pi-roam/v1";
 import { againAll, againWhen, thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import { Accounts, ConnectionsKind, PersonalKind } from "./contract.ts";
 import { Authors } from "./worker/authors.ts";
+import { showTool } from "./worker/show.ts";
 import { suggestTools } from "./worker/suggest.ts";
 import { privateTool, type Source, serviceTools, skillLines, skillTool } from "./worker/tools.ts";
 
@@ -39,6 +40,7 @@ export default defineFacet((_host, self) => {
 		const suggesting = held.find(({ use }) => use.suggests.value);
 		return {
 			tools: [
+				showTool(() => held.flatMap(({ use }) => use.connections.value)),
 				...(shut ? [privateTool()] : []),
 				...(suggesting ? suggestTools(liveOf(suggesting.ref)) : []),
 				...skillTool(now),
