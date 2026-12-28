@@ -44,16 +44,22 @@ export type Opens =
 
 /** The service wants a sign-in, or another one. */
 export class Closed extends Error {}
+/** The sign-in is good, but not for this: what the service says is missing. */
+export class NotGranted extends Closed {}
 /** What the service says of the tool isn't what the rule and the person's yes were for. */
 export class ToolChanged extends Error {}
 
-const authOf = (url: string, { app, store }: Extract<Opens, { store: unknown }>) =>
+const authOf = (
+	url: string,
+	{ app, store }: Extract<Opens, { store: unknown }>,
+	onChallenge: (challenge: { readonly error?: string; readonly scope?: string }) => void = () => {},
+) =>
 	createMcpAuthProvider({
 		serverUrl: url,
 		store,
 		...PI_CLIENT,
 		settings: () => settingsOf(app),
-		onChallenge: () => {},
+		onChallenge,
 		fetch: publicFetch,
 	});
 
@@ -69,6 +75,7 @@ async function connected<T>(
 		connectTimeoutMs: 30_000,
 		capabilities: { elicitation: { form: {} } },
 	});
+	let wanted: string | undefined;
 	const transport = new StreamableHttpTransport({
 		url,
 		fetch: publicFetch,
@@ -76,7 +83,9 @@ async function connected<T>(
 		...(opens && "key" in opens ? { headers: { [header.name]: `${header.before}${opens.key}` } } : {}),
 		...(opens && "store" in opens
 			? {
-					authProvider: authOf(url, opens),
+					authProvider: authOf(url, opens, ({ error, scope }) => {
+						if (error === "insufficient_scope") wanted = scope ?? "";
+					}),
 				}
 			: {}),
 	});
@@ -84,6 +93,12 @@ async function connected<T>(
 		await client.connect(transport);
 		return await work(client);
 	} catch (error) {
+		if (wanted !== undefined && error instanceof McpOAuthAuthorizationRequiredError && opens && "store" in opens) {
+			// The service names what it has allowed too.
+			const has = new Set((await opens.store.load())?.tokens?.scope?.split(" "));
+			const missing = wanted.split(/\s+/).filter((scope) => /^[\w.:/-]{1,100}$/.test(scope) && !has.has(scope));
+			throw new NotGranted(missing.slice(0, 10).join(", "));
+		}
 		throw error instanceof McpAuthRequiredError || error instanceof McpOAuthAuthorizationRequiredError
 			? new Closed()
 			: error;

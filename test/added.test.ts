@@ -521,6 +521,20 @@ describe("added, on a real server", () => {
 		assert.equal(web.refreshes, 1);
 	});
 
+	it("says which permission a call lacks, and keeps the account for the rest", async () => {
+		const added = await look(SIGN);
+		const { service } = added;
+		assert.equal(await signIn(added, "page"), undefined);
+		await statusIs(service, "connected");
+		await setRule(service, ["find"], "allow");
+		const find = { service, tool: "find", arguments: {} };
+		web.lacks = { find: "notes.read" };
+		await assert.rejects(call(find), /lacks a permission: notes\.read\. Tell the person/);
+		await statusIs(service, "connected");
+		web.lacks = {};
+		assert.equal((await call(find)).kind, "complete");
+	});
+
 	const names = (mine = false) =>
 		as(owner, async (ctx) => {
 			const held = mine ? await ctx.get(Mine, {}) : await edit(ctx);

@@ -60,6 +60,8 @@ export class FakeWeb {
 	/** The client ID of the app that is registered at own.example.com. */
 	app = "my-app";
 	registered: Json[] = [];
+	/** The permission a tool at the service with a sign-in is refused for, by the tool's name. */
+	lacks: { [tool: string]: string } = {};
 	#count = 0;
 	#waiting = new Map<unknown, (result: Json) => void>();
 	#server = http.createServer((request, response) => {
@@ -195,8 +197,14 @@ export class FakeWeb {
 				if (pathname.startsWith("/.well-known/oauth-protected-resource"))
 					return json({ resource: `https://${host}/mcp`, authorization_servers: [auth] });
 				if (pathname !== "/mcp") return json({}, 404);
-				if (this.access.has(bearer)) return this.#mcp(body, response, json);
 				const where = `https://${host}/.well-known/oauth-protected-resource/mcp`;
+				if (this.access.has(bearer)) {
+					const { method, params } = (body ? JSON.parse(body) : {}) as { method?: string; params?: Json };
+					const scope = method === "tools/call" ? this.lacks[String(params?.name)] : undefined;
+					if (scope === undefined) return this.#mcp(body, response, json);
+					const challenge = `Bearer error="insufficient_scope", scope="${scope}", resource_metadata="${where}"`;
+					return json({}, 403, { "www-authenticate": challenge });
+				}
 				return json({}, 401, { "www-authenticate": `Bearer resource_metadata="${where}"` });
 			}
 			case "own-auth.example.com":
