@@ -11,6 +11,10 @@
 - Figma: agents read files, comments and versions, make pictures of frames, and write comments after you said yes. They can't change a design.
 - Agents can suggest a connector for a service that isn't there yet. An admin switches that on under **Connections**; it is off at first. You see the server, everything the connector can do and what agents will read, and choose **Add for me** or **Don't add**. It is yours alone and only reads until you switch on more. Every change asks you again.
 
+### Changed
+
+- Pi's store for keys and sign-ins is now called Vault here too, as in Pi's own settings.
+
 ### Fixed
 
 - A connector pack from another plugin can no longer take the place of one that comes with Connections.

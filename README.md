@@ -147,7 +147,7 @@ Google lets Pi in only with a key you make yourself, in a file. You need one per
 2. Press **Download JSON** before you close Google's window. The file's name starts with `client_secret`.
 3. Drop the file into Pi and go on to Google's sign-in.
 
-Pi keeps the key with the account, in its Secrets. When you disconnect the last service of that Google account, the key goes too.
+Pi keeps the key with the account, in its Vault. When you disconnect the last service of that Google account, the key goes too.
 
 A company with a Google Cloud project of its own can use **one key for all accounts** instead: turn on the services there, create a client of the type **Desktop app**, and give Pi its file. Such a project can admit your company's addresses only, so Pi still asks a @gmail.com address for its own key, unless you choose otherwise there. In a company's Google Workspace, an admin may have to allow a personal key.
 
@@ -216,7 +216,7 @@ Press **Add a service** and search, or give the address of an MCP server. Pi loo
 
 - The search goes to [integrations.sh](https://integrations.sh), a public directory. Pi asks it only while someone searches or looks at a result, keeps no copy, and doesn't check its entries.
 - Pi connects over https to public addresses only. It refuses private networks, also when a public name points there, and redirects to another host.
-- Sign-in: none, on the service's own page where Pi can register itself or with an app you registered there, or with a key. Keys and sign-ins are kept in Pi's Secrets and go to that server alone.
+- Sign-in: none, on the service's own page where Pi can register itself or with an app you registered there, or with a key. Keys and sign-ins are kept in Pi's Vault and go to that server alone.
 - An added service doesn't tell Pi whose account it is. When it is connected already, Pi asks whether to renew that account or to add another one.
 - Logos come with the plugin, so nobody learns which services you use. A service gets one by its server's domain, never by its name alone; one without a logo here shows its first letter. The logos and names belong to their owners.
 - For an app of your own, the page shows the return address to enter at the service, always `http://127.0.0.1:21847/callback`. The browser comes back to it on the computer Pi runs on. If your browser is on another one, that page doesn't load; paste its address into Pi instead.
