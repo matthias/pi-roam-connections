@@ -247,6 +247,34 @@ async function document(urls: readonly string[], signal: AbortSignal): Promise<R
 	return undefined;
 }
 
+/** The sign-in server's own page about itself. */
+const aboutSignIn = (at: URL, signal: AbortSignal) =>
+	document(
+		[
+			...near(at, "oauth-authorization-server"),
+			...near(at, "openid-configuration"),
+			`${at.href.replace(/\/$/, "")}/.well-known/openid-configuration`,
+		],
+		signal,
+	);
+/** Where people sign in for `url`, as it says itself. */
+const namedIn = (resource: Record<string, unknown> | undefined): URL | null =>
+	Array.isArray(resource?.authorization_servers) ? URL.parse(String(resource.authorization_servers[0])) : null;
+
+/** Those of `scopes` the service still has: asking for one it dropped would end the sign-in before it starts. */
+export async function offeredOf(
+	url: string,
+	scopes: readonly string[],
+	signal: AbortSignal,
+): Promise<readonly string[] | undefined> {
+	const at = new URL(url);
+	const named = namedIn(await document(near(at, "oauth-protected-resource"), signal));
+	const has = (await aboutSignIn(named ?? new URL(at.origin), signal))?.scopes_supported;
+	if (!Array.isArray(has)) return scopes;
+	const offered = scopes.filter((scope) => has.includes(scope));
+	return offered.length > 0 ? offered : undefined;
+}
+
 /** Whether Pi can sign in there by itself: `oauth`, only with an app of one's own, or not this way at all. `ownApp`: it doesn't say where. */
 async function signInAt(
 	url: URL,
@@ -258,18 +286,8 @@ async function signInAt(
 		[...(said?.resourceMetadataUrl ? [said.resourceMetadataUrl.href] : []), ...near(url, "oauth-protected-resource")],
 		signal,
 	);
-	const named = Array.isArray(resource?.authorization_servers)
-		? URL.parse(String(resource.authorization_servers[0]))
-		: null;
-	const at = named ?? new URL(url.origin);
-	const server = await document(
-		[
-			...near(at, "oauth-authorization-server"),
-			...near(at, "openid-configuration"),
-			`${at.href.replace(/\/$/, "")}/.well-known/openid-configuration`,
-		],
-		signal,
-	);
+	const named = namedIn(resource);
+	const server = await aboutSignIn(named ?? new URL(url.origin), signal);
 	if (typeof server?.authorization_endpoint !== "string") return named ? "ownApp" : undefined;
 	return typeof server.registration_endpoint === "string" || server.client_id_metadata_document_supported === true
 		? "oauth"

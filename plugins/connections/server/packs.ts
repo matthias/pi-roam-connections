@@ -64,6 +64,8 @@ const Ours = obj({
 	prompts: opt(arr(Words, { max: 5 })),
 	/** What a person should know before they connect it, such as what it costs. */
 	notes: opt(arr(Words, { max: 4 })),
+	/** For an MCP server where Pi registers itself: what to ask for, instead of what the server names. */
+	scopes: opt(arr(str({ min: 1, max: 200 }), { min: 1, max: 30 })),
 	/** For a service that only lets in apps a person registers there: how that goes, and what Pi asks for with it. */
 	app: opt(
 		obj({
@@ -163,6 +165,8 @@ export interface Pack {
 	readonly skills: readonly Skill[];
 	/** An agent wrote it (`written.ts`): the mark of its files. */
 	readonly written?: string;
+	/** What to ask for where Pi registers itself. */
+	readonly scopes?: readonly string[];
 }
 
 /** What is wrong with a pack. */
@@ -221,6 +225,7 @@ export function readPack(files: PackFiles): Pack {
 		links = [],
 		notes = [],
 		prompts = [],
+		scopes,
 		service,
 		title = name,
 	} = checked(extensions[EXTENSION], `plugin.json: ${EXTENSION}`, Ours);
@@ -254,6 +259,8 @@ export function readPack(files: PackFiles): Pack {
 			no("plugin.json: the app names where one signs in when there is no MCP server that does");
 		if (rest?.server.key) no("actions.json: a service has either a key or an app");
 	}
+	if (scopes && (app || key || mcp === "")) no("plugin.json: scopes are for an MCP server where Pi registers itself");
+	if (scopes?.some((scope) => /\s/.test(scope))) no("plugin.json: each of the scopes stands alone");
 	if (key) {
 		if (!isPublic(key.console)) no("plugin.json: the key's page is a public https address");
 		if (app) no("plugin.json: a service has either a key or an app");
@@ -284,6 +291,7 @@ export function readPack(files: PackFiles): Pack {
 		...(rest ? { rest } : {}),
 		...(app ? { app } : {}),
 		...(key ? { key } : {}),
+		...(scopes ? { scopes } : {}),
 	};
 }
 
@@ -305,12 +313,12 @@ export const packFor = (
 export const packForBuiltIn = (packs: ReadonlyMap<string, Pack>, service: BuiltInId): Pack | undefined =>
 	packs.get(builtInKey(service)) ?? packFor(packs, SERVICES[service]);
 
-/** The services a pack brings: by its actions alone, or by saying how one gets an app or a key there. */
+/** The services a pack brings: by its actions alone, or by saying how one gets in there. */
 export const servicesOf = (packs: ReadonlyMap<string, Pack>): PackService[] =>
 	[...packs]
 		.filter(
-			([at, { app, key, mcp, name, written }]) =>
-				at === named(name) || ((app ?? key ?? written) !== undefined && at === hostOf(mcp)),
+			([at, { app, key, mcp, name, scopes, written }]) =>
+				at === named(name) || ((app ?? key ?? scopes ?? written) !== undefined && at === hostOf(mcp)),
 		)
 		.map(([, { app, key, line, mcp, name, notes, rest, title, written }]) => ({
 			pack: name,

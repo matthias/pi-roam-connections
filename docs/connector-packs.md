@@ -49,6 +49,7 @@ Any other file makes Pi refuse the pack. `plugin.json` and `mcp.json` follow the
 - `prompts`: up to 5, shown on the service's page. Real work a person would hand over, not something done with a click.
 
 - `notes`: up to 4 lines a person should read before they connect, such as what the service costs.
+- `scopes`: for an MCP server where Pi registers itself, what Pi asks for when a person signs in, instead of what the server names (optional). Those the service no longer has are left out. The service then shows among those to add. Not together with `app` or `key`.
 - `app`: for a service that only lets in apps a person registers there (optional).
 
 ```json

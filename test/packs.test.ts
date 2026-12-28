@@ -24,6 +24,7 @@ import {
 import { type ConnectionsId, ConnectionsKind, type ServiceTool } from "../plugins/connections/contract.ts";
 import { type Card, type View, visible } from "../plugins/connections/pack.ts";
 import { PACKS } from "../plugins/connections/packs/files.ts";
+import { decideTool, type ToolRules } from "../plugins/connections/rules.ts";
 import {
 	byHost,
 	cardOf,
@@ -128,6 +129,7 @@ describe("a pack", () => {
 		assert.deepEqual(
 			[...packs].map(([host, { name }]) => [host, name]),
 			[
+				["mcp.cloudflare.com", "cloudflare"],
 				["service entra", "entra"],
 				["api.figma.com", "figma"],
 				["pack figma", "figma"],
@@ -260,6 +262,50 @@ describe("the view of a result", () => {
 		assert.equal(viewOf(asked, notion, "notion-search", text({ hits: results })), undefined);
 		assert.equal(viewOf(asked, notion, "notion-search", { content: [{ type: "text", text: "words" }] }), undefined);
 		assert.equal(viewOf(asked, notion, "notion-search", text({ results: [] }))!.count, 0);
+	});
+});
+
+describe("Cloudflare", () => {
+	const cloudflare = PACKS.map(readPack).find(({ name }) => name === "cloudflare")!;
+	const at = { title: "Cloudflare", url: "https://mcp.cloudflare.com/mcp" };
+
+	it("never lets code run without a question, also if Cloudflare called it read-only one day", () => {
+		const [run, docs] = under(cloudflare, [service("execute"), service("docs")]);
+		assert.equal(run!.reads, false);
+		assert.equal(docs!.reads, true);
+		for (const rule of [undefined, "ask", "allow"] as const) {
+			const rules: ToolRules = rule ? { c: { execute: { rule, mark: run!.mark } } } : {};
+			assert.equal(decideTool(rules, "c", run!).rule, "ask");
+		}
+		assert.equal(decideTool({}, "c", docs!).rule, "ask", "and everything else asks at first");
+	});
+
+	it("asks for reading alone, and for no code, contents, logs or secrets", () => {
+		const scopes = cloudflare.scopes!;
+		assert.ok(scopes.length > 3);
+		for (const scope of scopes) assert.match(scope, /^(offline_access|.*[:.](read|metadata_read))$/);
+		for (const store of ["workers-scripts", "pages", "d1", "workers-r2", "workers-kv-storage"])
+			assert.deepEqual(
+				scopes.filter((scope) => scope.startsWith(`${store}.`)),
+				[`${store}.metadata_read`],
+			);
+		assert.doesNotMatch(scopes.join(), /log|tail|secret|observability|billing/);
+	});
+
+	it("names the code and what it can do, and hides no field it doesn't know", () => {
+		const args = { code: "async () => 1", account_id: "a", later: "x" };
+		const card = cardOf(at, cloudflare, service("execute"), args);
+		assert.match(card.heading.en, /Run code on your Cloudflare account/);
+		assert.deepEqual(
+			card.fields.map(({ as, path }) => [path, as]),
+			[
+				["account_id", undefined],
+				["code", "code"],
+			],
+		);
+		assert.match(card.facts![0]!.en, /change or delete anything/);
+		assert.equal(card.facts![1]!.en, "13 characters");
+		for (const words of [card.heading, ...card.facts!]) assert.ok(words.de);
 	});
 });
 

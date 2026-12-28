@@ -35,9 +35,10 @@ it("shows what is connected, and the way to more", async () => {
 });
 
 it("connects the services it was asked for, each once", async () => {
-	const { page, shown } = await card("gmail", "Google Mail", "Gmail", "Figma", "diary");
-	for (const name of ["Connect Gmail", "Connect Figma", "Open Diary"]) shown.getByRole("button", { name });
-	assert.equal(shown.getAllByRole("listitem").length, 4);
+	const { page, shown } = await card("gmail", "Google Mail", "Gmail", "Figma", "Cloudflare", "diary");
+	for (const name of ["Connect Gmail", "Connect Figma", "Connect Cloudflare", "Open Diary"])
+		shown.getByRole("button", { name });
+	assert.equal(shown.getAllByRole("listitem").length, 5);
 	await page.user.click(shown.getByRole("button", { name: "Connect Figma" }));
 	await waitFor(() => assert.match(modal() ?? "", /connections\/start\/figma$/));
 });

@@ -62,6 +62,8 @@ export class FakeWeb {
 	registered: Json[] = [];
 	/** The permission a tool at the service with a sign-in is refused for, by the tool's name. */
 	lacks: { [tool: string]: string } = {};
+	/** What Cloudflare lets apps ask for. */
+	scopes: string[] = [];
 	#count = 0;
 	#waiting = new Map<unknown, (result: Json) => void>();
 	#server = http.createServer((request, response) => {
@@ -145,6 +147,32 @@ export class FakeWeb {
 				if (this.access.has(bearer)) return this.#mcp(body, response, json);
 				const where = "https://api.x.com/.well-known/oauth-protected-resource/mcp";
 				return json({}, 401, { "www-authenticate": `Bearer resource_metadata="${where}"` });
+			}
+			case "mcp.cloudflare.com": {
+				if (pathname === "/.well-known/oauth-protected-resource/mcp")
+					return json({
+						resource: `https://${host}/mcp`,
+						authorization_servers: [`https://${host}`],
+						scopes_supported: ["user:read", "account:read"],
+					});
+				if (pathname === "/.well-known/oauth-authorization-server")
+					return json({
+						issuer: `https://${host}`,
+						authorization_endpoint: `https://${host}/authorize`,
+						token_endpoint: `https://${host}/token`,
+						registration_endpoint: `https://${host}/register`,
+						scopes_supported: this.scopes,
+						response_types_supported: ["code"],
+						code_challenge_methods_supported: ["S256"],
+						token_endpoint_auth_methods_supported: ["none"],
+					});
+				if (pathname === "/register") return json({ ...(JSON.parse(body) as Json), client_id: "client-1" }, 201);
+				if (pathname === "/token") return this.#token(new URLSearchParams(body), json);
+				if (pathname !== "/mcp") return json({}, 404);
+				const where = `resource_metadata="https://${host}/.well-known/oauth-protected-resource/mcp"`;
+				if (!this.access.has(bearer))
+					return json({}, 401, { "www-authenticate": `Bearer ${where}, scope="user:read account:read"` });
+				return this.#mcp(body, response, json);
 			}
 			case "api.githubcopilot.com": {
 				if (pathname.startsWith("/.well-known/oauth-protected-resource"))

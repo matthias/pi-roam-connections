@@ -66,6 +66,7 @@ This is an early version. Tell us what works and what doesn't: [open an issue](h
 | <img src=".github/readme/logos/notion.svg" width="36" height="36" alt="Notion logo"> | **Notion** | Search, read, write and change pages | Asks first |
 | <img src=".github/readme/logos/github.svg" width="36" height="36" alt="GitHub logo"> | **GitHub** | Read code, issues and pull requests, write issues, comments, files and pull requests, merge | Asks first |
 | <img src=".github/readme/logos/gitlab.svg" width="36" height="36" alt="GitLab logo"> | **GitLab** | Read projects, issues, merge requests and pipelines, write and change them | Asks first |
+| <img src=".github/readme/logos/cloudflare.svg" width="36" height="36" alt="Cloudflare logo"> | **Cloudflare** | Look at domains, DNS, Workers, Pages and storage, and change them if you allow that at Cloudflare | Asks first, each time for code |
 | <img src=".github/readme/logos/figma.svg" width="36" height="36" alt="Figma logo"> | **Figma** | Read files, comments and versions, make pictures of frames, write comments | Asks first |
 | <img src=".github/readme/logos/gsales.svg" width="36" height="36" alt=""> | **gSales** | Read customers, offers, invoices, contracts and articles | Asks first |
 | <img src=".github/readme/logos/x.svg" width="36" height="36" alt="X logo"> | **X** | Search and read posts, publish a post | Reading asks first, posting off |
@@ -246,6 +247,13 @@ A pack makes a service better to work with. It gives the approval card its words
 - GitHub: the key works for one owner, you or one organization, and the repositories you choose. For another owner, add a second account. Agents can't delete files or repositories.
 - GitLab: gitlab.com. An owner of your group may have to allow MCP access there. Agents can't delete pipelines. A GitLab server of your own can be added by its address, `https://…/api/v4/mcp`, without the pack's words and skills.
 - Figma: Pi can't change a design. Figma's MCP server only lets in apps on its own list, so Pi uses Figma's REST API. With a View or Collab seat Figma allows up to 20 reads of file contents a month. Its keys last 90 days at most.
+
+**Cloudflare** goes through [its own MCP server](https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/). Agents work there by running code.
+
+- You see all of the code before each run and say yes or no. This can't be set to **Allow**.
+- Pi asks for reading only: domains, DNS records, statistics, and the names and settings of Workers, Pages and storage. Not the code, the contents of databases or the files.
+- What counts is what you choose on Cloudflare's page. With **Full access**, agents could change or delete live sites once you say yes.
+- **Disconnect** deletes the sign-in from Pi. To take the access back at Cloudflare too, remove Pi from the authorized apps in your Cloudflare profile.
 
 Packs are data, without scripts or HTML. They can make rules stricter, never looser, and can't hide a field. How to write one: [docs/connector-packs.md](docs/connector-packs.md).
 

@@ -16,6 +16,7 @@ export interface Connectable {
 export const CONNECTABLE: readonly Connectable[] = [
 	...SERVICE_IDS.map((service) => ({ name: SERVICES[service].title, key: service, service })),
 	...FEATURED.map(({ name, url }) => ({ name, key: name, url })),
+	{ name: "Cloudflare", key: "cloudflare", url: "https://mcp.cloudflare.com/mcp" },
 	{ name: "GitHub", key: "github", url: "https://api.githubcopilot.com/mcp/" },
 	{ name: "Figma", key: "figma", pack: "figma" },
 	{ name: "X", key: "x", url: "https://api.x.com/mcp?read_only=true", pack: "x" },
