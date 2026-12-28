@@ -7,6 +7,7 @@ import { type Client, type OwnApp, readClient, readOwnApp } from "../client.ts";
 import { CONNECT_FLOW, type SignInMethod } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { type BuiltInId, builtIn, type ProviderId, SERVICES, type ServiceId } from "../services.ts";
+import type { PlaceId } from "./book.ts";
 import { SignInProblem } from "./come-back.ts";
 import type { KnownClient } from "./manage.ts";
 import { type AddedCredential, type OfApp, signInAtService } from "./oauth.ts";
@@ -75,6 +76,9 @@ async function signInAdded(
 export interface Wanted {
 	readonly service: ServiceId;
 	readonly person: PersonId;
+	/** Where the account belongs, and whose it is alone. */
+	readonly place: PlaceId;
+	readonly owner: PersonId | "";
 	/** The account to sign in to again; none: a new one. */
 	readonly account?: AccountId;
 	/** The service of a new account, when it isn't built in. */
@@ -107,7 +111,11 @@ export const connectSignIn = (
 	sendsAt: (account: AccountId, service: BuiltInId, ctx: Ctx<PiRoamPrincipal>) => Promise<boolean>,
 	addedOf: (account: AccountId, ctx: Ctx<PiRoamPrincipal>) => Promise<Added | undefined>,
 	appOf: (account: AccountId, ctx: Ctx<PiRoamPrincipal>) => Promise<OfApp | undefined>,
-	packOf: (added: Added) => Pack | undefined,
+	packOf: (
+		added: Added,
+		wanted: Pick<Wanted, "owner" | "place">,
+		ctx: Ctx<PiRoamPrincipal>,
+	) => Promise<Pack | undefined>,
 ): CredentialFlow => ({
 	flow: CONNECT_FLOW,
 	failures: "own",
@@ -129,7 +137,7 @@ export const connectSignIn = (
 			const before = wanted.account ? await appOf(wanted.account, ctx) : undefined;
 			const kept = method === "client" ? undefined : before?.app;
 			const sending = method === "send" || before?.sends === true;
-			return done(await signInAdded(added, { kept, pack: packOf(added), sending }, interaction));
+			return done(await signInAdded(added, { kept, pack: await packOf(added, wanted, ctx), sending }, interaction));
 		}
 		const { provider } = SERVICES[service];
 		const known = method === "client" ? undefined : await clientOf(provider, wanted, ctx);

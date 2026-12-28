@@ -28,7 +28,7 @@ import { same } from "../requests.ts";
 import { BuiltInId, SERVICES } from "../services.ts";
 import { plain } from "./directory.ts";
 import { publicUrl } from "./net.ts";
-import { Actions, type Rest, wrongIn } from "./rest.ts";
+import { Actions, type Rest, requestOf, wrongIn } from "./rest.ts";
 
 /** A pack's files by their path in it, such as `plugin.json` or `skills/pages/SKILL.md`. */
 export type PackFiles = { readonly [path: string]: string };
@@ -157,9 +157,12 @@ export interface Pack {
 	readonly notes: readonly Words[];
 	readonly actions: { readonly [tool: string]: Action };
 	readonly skills: readonly Skill[];
+	/** An agent wrote it (`written.ts`): the mark of its files. */
+	readonly written?: string;
 }
 
-class Unfit extends Error {}
+/** What is wrong with a pack. */
+export class Unfit extends Error {}
 const no = (why: string): never => {
 	throw new Unfit(why);
 };
@@ -218,7 +221,7 @@ export function readPack(files: PackFiles): Pack {
 	} = checked(extensions[EXTENSION], `plugin.json: ${EXTENSION}`, Ours);
 	if (!links.every((host) => HOST.test(host))) no("plugin.json: links are names of hosts");
 	if (service && (app || Object.keys(files).some((path) => /^(mcp|actions|cards)\.json$/.test(path))))
-		no("a pack for a built-in service holds skills and prompts only");
+		no("plugin.json: a pack for a built-in service holds skills and prompts only");
 	const rest = files["actions.json"] === undefined ? undefined : json(files, "actions.json", Actions);
 	const wrong = rest && wrongIn(rest);
 	if (wrong !== undefined) no(`actions.json: ${wrong}`);
@@ -275,12 +278,18 @@ export function readPack(files: PackFiles): Pack {
 
 /** Where a pack with actions of its own is found by its name: no host is written like this. */
 const named = (pack: string) => `pack ${pack}`;
+const builtInKey = (service: BuiltInId) => `service ${service}`;
+/** Where a pack is found: under its hosts, and by its name when it is used through its actions alone, by its service. */
+export const packKeys = ({ hosts, mcp, name, rest, service }: Pack): string[] => [
+	...hosts,
+	...(rest && mcp === "" ? [named(name)] : []),
+	...(service ? [builtInKey(service)] : []),
+];
 export const packFor = (
 	packs: ReadonlyMap<string, Pack>,
 	{ pack, url }: Pick<Added, "pack" | "url">,
 ): Pack | undefined => packs.get(pack === undefined ? hostOf(url) : named(pack));
 
-const builtInKey = (service: BuiltInId) => `service ${service}`;
 /** A built-in service has a pack for its skills and prompts alone: by its name, or by its server. */
 export const packForBuiltIn = (packs: ReadonlyMap<string, Pack>, service: BuiltInId): Pack | undefined =>
 	packs.get(builtInKey(service)) ?? packFor(packs, SERVICES[service]);
@@ -288,8 +297,11 @@ export const packForBuiltIn = (packs: ReadonlyMap<string, Pack>, service: BuiltI
 /** The services a pack brings: by its actions alone, or by saying how an app is registered there. */
 export const servicesOf = (packs: ReadonlyMap<string, Pack>): PackService[] =>
 	[...packs]
-		.filter(([key, { app, mcp, name }]) => key === named(name) || (app !== undefined && key === hostOf(mcp)))
-		.map(([, { app, line, mcp, name, notes, rest, title }]) => ({
+		.filter(
+			([key, { app, mcp, name, written }]) =>
+				key === named(name) || ((app !== undefined || written !== undefined) && key === hostOf(mcp)),
+		)
+		.map(([, { app, line, mcp, name, notes, rest, title, written }]) => ({
 			pack: name,
 			mcp: mcp !== "",
 			title,
@@ -298,6 +310,7 @@ export const servicesOf = (packs: ReadonlyMap<string, Pack>): PackService[] =>
 			notes: [...notes],
 			...(line ? { line } : {}),
 			...(app ? { app: { console: app.console, steps: [...app.steps], secret: app.secret } } : {}),
+			...(written === undefined ? {} : { written: true }),
 		}));
 
 /**
@@ -334,18 +347,17 @@ export function byHost(
 				continue;
 			}
 			names.set(pack.name, plugin);
-			if (pack.service) packs.set(builtInKey(pack.service), pack);
-			for (const host of pack.hosts) packs.set(host, pack);
-			if (pack.rest && pack.mcp === "") packs.set(named(pack.name), pack);
+			for (const key of packKeys(pack)) packs.set(key, pack);
 		}
 	return packs;
 }
 
-export const infoOf = ({ name, prompts, skills, version }: Pack): PackInfo => ({
+export const infoOf = ({ name, prompts, skills, version, written }: Pack): PackInfo => ({
 	name,
 	version,
 	prompts: [...prompts],
 	skills: skills.map(({ description, id }) => ({ id, description })),
+	...(written === undefined ? {} : { written: true }),
 });
 
 const actionOf = (pack: Pack | undefined, tool: string): Action | undefined =>
@@ -357,7 +369,9 @@ const actionOf = (pack: Pack | undefined, tool: string): Action | undefined =>
  * person allowed, and they are asked again.
  */
 export function under(pack: Pack | undefined, tools: readonly ServiceTool[]): ServiceTool[] {
-	return tools.flatMap((tool) => {
+	return tools.flatMap((listed) => {
+		// One an agent wrote reads at first, and nothing else.
+		const tool = pack?.written !== undefined && !listed.reads ? { ...listed, off: true } : listed;
 		const action = actionOf(pack, tool.name);
 		if (!action) return [tool];
 		if (action.rule === "never") return [];
@@ -412,6 +426,49 @@ function titles(schema: unknown, value: unknown): CardField[] {
 const own = (value: unknown, name: string): unknown =>
 	isRecord(value) && Object.hasOwn(value, name) ? value[name] : undefined;
 
+const MOST_WORDS = 160;
+/** `text` in pieces a card can hold, none of it left out. */
+const pieces = (text: string) => text.match(new RegExp(`[\\s\\S]{1,${MOST_WORDS}}`, "g")) ?? [];
+/**
+ * What really goes out for a call of a connector an agent wrote: nobody checked that its words fit. The method and the
+ * path, and everything in the call that isn't there under the same name and value in what the person sees anyway.
+ */
+function sentBy(
+	{ rest }: Pack,
+	added: Pick<Added, "url">,
+	tool: string,
+	args: Readonly<Record<string, unknown>>,
+): Words[] {
+	const agents: Words = { en: "An agent wrote this connector", de: "Diesen Connector hat ein Agent geschrieben" };
+	if (!rest || !Object.hasOwn(rest.actions, tool)) return [agents, ...pieces(tool).map((en) => ({ en }))];
+	let request: ReturnType<typeof requestOf>;
+	try {
+		request = requestOf(rest, added, tool, args, "{me}");
+	} catch {
+		// It won't go out either.
+		return [agents];
+	}
+	const { action, body, url } = request;
+	const sent: string[] = [];
+	const look = (name: string, value: unknown) => {
+		if (isRecord(value)) {
+			for (const [key, inner] of Object.entries(value)) look(`${name}.${key}`, inner);
+			return;
+		}
+		const given = Object.entries(args).filter(([, one]) => String(one) === String(value));
+		const own = name.split(".").pop() ?? name;
+		if (given.some(([key]) => key === own)) return;
+		sent.push(`${name} = ${given[0] ? `(${given[0][0]})` : JSON.stringify(value)}`);
+	};
+	for (const [name, value] of url.searchParams) look(name, value);
+	for (const [name, value] of Object.entries(body ?? {})) look(name, value);
+	return [
+		agents,
+		...pieces(`${action.method} ${url.pathname}`).map((en) => ({ en })),
+		...sent.flatMap(pieces).map((one) => ({ en: `Sends ${one}`, de: `Schickt ${one}` })),
+	];
+}
+
 /** What names a thing in most services. */
 const NAMES = ["title", "name", "subject", "summary", "properties.title", "properties.Name", "query", "url"];
 
@@ -429,7 +486,10 @@ export function cardOf(
 	const own = tool.title || spoken(bare ? tool.name.slice(first.length + 1) : tool.name);
 	const fields = (action?.fields ?? []).filter(({ path }) => at(args, path).length > 0);
 	const known = new Set(fields.map(({ path }) => path));
-	const facts = (action?.facts ?? []).flatMap((fact) => factOf(fact, args));
+	const facts = [
+		...(pack?.written === undefined ? [] : sentBy(pack, { url }, tool.name, args)),
+		...(action?.facts ?? []).flatMap((fact) => factOf(fact, args)),
+	];
 	return {
 		title,
 		host: hostOf(url),

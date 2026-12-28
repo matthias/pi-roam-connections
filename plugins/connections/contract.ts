@@ -28,6 +28,7 @@ import {
 import { AttemptId, flowOf } from "@earendil-works/pi-roam/v1/auth";
 import { AccountId, CallId, Line, Who } from "./activity.ts";
 import { Added, Found, Offer, PackService } from "./added.ts";
+import { Suggestion, SuggestionRound, WrittenConnector } from "./connector.ts";
 import { Mail } from "./mail.ts";
 import { messages } from "./messages.ts";
 import { Card, PackInfo, View } from "./pack.ts";
@@ -48,6 +49,8 @@ export const ServiceTool = obj({
 	reads: bool(),
 	/** What it does beyond reading, where a pack says so. */
 	group: opt(ToolGroup),
+	/** Off until a person switches it on. */
+	off: opt(bool()),
 	/** A mark of all the server and its pack say of the tool, `""` for a built-in service's. */
 	mark: str(),
 });
@@ -222,9 +225,13 @@ export const Accounts = connectionsPlugin.interface("accounts", {
 		connections: arr(Connection),
 		/** Someone who can open this chat has accounts of their own, shut out because they are not alone in it. */
 		shut: bool(),
+		/** Whether agents may suggest connectors here. */
+		suggests: bool(),
 	},
 	methods: {
 		call: method(CallArgs, CallRound),
+		/** Shows the person a connector an agent wrote, and adds it for them alone once they said yes. */
+		suggest: method(Suggestion, SuggestionRound),
 		/** The text of a skill from a connected service's pack. */
 		skill: method(obj({ id: str({ max: 200 }) }), str()),
 	},
@@ -233,7 +240,7 @@ export const Accounts = connectionsPlugin.interface("accounts", {
 		use: {
 			label: messages.message("tickUse"),
 			for: "agents",
-			gives: ["read", "shut", "call", "skill"],
+			gives: ["read", "shut", "suggests", "call", "skill", "suggest"],
 			atLeast: viewer,
 		},
 	},
@@ -286,7 +293,19 @@ export const PERSONAL_NAME = "Connections";
 export const PersonalKind = connectionsPlugin.thing("personal", {
 	implements: Accounts,
 	version: 1,
-	ticks: {},
+	state: {
+		/** Whether agents may suggest connectors on this Pi. */
+		suggesting: bool(),
+	},
+	methods: { setSuggesting: method(obj({ on: bool() }), nul()) },
+	ticks: {
+		manage: {
+			label: messages.message("tickManage"),
+			for: "people",
+			gives: ["suggesting", "setSuggesting"],
+			atLeast: admin,
+		},
+	},
 	seed: { name: PERSONAL_NAME, input: {} },
 });
 export type PersonalId = IdOf<typeof PersonalKind>;
@@ -307,6 +326,8 @@ export const Mine = connectionsPlugin.remote("mine", {
 		activity: arr(Line),
 		/** The services that are used through a pack's actions. */
 		services: arr(PackService),
+		/** The connectors an agent wrote and they added. */
+		written: arr(WrittenConnector),
 		/** Their sign-in, here or in a place. */
 		signIn: union([SignInNow, nul()]),
 	},
@@ -314,7 +335,10 @@ export const Mine = connectionsPlugin.remote("mine", {
 		...MANAGE,
 		/** A page has shown how the sign-in `id` ended. */
 		seen: method(obj({ id: str() }), nul()),
-		/** Gives an account to a place, to whose connections the person must have Edit. `everyone` is their yes to that. */
+		/** Takes a connector an agent wrote out. Refused while an account of theirs uses it. */
+		removeConnector: method(obj({ name: str({ max: 200 }) }), nul()),
+		/** Gives an account to a place, to whose connections the person must have Edit. `everyone` is their yes to that. One
+		 * used through a connector an agent wrote takes that along, so only an Admin of the place can. */
 		share: method(
 			obj({ account: AccountId, workspace: WorkspaceId, thing: str<ConnectionsId>(), everyone: lit(true) }),
 			nul(),

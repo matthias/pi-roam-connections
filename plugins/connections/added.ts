@@ -90,6 +90,8 @@ export const PackService = obj({
 	url: str(),
 	/** The sign-in may do more, but Pi only reads with it. */
 	onlyReads: bool(),
+	/** An agent wrote it, and this person said yes to it. */
+	written: opt(bool()),
 });
 export type PackService = Static<typeof PackService>;
 
