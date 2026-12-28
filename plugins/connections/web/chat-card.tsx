@@ -1,7 +1,7 @@
 // The card an agent shows in the chat: the services it named, or all that is connected. It keeps only the names; what is
 // connected is looked up anew for whoever reads it, so nobody sees another person's accounts here.
 import { Button } from "@earendil-works/elanor-react";
-import { useHeld, useMe, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { AddIcon, useHeld, useMe, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { EntryRendererProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { FEATURED, type PackService } from "../added.ts";
 import { type Connection, Mine } from "../contract.ts";
@@ -98,7 +98,7 @@ function Card({ names }: { readonly names: readonly string[] }) {
 			<ul className={styles.box}>
 				{shown.map(({ known, name }) =>
 					known ? (
-						<Service key={known.key} row={rowOf(known)} />
+						<Service asked={names.length > 0} key={known.key} row={rowOf(known)} />
 					) : (
 						<li className={styles.item} key={name}>
 							<div className={styles.row}>
@@ -131,7 +131,8 @@ function Card({ names }: { readonly names: readonly string[] }) {
 	);
 }
 
-function Service({ row }: { readonly row: Row }) {
+/** `asked`: the agent named it, perhaps for one more account. The list of everything connected stays short. */
+export function Service({ asked, row }: { readonly asked: boolean; readonly row: Row }) {
 	const { t } = useMessages(messages);
 	const { key, line, own, places, title, url } = row;
 	const [first] = own;
@@ -173,6 +174,21 @@ function Service({ row }: { readonly row: Row }) {
 					</Button>
 				)}
 			</div>
+			{asked && first && first.added?.signIn !== "none" ? (
+				<button
+					aria-label={`${title}: ${t("anotherAccount")}`}
+					className={styles.row}
+					onClick={() =>
+						openMine({ kind: "connect", service: first.service, ...(first.added ? { another: true } : {}) })
+					}
+					type="button"
+				>
+					<span className={styles.initial}>
+						<AddIcon />
+					</span>
+					<span className={styles.words}>{t("anotherAccount")}</span>
+				</button>
+			) : null}
 		</li>
 	);
 }

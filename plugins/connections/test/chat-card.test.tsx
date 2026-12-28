@@ -5,9 +5,9 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/pi-roam/v1";
 import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { waitFor, within } from "@testing-library/dom";
 import { BEARER } from "../added.ts";
-import { Mine } from "../contract.ts";
+import { type Connection, Mine } from "../contract.ts";
 import type { ServiceId } from "../services.ts";
-import { ConnectionsEntry, meant } from "../web/chat-card.tsx";
+import { ConnectionsEntry, meant, Service } from "../web/chat-card.tsx";
 import { MyConnections } from "../web/settings.tsx";
 
 const modal = () => new URL(location.href).searchParams.get("modal");
@@ -40,6 +40,30 @@ it("connects the services it was asked for, each once", async () => {
 	assert.equal(shown.getAllByRole("listitem").length, 4);
 	await page.user.click(shown.getByRole("button", { name: "Connect Figma" }));
 	await waitFor(() => assert.match(modal() ?? "", /connections\/start\/figma$/));
+});
+
+it("leads to one more account, but only for a service it was asked for", async () => {
+	const page = await componentPage({ as: "editor" });
+	const row = (connection: object, title: string) => ({
+		...{ key: title, title, line: "", service: "" as const, url: "", places: [] },
+		own: [{ name: "ada@example.com", status: "connected", ...connection } as unknown as Connection],
+	});
+	const gmail = row({ service: "gmail" }, "Gmail");
+	const notes = row({ service: "added-notes", added: { signIn: "key", title: "Notes", url: "" } }, "Notes");
+	const open = row({ service: "added-open", added: { signIn: "none", title: "Open", url: "" } }, "Open");
+	page.render(
+		<ul>
+			<Service asked row={gmail} />
+			<Service asked row={notes} />
+			<Service asked row={open} />
+			<Service asked={false} row={{ ...gmail, title: "Listed" }} />
+		</ul>,
+	);
+	await page.user.click(await page.screen.findByRole("button", { name: "Gmail: Connect another account" }));
+	await waitFor(() => assert.match(modal() ?? "", /connections\/connect\/gmail$/));
+	await page.user.click(page.screen.getByRole("button", { name: "Notes: Connect another account" }));
+	await waitFor(() => assert.match(modal() ?? "", /connections\/connect\/added-notes\/another$/));
+	assert.equal(page.screen.getAllByRole("button", { name: /another account/ }).length, 2);
 });
 
 it("goes on to where the service is connected", async () => {

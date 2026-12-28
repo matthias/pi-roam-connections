@@ -180,7 +180,7 @@ Press Cmd+K (Ctrl+K on Windows and Linux) and type a service or an address to se
 
 Your own accounts show only for you. Cmd+K also has **Shared connections…**, **Open a connection…** with everything connected in one list, and **Add a connection**.
 
-**From a chat** it works too. Ask your agent to connect a service, such as "Connect GitHub", or what is connected. It shows a card with a button for each service, and the sign-in opens over the chat. Keys and passwords never go into the chat. What you connected there is ready from the agent's next answer on.
+**From a chat** it works too. Ask your agent to connect a service, such as "Connect GitHub" or "Connect another Gmail account", or what is connected. It shows a card with a button for each service, and the sign-in opens over the chat. Keys and passwords never go into the chat. What you connected there is ready from the agent's next answer on.
 
 ### Manage it
 
