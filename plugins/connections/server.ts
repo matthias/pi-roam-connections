@@ -17,7 +17,7 @@ import { SessionRemoved } from "@earendil-works/pi-roam/v1/server/sessions";
 import { type AccountId, KEPT_LINES } from "./activity.ts";
 import { ConnectorRequest } from "./connector.ts";
 import { Packs } from "./contract.server.ts";
-import { ConnectionsKind, Mine, PERSONAL_NAME, PersonalKind } from "./contract.ts";
+import { ConnectionsKind, Mine, OwnChat, PERSONAL_NAME, PersonalKind } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { PACKS } from "./packs/files.ts";
 import { connectionsPlugin } from "./plugin.ts";
@@ -255,6 +255,14 @@ export default defineFacet((host, facet) => {
 	});
 
 	host.serve(
+		OwnChat,
+		({ session }, _principal, { person }, self) => ({
+			own: self.derive([self.get(Alone, { session }).person], ([alone]) => alone === person),
+		}),
+		{ admit: onlyPersons },
+	);
+
+	host.serve(
 		Mine,
 		(_params, _principal, { person }, self) => {
 			const { accounts, clients, connectors, keys, known, methods, own, packsNow } = managing(self, {
@@ -317,11 +325,10 @@ export default defineFacet((host, facet) => {
 				},
 			};
 		},
-		{
-			admit: (_params, principal) =>
-				constant(principal.kind === "person" ? allow({ person: principal.person }) : NOT_PERSON),
-		},
+		{ admit: onlyPersons },
 	);
 });
 
 const NOT_PERSON = deny("connections: only a person has accounts of their own");
+const onlyPersons = (_params: unknown, principal: PiRoamPrincipal) =>
+	constant(principal.kind === "person" ? allow({ person: principal.person }) : NOT_PERSON);

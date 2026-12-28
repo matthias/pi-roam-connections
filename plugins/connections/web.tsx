@@ -13,6 +13,7 @@ import { ConnectionsEntry } from "./web/chat-card.tsx";
 import { connectionCommands } from "./web/commands.tsx";
 import { ConnectDescription, ConnectForm } from "./web/connect-card.tsx";
 import { ConsentDescription, ConsentForm } from "./web/consent-form.tsx";
+import { accountMentions } from "./web/mention.tsx";
 import { SECTION } from "./web/overview.tsx";
 import { QuestionDescription, QuestionForm } from "./web/question-form.tsx";
 import { ResultEntry } from "./web/result-entry.tsx";
@@ -45,6 +46,7 @@ export default defineFacet((_host, self) => {
 		component: MyConnections,
 	});
 	connectionCommands(self);
+	accountMentions(self);
 	composerPart(self, { slot: "below", part: connectionsPlugin.id("first"), component: FirstConnection });
 	requestForm(self, ApprovalRequest, QuestionForm, {
 		title: messages.message("questionTitle"),

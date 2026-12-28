@@ -17,7 +17,7 @@ import {
 	type RequestId,
 	type Schema,
 	Server,
-	type SessionId,
+	SessionId,
 	type Static,
 	str,
 	union,
@@ -344,6 +344,15 @@ export const Mine = connectionsPlugin.remote("mine", {
 			nul(),
 		),
 	},
+});
+
+/** Whether a session is the caller's alone, so that their own accounts work in it. */
+export const OwnChat = connectionsPlugin.remote("own-chat", {
+	version: 1,
+	params: { session: SessionId },
+	hostAddress: () => Server(),
+	admission: obj({ person: PersonId }),
+	state: { own: bool() },
 });
 
 /**

@@ -184,6 +184,8 @@ Your own accounts show only for you. Cmd+K also has **Shared connections…**, *
 
 **When your agent needs a service** for what you asked and it isn't connected, or its sign-in ended, it shows you a card and waits. Press **Connect**, and the agent goes on by itself once the account is there. It can only name a service from a fixed list, never an address, and sees nothing of the sign-in. The account starts with the usual rules. Only whoever wrote the last message gets the card, one at a time, and after **Not now** there is no other until you write again.
 
+**To say which account you mean,** type `@` in the message box and pick it, for example one of two Gmail accounts. It counts for that message and changes no rule. The list shows only accounts that work in that chat.
+
 ### Manage it
 
 Press a connected service for its accounts, what agents may do with each and what they did. An account's menu has **Reconnect**, **Disconnect**, sharing and the default. The key for all accounts and the app at Microsoft are under **Advanced**.
