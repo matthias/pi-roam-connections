@@ -45,8 +45,8 @@
 				"console": "https://www.figma.com/settings",
 				"steps": [
 					{
-						"en": "On Figma's start page, click your own picture at the top left, then Settings and Security. The team's settings are another page",
-						"de": "Klick auf Figmas Startseite links oben auf dein eigenes Bild, dann auf Settings und Security. Die Einstellungen des Teams sind eine andere Seite"
+						"en": "On the page that opens, choose Security. If it isn't there, click your own picture at the top left on Figma's start page, then Settings. The team's settings are the wrong place",
+						"de": "Wähl auf der Seite, die aufgeht, Security. Fehlt das, klick auf Figmas Startseite links oben auf dein eigenes Bild, dann auf Settings. Die Einstellungen des Teams sind falsch"
 					},
 					{
 						"en": "Under Personal access tokens, press Generate new token, name it Pi and choose how long it lasts",

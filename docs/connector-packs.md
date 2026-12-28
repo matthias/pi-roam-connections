@@ -78,7 +78,7 @@ Any other file makes Pi refuse the pack. `plugin.json` and `mcp.json` follow the
 }
 ```
 
-`console` is the page where the person makes it, `steps` are up to 8 lines on what to choose there. Both stand above the field for the key. With `mcp.json` the service shows among those to add, and Pi asks for the key also where the server would take an app; the key goes in `Authorization` as `Bearer`. With `actions.json` alone, `server.key` there names the header.
+`console` is the page where the person makes it, `steps` are up to 8 lines on what to choose there. The link to it stands first, then the steps, then the field for the key. With `mcp.json` the service shows among those to add, and Pi asks for the key also where the server would take an app; the key goes in `Authorization` as `Bearer`. With `actions.json` alone, `server.key` there names the header.
 
 Without a pack Pi finds out by itself that a service wants an app, and shows the page without steps.
 

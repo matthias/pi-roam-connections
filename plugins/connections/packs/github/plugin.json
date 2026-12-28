@@ -41,8 +41,8 @@
 				"console": "https://github.com/settings/personal-access-tokens/new?name=Pi&description=Connections+in+Pi&expires_in=90&contents=write&issues=write&pull_requests=write&statuses=read",
 				"steps": [
 					{
-						"en": "Open GitHub's page. Name, 90 days and permissions are filled in: contents, issues and pull requests",
-						"de": "Öffne die Seite von GitHub. Name, 90 Tage und Berechtigungen sind ausgefüllt: Contents, Issues und Pull Requests"
+						"en": "Name, 90 days and permissions are already filled in there: contents, issues and pull requests",
+						"de": "Name, 90 Tage und Berechtigungen sind dort schon ausgefüllt: Contents, Issues und Pull Requests"
 					},
 					{
 						"en": "Choose the owner and, under Repository access, only the repositories Pi should work with",

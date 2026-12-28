@@ -178,8 +178,9 @@ it("says how to make a key where the pack knows", async () => {
 	});
 	await screen.findByText("notes.example.com · with a key you make there");
 	await user.click(screen.getByRole("button", { name: "Connect Notes" }));
-	await screen.findByText("Press New key");
+	const step = await screen.findByText("Press New key");
 	const link = screen.getByRole("link", { name: /Open Notes's page for keys/ }) as HTMLAnchorElement;
 	assert.equal(link.href, key.console);
+	assert.ok(link.compareDocumentPosition(step) & Node.DOCUMENT_POSITION_FOLLOWING, "the page comes before its steps");
 	assert.equal((screen.getByLabelText("Key") as HTMLInputElement).type, "password");
 });

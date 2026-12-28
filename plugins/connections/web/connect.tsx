@@ -1,5 +1,5 @@
 // Connecting one account: who may use it comes first, then the service's own sign-in.
-import { Button, Checkbox, CopyButton, Input, Radio } from "@earendil-works/elanor-react";
+import { Button, ButtonLink, Checkbox, CopyButton, Input, Radio } from "@earendil-works/elanor-react";
 import { OpenInNewIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useId, useState } from "react";
 import { type Added, type AppHelp, hostOf, type KeyHelp } from "../added.ts";
@@ -293,6 +293,11 @@ function KeySteps({ help, title }: { readonly help: KeyHelp; readonly title: str
 	return (
 		<>
 			<h4>{t("keyTitle")}</h4>
+			<div className={styles.inline}>
+				<ButtonLink hierarchy="secondary" href={help.console} rel="noopener noreferrer" target="_blank">
+					{t("keyOpen", title)} <OpenInNewIcon />
+				</ButtonLink>
+			</div>
 			<ol className={styles.steps}>
 				{help.steps.map((step) => (
 					<li key={step.en}>
@@ -300,9 +305,6 @@ function KeySteps({ help, title }: { readonly help: KeyHelp; readonly title: str
 					</li>
 				))}
 			</ol>
-			<a className={styles.link} href={help.console} rel="noopener noreferrer" target="_blank">
-				{t("keyOpen", title)} <OpenInNewIcon />
-			</a>
 		</>
 	);
 }
