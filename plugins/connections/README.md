@@ -73,6 +73,7 @@ While nothing is connected, press **Connect Accounts & Services** under a new ch
 | **GitHub** | Read code, issues and pull requests, write issues, comments, files and pull requests, merge | Asks first |
 | **GitLab** | Read projects, issues, merge requests and pipelines, write and change them | Asks first |
 | **Cloudflare** | Look at domains, DNS, Workers, Pages and storage, and change them if you allow that at Cloudflare | Asks first, each time for code |
+| **Executor** | Use the apps you connected at Executor, such as an issue tracker or a database | Asks first, each time for code and general tools |
 | **Figma** | Read files, comments and versions, make pictures of frames, write comments | Asks first |
 | **gSales** | Read customers, offers, invoices, contracts and articles | Asks first |
 | **X** | Search and read posts, publish a post | Reading asks first, posting off |

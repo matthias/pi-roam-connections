@@ -2,7 +2,7 @@
 import { Button, ButtonLink, Checkbox, CopyButton, Input, Radio } from "@earendil-works/elanor-react";
 import { OpenInNewIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useId, useState } from "react";
-import { type Added, type AppHelp, hostOf, type KeyHelp } from "../added.ts";
+import { type Added, type AppHelp, hostOf, type KeyHelp, type SignUpHelp } from "../added.ts";
 import { RETURN_ADDRESS, sameGoogle } from "../client.ts";
 import type { Connection } from "../contract.ts";
 import { messages } from "../messages.ts";
@@ -150,6 +150,7 @@ export function ConnectPage({
 				</span>
 			</div>
 			{added ? <Facts added={added} by={written ? "" : about?.pack} written={written} /> : null}
+			{about?.signUp && there.length === 0 ? <SignUp help={about.signUp} title={title} /> : null}
 			{about && about.notes.length > 0 ? (
 				<ul className={styles.notes}>
 					{about.notes.map((note) => (
@@ -283,6 +284,23 @@ export function ConnectPage({
 				</div>
 			)}
 		</div>
+	);
+}
+
+/** For a person without an account at the service. */
+function SignUp({ help, title }: { readonly help: SignUpHelp; readonly title: string }) {
+	const { t } = useMessages(messages);
+	const words = useWords();
+	return (
+		<section className={styles.section}>
+			<h4>{t("signUpTitle", title)}</h4>
+			<p className={styles.quiet}>{words(help.line)}</p>
+			<div className={styles.inline}>
+				<ButtonLink hierarchy="secondary" href={help.page} rel="noopener noreferrer" target="_blank">
+					{t("signUpOpen", title)} <OpenInNewIcon />
+				</ButtonLink>
+			</div>
+		</section>
 	);
 }
 

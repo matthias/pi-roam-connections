@@ -62,7 +62,7 @@ export class FakeWeb {
 	registered: Json[] = [];
 	/** The permission a tool at the service with a sign-in is refused for, by the tool's name. */
 	lacks: { [tool: string]: string } = {};
-	/** What Cloudflare lets apps ask for. */
+	/** What Cloudflare or Executor lets apps ask for. */
 	scopes: string[] = [];
 	#count = 0;
 	#waiting = new Map<unknown, (result: Json) => void>();
@@ -148,10 +148,12 @@ export class FakeWeb {
 				const where = "https://api.x.com/.well-known/oauth-protected-resource/mcp";
 				return json({}, 401, { "www-authenticate": `Bearer resource_metadata="${where}"` });
 			}
+			case "mcp.executor.sh":
 			case "mcp.cloudflare.com": {
 				if (pathname === "/.well-known/oauth-protected-resource/mcp")
 					return json({
-						resource: `https://${host}/mcp`,
+						// Executor names the address with its query, when it is asked about that one.
+						resource: `https://${host}/mcp${host === "mcp.executor.sh" && searchParams.size ? `?${searchParams}` : ""}`,
 						authorization_servers: [`https://${host}`],
 						scopes_supported: ["user:read", "account:read"],
 					});

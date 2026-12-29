@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### New
+
+- **Executor** is a ready service: agents use the apps you connected there. Choose **All tools** on Executor's page, and each action of your apps gets its own rule in Pi. General tools and code always ask first. Without an account at Executor, the connect page shows you where to create one.
+- Connector packs can say where a person makes an account at the service, with `signUp`.
+
+### Changed
+
+- When a service has more than 300 tools, those its connector pack knows are kept first.
+
 ### Fixed
 
 - **Connect** on the card in the chat works again for services such as GitHub, X and Cloudflare. The page stopped with an error before.

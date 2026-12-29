@@ -61,6 +61,7 @@ license is the one the collection states for the drawing.
 | evernote.com | evernote | CC0-1.0 | @thesvg/icons | https://evernote.com/about-us |
 | exa.ai | exa | MIT | @thesvg/icons | https://exa.ai |
 | excalidraw.com | excalidraw | CC0-1.0 | @thesvg/icons | https://excalidraw.com |
+| executor.sh | executor | MIT | traced from its repository | https://github.com/UsefulSoftwareCo/executor |
 | facebook.com | facebook | CC0-1.0 | @thesvg/icons | https://www.facebook.com |
 | fal.ai | fal | MIT | @thesvg/icons | https://fal.ai |
 | fareharbor.com | fareharbor | CC0-1.0 | @thesvg/icons | https://help.fareharbor.com/about/logo |

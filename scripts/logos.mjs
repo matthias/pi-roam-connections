@@ -39,6 +39,16 @@ const ALSO = {
 	"outlook.office.com": "microsoft-outlook",
 	"onedrive.live.com": "microsoft-onedrive",
 };
+/** Traced by hand from a project's own picture, where no collection has one: the file stays as it is. */
+const OWN = {
+	"executor.sh": {
+		file: "executor",
+		kind: "mixed",
+		license: "MIT",
+		url: "https://github.com/UsefulSoftwareCo/executor",
+		from: "traced from its repository",
+	},
+};
 const FROM_GILBARBARA = { "monday.com": "monday-icon" };
 
 const WEB = join(import.meta.dirname, "../plugins/connections/web");
@@ -226,7 +236,7 @@ for (const { connectUrl, domain } of servers) {
 const kept = new Map();
 const left = { "not free": [], "serves others too": [], "too wide or white": [], unsafe: [] };
 for (const [domain, icon] of [...wanted].sort(([a], [b]) => (a < b ? -1 : 1))) {
-	if (FROM_GILBARBARA[domain]) continue;
+	if (FROM_GILBARBARA[domain] || OWN[domain]) continue;
 	const { license, slug, url } = icon;
 	if (!ALSO[domain] && (others.has(domain) || shared(domain))) left["serves others too"].push(domain);
 	else if (!FREE.has(license)) left["not free"].push(`${domain} (${license.slice(0, 40)})`);
@@ -264,6 +274,7 @@ const before = (() => {
 		return new Map();
 	}
 })();
+for (const [domain, own] of Object.entries(OWN)) kept.set(domain, { ...own, svg: before.get(`${own.file}.svg`) });
 rmSync(TO, { recursive: true, force: true });
 mkdirSync(TO, { recursive: true });
 const domains = [...kept.keys()].sort();

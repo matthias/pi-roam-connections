@@ -46,6 +46,7 @@ import _egnyte from "./logos/egnyte.svg?url";
 import _evernote from "./logos/evernote.svg?url";
 import _exa from "./logos/exa.svg?url";
 import _excalidraw from "./logos/excalidraw.svg?url";
+import _executor from "./logos/executor.svg?url";
 import _facebook from "./logos/facebook.svg?url";
 import _fal from "./logos/fal.svg?url";
 import _fareharbor from "./logos/fareharbor.svg?url";
@@ -220,6 +221,7 @@ export const LOGO_FILES: Readonly<Record<string, readonly [url: string, kind: Lo
 	"evernote.com": [_evernote, "picture"],
 	"exa.ai": [_exa, "picture"],
 	"excalidraw.com": [_excalidraw, "picture"],
+	"executor.sh": [_executor, "mixed"],
 	"facebook.com": [_facebook, "picture"],
 	"fal.ai": [_fal, "picture"],
 	"fareharbor.com": [_fareharbor, "picture"],

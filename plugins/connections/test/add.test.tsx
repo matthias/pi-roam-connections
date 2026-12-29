@@ -184,3 +184,18 @@ it("says how to make a key where the pack knows", async () => {
 	assert.ok(link.compareDocumentPosition(step) & Node.DOCUMENT_POSITION_FOLLOWING, "the page comes before its steps");
 	assert.equal((screen.getByLabelText("Key") as HTMLInputElement).type, "password");
 });
+
+it("shows where to make an account to someone without one", async () => {
+	const url = "https://notes.example.com/mcp";
+	const signUp = { page: "https://app.notes.example.com", line: { en: "Create your team there first" } };
+	const { screen, user } = await pages({
+		offer: offer({ title: "Notes", url, from: "", signIn: "oauth" }),
+		services: [{ pack: "notes", mcp: true, title: "Notes", url, onlyReads: false, notes: [], signUp }],
+	});
+	await user.click(await screen.findByRole("button", { name: "Connect Notes" }));
+	await screen.findByText("No account at Notes yet?");
+	screen.getByText("Create your team there first");
+	const link = screen.getByRole("link", { name: /Create an account at Notes/ }) as HTMLAnchorElement;
+	assert.equal(link.getAttribute("href"), signUp.page);
+	assert.equal(link.target, "_blank", "the page in Pi stays open");
+});

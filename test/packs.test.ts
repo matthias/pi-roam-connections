@@ -32,6 +32,7 @@ import {
 	type PackFiles,
 	packForBuiltIn,
 	readPack,
+	servicesOf,
 	under,
 	viewOf,
 } from "../plugins/connections/server/packs.ts";
@@ -109,6 +110,10 @@ describe("a pack", () => {
 			[pack({}, { "plugin.json": manifest({}, { extensions: {} }) }), /plugin\.json/],
 			[pack({}, { "plugin.json": manifest({ links: ["https://a.example.com/x"] }) }), /names of hosts/],
 			[pack({}, { "plugin.json": manifest({}, { name: "No Name" }) }), /the name/],
+			[
+				pack({}, { "plugin.json": manifest({ signUp: { page: "http://a.example.com", line: { en: "Go" } } }) }),
+				/sign up/,
+			],
 			[pack({}, { "plugin.json": "{" }), /no JSON/],
 			[pack({}, { "mcp.json": servers("http://open.example.com/mcp") }), /https/],
 			[{ "plugin.json": manifest() }, /mcp\.json is missing/],
@@ -131,6 +136,7 @@ describe("a pack", () => {
 			[
 				["mcp.cloudflare.com", "cloudflare"],
 				["service entra", "entra"],
+				["mcp.executor.sh", "executor"],
 				["api.figma.com", "figma"],
 				["pack figma", "figma"],
 				["api.githubcopilot.com", "github"],
@@ -424,5 +430,46 @@ describe("Notion, on a real server", () => {
 		const session = await chat(owner, true, READ);
 		await says(owner, session);
 		assert.match((await told(session)) ?? "", /Pages in Notion/);
+	});
+});
+
+describe("Executor", () => {
+	const executor = PACKS.map(readPack).find(({ name }) => name === "executor")!;
+	const at = { title: "Executor", url: executor.mcp };
+
+	it("lets an app's own action have a rule, and never what reaches all of them", () => {
+		const tools = ["linear_issues_list", "search", "call", "execute", "resume"].map((name) => service(name));
+		assert.deepEqual(
+			under(executor, tools).map(({ reads }) => reads),
+			[true, true, false, false, false],
+		);
+	});
+
+	it("keeps the way to every other tool when the apps have too many", () => {
+		const many = Array.from({ length: 400 }, (_, at) => service(`app_tool_${at}`));
+		const names = under(executor, [...many, service("search"), service("call")]).map(({ name }) => name);
+		assert.equal(names.length, 300);
+		assert.deepEqual(names.slice(-3), ["app_tool_297", "search", "call"]);
+		assert.equal(under(undefined, many).length, 300);
+	});
+
+	it("shows which tool gets what, and that a rule in Pi doesn't hold there", () => {
+		const args = { calls: { path: "tools.linear.issues.create", input: { title: "Fix it" } } };
+		const card = cardOf(at, executor, service("call"), args);
+		assert.deepEqual(
+			card.fields.map(({ path }) => path),
+			["calls.path", "calls.input"],
+		);
+		assert.match(card.facts![0]!.en, /also those you set to Never/);
+		const run = cardOf(at, executor, service("execute"), { code: "return 1" });
+		assert.equal(run.fields[0]!.as, "code");
+		assert.match(run.facts![0]!.en, /every tool/);
+	});
+
+	it("says where to make an account, on the page to connect it", () => {
+		const packs = new Map([["mcp.executor.sh", executor]]);
+		const [one] = servicesOf(packs);
+		assert.equal(one!.signUp!.page, "https://app.executor.sh");
+		assert.ok(one!.signUp!.line.de);
 	});
 });

@@ -83,6 +83,10 @@ export const KeyHelp = obj({
 });
 export type KeyHelp = Static<typeof KeyHelp>;
 
+/** Where a person without an account at the service makes one, and what to do there before they come back. */
+export const SignUpHelp = obj({ page: str(), line: Words });
+export type SignUpHelp = Static<typeof SignUpHelp>;
+
 /** A service that is there through a pack: with the pack's own actions, or with an app or a key the pack helps to get. */
 export const PackService = obj({
 	pack: str(),
@@ -90,6 +94,7 @@ export const PackService = obj({
 	mcp: bool(),
 	app: opt(AppHelp),
 	key: opt(KeyHelp),
+	signUp: opt(SignUpHelp),
 	/** What to know before connecting it. */
 	notes: arr(Words),
 	title: str(),

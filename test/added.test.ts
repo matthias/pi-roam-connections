@@ -562,6 +562,37 @@ describe("added, on a real server", () => {
 		await assert.rejects(setRule(service, ["execute"], "allow"), /just reads/);
 	});
 
+	it("signs in at Executor, where questions come to Pi and only an app's own reading can be allowed", async () => {
+		web.scopes = ["mcp", "offline_access"];
+		web.tools = [
+			tool("notes_list", { annotations: { readOnlyHint: true } }),
+			tool("notes_add", { annotations: { readOnlyHint: false, destructiveHint: true } }),
+			tool("call", { annotations: { readOnlyHint: true } }),
+		];
+		// Whatever address of it was typed.
+		const added = await look("https://mcp.executor.sh/mcp");
+		assert.deepEqual([added.title, added.signIn], ["Executor", "oauth"]);
+		assert.equal(added.url, "https://mcp.executor.sh/mcp?elicitation_mode=native");
+		const failure = await signIn(added, "page", {
+			go: (page) => {
+				assert.equal(page.searchParams.get("scope"), "mcp offline_access");
+				assert.equal(page.searchParams.get("resource"), added.url, "with what its page starts with");
+				return allow(page);
+			},
+		});
+		assert.equal(failure, undefined);
+		const { service } = added;
+		await statusIs(service, "connected");
+		const account = await accountOf(service);
+		await setRule(service, ["notes_list"], "allow");
+		const kind = async (name: string) => (await call({ service, account, tool: name, arguments: {} })).kind;
+		assert.deepEqual(
+			[await kind("notes_list"), await kind("notes_add"), await kind("call")],
+			["complete", "ask", "ask"],
+		);
+		for (const name of ["notes_add", "call"]) await assert.rejects(setRule(service, [name], "allow"), /just reads/);
+	});
+
 	const names = (mine = false) =>
 		as(owner, async (ctx) => {
 			const held = mine ? await ctx.get(Mine, {}) : await edit(ctx);

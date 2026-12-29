@@ -67,6 +67,7 @@ This is an early version. Tell us what works and what doesn't: [open an issue](h
 | <img src=".github/readme/logos/github.svg" width="36" height="36" alt="GitHub logo"> | **GitHub** | Read code, issues and pull requests, write issues, comments, files and pull requests, merge | Asks first |
 | <img src=".github/readme/logos/gitlab.svg" width="36" height="36" alt="GitLab logo"> | **GitLab** | Read projects, issues, merge requests and pipelines, write and change them | Asks first |
 | <img src=".github/readme/logos/cloudflare.svg" width="36" height="36" alt="Cloudflare logo"> | **Cloudflare** | Look at domains, DNS, Workers, Pages and storage, and change them if you allow that at Cloudflare | Asks first, each time for code |
+| <img src=".github/readme/logos/executor.svg" width="36" height="36" alt="Executor logo"> | **Executor** | Use the apps you connected at Executor, such as an issue tracker or a database | Asks first, each time for code and general tools |
 | <img src=".github/readme/logos/figma.svg" width="36" height="36" alt="Figma logo"> | **Figma** | Read files, comments and versions, make pictures of frames, write comments | Asks first |
 | <img src=".github/readme/logos/gsales.svg" width="36" height="36" alt=""> | **gSales** | Read customers, offers, invoices, contracts and articles | Asks first |
 | <img src=".github/readme/logos/x.svg" width="36" height="36" alt="X logo"> | **X** | Search and read posts, publish a post | Reading asks first, posting off |
@@ -254,6 +255,15 @@ A pack makes a service better to work with. It gives the approval card its words
 - Pi asks for reading only: domains, DNS records, statistics, and the names and settings of Workers, Pages and storage. Not the code, the contents of databases or the files.
 - What counts is what you choose on Cloudflare's page. With **Full access**, agents could change or delete live sites once you say yes.
 - **Disconnect** deletes the sign-in from Pi. To take the access back at Cloudflare too, remove Pi from the authorized apps in your Cloudflare profile.
+
+**[Executor](https://executor.sh)** holds many apps and their accounts in one place and passes calls on to them. Pi signs in at the hosted Executor.
+
+- No account yet? The connect page links to it. Create your team and add an app there first, then come back to Pi.
+- On Executor's page, set **Tools** to **All tools**. Then each action of your apps gets its own rule in Pi, and reading can be allowed. Otherwise agents get general tools only, and Pi asks each time.
+- Leave **Approvals** on **In your client**, so that Executor's own questions come up in Pi.
+- Under **Access**, choose the apps and tools agents need. Pi takes up to 300 tools.
+- The general tools `call` and `execute` reach everything your sign-in allows, also what you set to **Never** in Pi. They always ask and can't be set to **Allow**.
+- An Executor on a server of your own can be added by its public https address, `https://…/mcp`, without the pack's words and skills. One that runs only on your computer can't be reached.
 
 Packs are data, without scripts or HTML. They can make rules stricter, never looser, and can't hide a field. How to write one: [docs/connector-packs.md](docs/connector-packs.md).
 

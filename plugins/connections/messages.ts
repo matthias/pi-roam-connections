@@ -327,6 +327,8 @@ export const messages = connectionsPlugin.messages({
 		fromAddress: "Added by its address",
 		needsKey: "With a key from the service",
 		keyLabel: "Key",
+		signUpTitle: (name: string) => `No account at ${name} yet?`,
+		signUpOpen: (name: string) => `Create an account at ${name}`,
 		keyTitle: "The key",
 		keyOpen: (name: string) => `Open ${name}'s page for keys`,
 		keyLine: (header: string) => `Pi keeps it in its Vault and sends it to this server only, as ${header}.`,
@@ -853,6 +855,8 @@ export const messages = connectionsPlugin.messages({
 		fromAddress: "Über die Adresse hinzugefügt",
 		needsKey: "Mit einem Schlüssel vom Dienst",
 		keyLabel: "Schlüssel",
+		signUpTitle: (name: string) => `Noch kein Konto bei ${name}?`,
+		signUpOpen: (name: string) => `Konto bei ${name} anlegen`,
 		keyTitle: "Der Schlüssel",
 		keyOpen: (name: string) => `Seite für Schlüssel bei ${name} öffnen`,
 		keyLine: (header: string) =>

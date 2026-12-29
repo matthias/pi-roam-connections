@@ -26,7 +26,8 @@ import { AppGone } from "./own-app.ts";
 import type { Pack } from "./packs.ts";
 import { baseOf, Refused, type Rest, restTools, restUrl, sendRest, whoIs } from "./rest.ts";
 
-const MOST_TOOLS = 300;
+/** So many are read from a server; agents get fewer (`under`). */
+const MOST_TOOLS = 3000;
 const MOST_ABOUT = 4000;
 const MOST_SCHEMA = 60_000;
 const REQUEST_MS = 60_000;

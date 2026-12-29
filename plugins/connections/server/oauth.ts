@@ -42,6 +42,21 @@ export interface OfApp {
 export const settingsOf = (app: OwnApp | undefined): Parameters<typeof startMcpSignIn>[0]["settings"] =>
 	app ? { clientId: app.id, callbackPort: RETURN_PORT, ...(app.secret ? { clientSecret: app.secret } : {}) } : {};
 
+/**
+ * What a service says of an address with a query, such as `/mcp?mode=a`, stands under that query too (RFC 9728, 3.1).
+ * Pi's client leaves the query out, and the sign-in would then be for `/mcp`. `undefined` for anything else that is
+ * asked, and where the service has nothing under it.
+ */
+async function aboutAddress(url: string, ...[asked, init]: Parameters<typeof publicFetch>) {
+	const { origin, pathname, search } = new URL(url);
+	const about = `${origin}/.well-known/oauth-protected-resource${pathname.replace(/\/$/, "")}`;
+	if (search === "" || String(asked) !== about) return undefined;
+	const response = await publicFetch(about + search, init);
+	if (response.ok) return response;
+	await response.body?.cancel();
+	return undefined;
+}
+
 export async function signInAtService(
 	url: string,
 	{ notify, prompt, signal }: CredentialInteraction,
@@ -62,7 +77,7 @@ export async function signInAtService(
 	// Pi's client starts over when an app isn't accepted, and that hides why.
 	let refused = false;
 	const watching: typeof publicFetch = async (...asked) => {
-		const response = await publicFetch(...asked);
+		const response = (await aboutAddress(url, ...asked)) ?? (await publicFetch(...asked));
 		if (own.app && (response.status === 400 || response.status === 401)) {
 			const said: unknown = await response
 				.clone()
