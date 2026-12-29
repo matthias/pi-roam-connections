@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **Connect** on the card in the chat works again for services such as GitHub, X and Cloudflare. The page stopped with an error before.
+
 ## [0.1.5] - 2026-12-28
 
 ### New

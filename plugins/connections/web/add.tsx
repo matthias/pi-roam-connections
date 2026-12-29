@@ -36,7 +36,7 @@ export type Look = {
 	readonly at: string;
 	readonly failed: { readonly at: string; readonly why: Unfit | "lookFailed" } | undefined;
 	/** `pack`: for a service used through that pack's actions. */
-	look(url: string, found?: Found, pack?: string): void;
+	look(url: string, found?: Found, pack?: string): Promise<void>;
 };
 /** Asks a server what signing in to it takes. */
 export function useLook(manage: Manage | undefined, onOffer: (added: Added) => void): Look {

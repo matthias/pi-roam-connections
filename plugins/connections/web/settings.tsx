@@ -294,7 +294,7 @@ function Pages({
 		else onPage(OVERVIEW);
 	});
 	// biome-ignore lint/correctness/useExhaustiveDependencies: once for each service, as soon as Pi has the list.
-	useEffect(() => begin(), [starting, manage === undefined, services.length === 0]);
+	useEffect(() => void begin(), [starting, manage === undefined, services.length === 0]);
 	const addedOf = (service: ServiceId) =>
 		connections.find((one) => one.service === service)?.added ??
 		(offer?.service === service ? offer : undefined) ??
