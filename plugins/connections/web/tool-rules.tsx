@@ -222,6 +222,7 @@ export function AddedRules({
 			{apps ? (
 				<AppsBehind
 					apps={apps}
+					asks={toolRules.call?.rule !== "never"}
 					by={added?.title ?? ""}
 					manage={manage}
 					onRefresh={async (ctx) => manage?.reconnect({ account }, ctx)}

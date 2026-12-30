@@ -347,3 +347,22 @@ it("doesn't say there are no apps when it couldn't read them", async () => {
 	screen.getByText(/If its account needs a sign-in/);
 	assert.equal(screen.queryByText("No apps yet."), null);
 });
+
+it("says that it couldn't read the accounts where it knows the apps from their tools", async () => {
+	const url = "https://mcp.executor.sh/mcp";
+	const added = { service: "added-1", title: "Executor", url, from: "", signIn: "oauth", header: BEARER } as const;
+	const inputSchema = {} as ServiceTool["inputSchema"];
+	const tools = ["gmail_list", "call"].map((name) => ({
+		name,
+		description: "",
+		inputSchema,
+		reads: false,
+		mark: name,
+	}));
+	const all = [{ id: "gmail", title: "Gmail", host: "", tools: ["gmail_list"] }];
+	const apps = { page: "https://app.executor.sh", state: "unread", all } as const;
+	const { screen } = await shown([account("Executor", { service: "added-1", standard: true, added, tools, apps })]);
+	await screen.findByText("Pi can't see which accounts your apps use at Executor");
+	screen.getByText(/If its account needs a sign-in/);
+	screen.getByText("Gmail");
+});
