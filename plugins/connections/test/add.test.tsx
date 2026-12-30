@@ -91,7 +91,7 @@ it("shows the server's real address and where the entry comes from, then hands t
 		found: [FOUND, { ...FOUND, name: "Only an API", domain: "api.example", url: "" }],
 		offer: offer(),
 	});
-	await user.type(await screen.findByPlaceholderText("Find a service, such as Notion"), "mail");
+	await user.type(await screen.findByPlaceholderText("Search many more services, or paste an address"), "mail");
 	const connect = await screen.findByRole("button", { name: "Connect <b>Gmail</b>" });
 	assert.deepEqual(searched, ["mail"], "not at every letter");
 	screen.getByText("key.example.com");
@@ -117,7 +117,7 @@ it("shows the server's real address and where the entry comes from, then hands t
 
 it("says why a service can't be added, and when the directory is down", async () => {
 	const { looked, screen, user } = await pages({ offer: offer({ from: "" }, "ownApp") });
-	await user.type(await screen.findByPlaceholderText("Find a service, such as Notion"), "mail");
+	await user.type(await screen.findByPlaceholderText("Search many more services, or paste an address"), "mail");
 	await screen.findByText(/directory can't be reached/);
 	await user.click(screen.getByRole("button", { name: "From an MCP server" }));
 	await user.type(await screen.findByRole("textbox", { name: "Address of the MCP server" }), "key.example.com");
@@ -129,7 +129,7 @@ it("says why a service can't be added, and when the directory is down", async ()
 
 it("takes an address in the search field, and keeps it from the directory", async () => {
 	const { looked, screen, searched, user } = await pages({ found: [], offer: offer({ from: "" }) });
-	await user.type(await screen.findByPlaceholderText("Find a service, such as Notion"), URL_);
+	await user.type(await screen.findByPlaceholderText("Search many more services, or paste an address"), URL_);
 	const add = await screen.findByRole("button", { name: `Connect ${URL_}` });
 	await new Promise((resolve) => setTimeout(resolve, 700));
 	assert.deepEqual(searched, []);

@@ -12,6 +12,7 @@
 
 ### Changed
 
+- The search field on the Connections page says that it finds many more services than those listed. **Browse all** is gone: it showed the same list again.
 - When a service has more than 300 tools, those its connector pack knows are kept first.
 
 ### Fixed

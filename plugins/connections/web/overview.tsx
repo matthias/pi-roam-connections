@@ -197,18 +197,13 @@ export function Overview({
 			{rows.length === 0 && shared.length === 0 ? <p className={styles.quiet}>{t("friendly")}</p> : null}
 			<Titled
 				end={
-					<span className={styles.links}>
-						<button
-							className={styles.linkButton}
-							onClick={() => ownWays.current?.scrollIntoView({ block: "center" })}
-							type="button"
-						>
-							{t("ownTitle")}
-						</button>
-						<button className={styles.linkButton} onClick={() => onAdd("")} type="button">
-							{t("browseAll")}
-						</button>
-					</span>
+					<button
+						className={styles.linkButton}
+						onClick={() => ownWays.current?.scrollIntoView({ block: "center" })}
+						type="button"
+					>
+						{t("ownTitle")}
+					</button>
 				}
 				title={t("addHeading")}
 			>
