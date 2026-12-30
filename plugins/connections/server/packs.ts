@@ -400,15 +400,21 @@ export const infoOf = ({ name, prompts, skills, version, written }: Pack): PackI
 	...(written === undefined ? {} : { written: true }),
 });
 
-const actionOf = (pack: Pack | undefined, tool: string): Action | undefined =>
-	pack && Object.hasOwn(pack.actions, tool) ? pack.actions[tool] : undefined;
+const names = (pack: Pack | undefined, tool: string): boolean =>
+	pack !== undefined && Object.hasOwn(pack.actions, tool);
+/** What the pack says of a tool: under its name, or for all that start alike, as in `admin_*`. */
+const actionOf = (pack: Pack | undefined, tool: string): Action | undefined => {
+	if (!pack || names(pack, tool)) return pack?.actions[tool];
+	const alike = Object.keys(pack.actions).filter((name) => name.endsWith("*") && tool.startsWith(name.slice(0, -1)));
+	return pack.actions[alike.sort((a, b) => b.length - a.length)[0] ?? ""];
+};
 
 /** So many tools of one service agents get at most. */
 const MOST_TOOLS = 300;
 /** Those its pack names come before the others: what everything else can be reached with may stand at the list's end. */
 function fewer(pack: Pack | undefined, tools: ServiceTool[]): ServiceTool[] {
 	if (tools.length <= MOST_TOOLS) return tools;
-	const named = tools.filter(({ name }) => actionOf(pack, name) !== undefined);
+	const named = tools.filter(({ name }) => names(pack, name));
 	const others = tools.filter((tool) => !named.includes(tool));
 	const kept = new Set([...named, ...others].slice(0, MOST_TOOLS));
 	return tools.filter((tool) => kept.has(tool));

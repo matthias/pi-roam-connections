@@ -68,6 +68,7 @@ license is the one the collection states for the drawing.
 | figma.com | figma | CC0-1.0 | @thesvg/icons | https://www.figma.com/ |
 | firecrawl.dev | firecrawl | MIT | @thesvg/icons | https://www.firecrawl.dev/ |
 | g2.com | g2 | CC0-1.0 | @thesvg/icons | https://www.g2.com |
+| github.com | github | CC0-1.0 | @thesvg/icons | https://github.com/ |
 | githubcopilot.com | github | CC0-1.0 | @thesvg/icons | https://github.com/ |
 | gitlab.com | gitlab | CC0-1.0 | @thesvg/icons | https://gitlab.com/ |
 | glama.ai | glama | MIT | @thesvg/icons | https://glama.ai |

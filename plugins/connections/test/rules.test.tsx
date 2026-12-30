@@ -274,3 +274,62 @@ it("offers Allow only for tools that just read", async () => {
 		assert.deepEqual(done.at(-1), ["setToolRule", { account: "Notes", tools: ["find", "list"], rule: "allow" }]),
 	);
 });
+
+it("has rules for each app behind an account, and says whose account it uses there", async () => {
+	const tool = (name: string, reads: boolean): ServiceTool => ({
+		name,
+		description: "",
+		inputSchema: {} as ServiceTool["inputSchema"],
+		reads,
+		mark: name,
+	});
+	const added = {
+		service: "added-1",
+		title: "Executor",
+		url: "https://mcp.executor.sh/mcp",
+		from: "",
+		signIn: "oauth",
+		header: BEARER,
+	} as const;
+	const linear = {
+		id: "linear",
+		title: "Linear",
+		host: "linear.app",
+		tools: ["linear_list", "linear_add"],
+		accounts: [{ name: "ada@example.com", again: false }],
+	};
+	const notes = { id: "notes", title: "Notes", host: "", tools: [], accounts: [{ name: "Ours", again: true }] };
+	const { done, screen, user } = await shown([
+		account("Executor", {
+			service: "added-1",
+			standard: true,
+			added,
+			tools: [tool("linear_list", true), tool("linear_add", false), tool("call", false)],
+			apps: { page: "https://app.executor.sh", all: [linear, notes] },
+		}),
+	]);
+	const apps = within(await screen.findByRole("list", { name: "Apps at Executor" }));
+	apps.getByText("ada@example.com");
+	apps.getByText("Sign in again at Executor");
+	apps.getByText("Only through the general tools");
+	await user.click(apps.getByRole("button", { name: /Linear/ }));
+	await user.click(
+		within(await apps.findByRole("group", { name: "Look things up" })).getByRole("button", { name: "Allow" }),
+	);
+	await waitFor(() =>
+		assert.deepEqual(done, [["setToolRule", { account: "Executor", tools: ["linear_list"], rule: "allow" }]]),
+	);
+	const general = within(screen.getByRole("region", { name: "General tools" }));
+	await user.click(
+		within(general.getByRole("group", { name: "Everything else" })).getByRole("button", { name: "Never" }),
+	);
+	await waitFor(() =>
+		assert.deepEqual(done.at(-1), ["setToolRule", { account: "Executor", tools: ["call"], rule: "never" }]),
+	);
+	assert.equal(
+		screen.getByRole("link", { name: /Manage at Executor/ }).getAttribute("href"),
+		"https://app.executor.sh",
+	);
+	await user.click(screen.getByRole("button", { name: "Refresh" }));
+	await waitFor(() => assert.deepEqual(done.at(-1), ["reconnect", { account: "Executor" }]));
+});

@@ -7,6 +7,7 @@ import type { Connection, ServiceTool } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { decideTool, RULES, type Rule, rulesFor, type WorkingKind } from "../rules.ts";
 import { type BuiltInId, kindsOf, PROVIDER_TITLES, SERVICES } from "../services.ts";
+import { AppsBehind } from "./apps.tsx";
 import type { Manage } from "./places.ts";
 import styles from "./styles.module.css";
 
@@ -161,10 +162,7 @@ export function AddedRules({
 }) {
 	const [wanted, setWanted] = useState(false);
 	const { t } = useMessages(messages);
-	const { account, added, service, toolRules, tools } = one;
-	const reading = tools.filter(({ reads }) => reads);
-	const sending = tools.filter(({ group }) => group === "send");
-	const others = tools.filter(({ group, reads }) => !reads && group !== "send" && group !== "delete");
+	const { account, added, apps, service, toolRules, tools } = one;
 	const shown = tools.filter(({ group }) => group !== "delete");
 	if (tools.length === 0) return <p className={styles.quiet}>{t("noTools")}</p>;
 	const decided = (tool: ServiceTool) => decideTool({ [service]: toolRules }, service, tool);
@@ -188,13 +186,51 @@ export function AddedRules({
 			/>
 		);
 	};
+	/** What only looks things up, the rest, what goes out, and each of them. */
+	const groups = (some: readonly ServiceTool[]) => {
+		const reading = some.filter(({ reads }) => reads);
+		const sending = some.filter(({ group }) => group === "send");
+		const others = some.filter(({ group, reads }) => !reads && group !== "send");
+		return (
+			<>
+				<ul>
+					{reading.length > 0 ? row(t("doLook"), t("toolCount", reading.length), reading) : null}
+					{others.length > 0 ? row(t("doOther"), t("toolCount", others.length), others) : null}
+					{sending.length > 0 ? row(t("doPublish"), t("publishLine"), sending) : null}
+				</ul>
+				<Collapsible.Root>
+					<Collapsible.Trigger className={styles.advanced}>
+						{t("eachTool")} <ExpandMoreIcon />
+					</Collapsible.Trigger>
+					<Collapsible.Panel>
+						<ul>
+							{some.map((tool) =>
+								row(
+									tool.name,
+									decided(tool).by === "changed" ? t("toolChanged") : tool.description.slice(0, 140),
+									[tool],
+								),
+							)}
+						</ul>
+					</Collapsible.Panel>
+				</Collapsible.Root>
+			</>
+		);
+	};
 	return (
 		<>
-			<ul>
-				{reading.length > 0 ? row(t("doLook"), t("toolCount", reading.length), reading) : null}
-				{others.length > 0 ? row(t("doOther"), t("toolCount", others.length), others) : null}
-				{sending.length > 0 ? row(t("doPublish"), t("publishLine"), sending) : null}
-			</ul>
+			{apps ? (
+				<AppsBehind
+					apps={apps}
+					by={added?.title ?? ""}
+					manage={manage}
+					onRefresh={async (ctx) => manage?.reconnect({ account }, ctx)}
+					rules={groups}
+					tools={shown}
+				/>
+			) : (
+				groups(shown)
+			)}
 			{manage && wanted && one.sends === false ? (
 				<div className={styles.need}>
 					<strong>{t("publishTitle", added?.title ?? "")}</strong>
@@ -215,23 +251,9 @@ export function AddedRules({
 					</div>
 				</div>
 			) : null}
-			{reading.length > 0 ? <p className={styles.quiet}>{t(added?.pack ? "piReads" : "itsWord")}</p> : null}
-			<Collapsible.Root>
-				<Collapsible.Trigger className={styles.advanced}>
-					{t("eachTool")} <ExpandMoreIcon />
-				</Collapsible.Trigger>
-				<Collapsible.Panel>
-					<ul>
-						{shown.map((tool) =>
-							row(
-								tool.name,
-								decided(tool).by === "changed" ? t("toolChanged") : tool.description.slice(0, 140),
-								[tool],
-							),
-						)}
-					</ul>
-				</Collapsible.Panel>
-			</Collapsible.Root>
+			{shown.some(({ reads }) => reads) ? (
+				<p className={styles.quiet}>{t(added?.pack ? "piReads" : "itsWord")}</p>
+			) : null}
 		</>
 	);
 }

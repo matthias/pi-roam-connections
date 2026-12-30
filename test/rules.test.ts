@@ -330,7 +330,12 @@ describe("the one way", () => {
 		const using = (what: RegExp) =>
 			files.filter((file) => what.test(readFileSync(new URL(file, root), "utf8"))).sort();
 		assert.deepEqual(using(/tools\/call/), ["server/mcp.ts"]);
-		assert.deepEqual(using(/\bcallTool\b/), ["server/added.ts", "server/google.ts", "server/mcp.ts"]);
+		assert.deepEqual(using(/\bcallTool\b/), [
+			"server/added.ts",
+			"server/executor.ts",
+			"server/google.ts",
+			"server/mcp.ts",
+		]);
 		assert.deepEqual(using(/\bnew Graph\(/), ["server/microsoft.ts"]);
 		assert.deepEqual(using(/from "\.\/(?:google|microsoft)\.ts"/), ["server/providers.ts"]);
 		assert.deepEqual(using(/\bAddedCalls\b/), ["server/account.ts", "server/added.ts"]);
@@ -346,6 +351,17 @@ describe("the one way", () => {
 		assert.equal(account.match(/\baddedCalls\.send\(/g)?.length, 1);
 		const added = readFileSync(new URL("server/added.ts", root), "utf8");
 		assert.equal(added.match(/\.callTool\(/g)?.length, 1);
+		// What Pi looks up at Executor by itself: these four, which only read, and no other way to call there.
+		const executor = readFileSync(new URL("server/executor.ts", root), "utf8");
+		assert.equal(executor.match(/callTool\b/g)?.length, 1);
+		assert.match(executor, /\.callTool\("call", \{ calls: asked \}/);
+		assert.match(executor, /!calls\.every\(\(\{ path \}\) => READS\.includes\(path\)\)\) return \[\]/);
+		assert.deepEqual(/const READS = \[([^\]]*)\]/.exec(executor)?.[1]?.match(/[\w.]+/g), [
+			"apps.list",
+			"appAccounts.appList",
+			"appAccounts.userList",
+			"accounts.signIn",
+		]);
 	});
 });
 

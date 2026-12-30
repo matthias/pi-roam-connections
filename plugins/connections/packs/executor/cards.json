@@ -1,6 +1,7 @@
 {
 	"version": 1,
 	"actions": {
+		"executor_*": { "rule": "ask" },
 		"call": {
 			"rule": "ask",
 			"title": { "en": "Use tools of your apps at Executor", "de": "Werkzeuge deiner Apps bei Executor benutzen" },

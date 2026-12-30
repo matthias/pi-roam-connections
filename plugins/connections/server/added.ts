@@ -64,7 +64,7 @@ const authOf = (
 		fetch: publicFetch,
 	});
 
-async function connected<T>(
+export async function connected<T>(
 	{ header, url }: Pick<Added, "header" | "url">,
 	opens: Opens,
 	work: (client: McpClient) => Promise<T>,

@@ -57,6 +57,19 @@ export const ServiceTool = obj({
 });
 export type ServiceTool = Static<typeof ServiceTool>;
 
+/** An app a person connected at a service that passes calls on to others, such as Executor. */
+export const AppBehind = obj({
+	id: str(),
+	title: str(),
+	/** Where its account goes, `""` while unknown: for its logo. */
+	host: str(),
+	/** Those of the service's tools that are the app's own. Without any, it is only reached with general ones. */
+	tools: arr(str()),
+	/** Whose accounts it uses there. Left out when the service didn't say. `again`: one has to sign in again there. */
+	accounts: opt(arr(obj({ name: str(), again: bool() }))),
+});
+export type AppBehind = Static<typeof AppBehind>;
+
 /** One account of a service, as those who may see it get it. */
 export const Connection = obj({
 	account: AccountId,
@@ -86,6 +99,8 @@ export const Connection = obj({
 	sends: opt(bool()),
 	/** The connector pack for its server. */
 	pack: opt(PackInfo),
+	/** The apps behind it, and the page where a person manages them. */
+	apps: opt(obj({ page: str(), all: arr(AppBehind) })),
 });
 export type Connection = Static<typeof Connection>;
 

@@ -623,6 +623,83 @@ describe("added, on a real server", () => {
 		for (const name of ["notes_add", "call"]) await assert.rejects(setRule(service, [name], "allow"), /just reads/);
 	});
 
+	it("shows the apps behind Executor with their accounts, and only reads there", async () => {
+		web.scopes = ["mcp"];
+		const own = (name: string, app: string, readOnlyHint: boolean) =>
+			tool(name, { description: `Live ${app}. Does it`, annotations: { readOnlyHint } });
+		web.tools = [
+			own("team_notes_list", "Team: Notes (team-notes)", true),
+			own("team_notes_add", "Team: Notes (team-notes)", false),
+			own("executor_apps_list", "Executor (executor)", true),
+			tool("search", { annotations: { readOnlyHint: true } }),
+			tool("call"),
+		];
+		const asked: string[] = [];
+		const linked = (id: string, label: string, email?: string) => ({
+			requirement: "it",
+			account: { id, label },
+			health: { account: id, info: email ? { email } : null, apps: [] },
+		});
+		const hosts = { accounts: { it: { definition: { name: "Linear", hosts: ["*.linear.app"] } } } };
+		const answers: Record<string, unknown> = {
+			"apps.list {}": [
+				{ id: "app_1", slug: "linear", name: "Linear\u202e", requirements: hosts },
+				{ id: "app_2", slug: "team-notes", name: "Team: Notes", requirements: {} },
+				{ id: "app_3", slug: "executor", name: "Executor", requirements: {} },
+			],
+			'appAccounts.appList {"path":{"app":"app_1"}}': [linked("acc_1", "Work", "ada@example.com")],
+			'appAccounts.userList {"path":{"app":"app_1"}}': [],
+			'appAccounts.userList {"path":{"app":"app_2"}}': [linked("acc_2", "Our notes")],
+			'accounts.signIn {"path":{"account":"acc_1"}}': { state: "saved", reconnectAt: null },
+			'accounts.signIn {"path":{"account":"acc_2"}}': { state: "reconnect" },
+		};
+		web.structured.call = ({ calls }) => ({
+			status: "completed",
+			execution: {
+				ok: true,
+				value: (calls as { path: string; input: unknown }[]).map(({ input, path }) => {
+					asked.push(path);
+					const value = answers[`${path.replace("tools.executor.", "")} ${JSON.stringify(input)}`];
+					return value === undefined ? { path, ok: false, error: {} } : { path, ok: true, value };
+				}),
+			},
+		});
+		const added = await look("https://mcp.executor.sh/mcp");
+		assert.equal(await signIn(added, "page"), undefined);
+		const { service } = added;
+		const [one] = await as(owner, async (ctx) =>
+			until(
+				(await edit(ctx)).connections,
+				(all) => all.some(({ apps }) => apps?.all.some(({ accounts }) => accounts !== undefined)),
+				within("the accounts there", ctx),
+			),
+		);
+		assert.deepEqual(one!.apps, {
+			page: "https://app.executor.sh",
+			all: [
+				{ id: "executor", title: "Executor", host: "", tools: ["executor_apps_list"] },
+				{
+					id: "linear",
+					title: "Linear",
+					host: "linear.app",
+					tools: [],
+					accounts: [{ name: "ada@example.com", again: false }],
+				},
+				{
+					id: "team-notes",
+					title: "Team: Notes",
+					host: "",
+					tools: ["team_notes_list", "team_notes_add"],
+					accounts: [{ name: "Our notes", again: true }],
+				},
+			],
+		});
+		for (const path of asked)
+			assert.match(path, /^tools\.executor\.(apps|appAccounts|accounts)\.(list|appList|userList|signIn)$/);
+		await assert.rejects(setRule(service, ["executor_apps_list"], "allow"), /just reads/);
+		await setRule(service, ["team_notes_list"], "allow");
+	});
+
 	const names = (mine = false) =>
 		as(owner, async (ctx) => {
 			const held = mine ? await ctx.get(Mine, {}) : await edit(ctx);

@@ -138,6 +138,8 @@ The key is the tool's name as the service lists it. For each:
 | `result.fields[].as`, `values` | As in `fields`; `number` and `amount` are written the reader's way. `values` shows the words instead of the value |
 | `result.inside` | The element of `text` that holds the text itself, when the service wraps it |
 
+An action's name may end in `*`, as in `admin_*`: it holds for every tool that starts like this and has no entry of its own.
+
 A result view needs an answer in JSON. When the answer has another shape than the pack thinks, nothing is shown and the agent still gets it whole.
 
 ### SKILL.md

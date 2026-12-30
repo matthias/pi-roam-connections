@@ -193,6 +193,16 @@ img[data-logo] {
 	gap: 8px;
 	padding: 0 16px 14px 60px;
 }
+/* The apps behind an account, above their rules. */
+.behind {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 14px;
+}
+.behind > :first-child {
+	margin-inline-end: auto;
+}
 .rule {
 	display: flex;
 	flex-wrap: wrap;

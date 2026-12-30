@@ -26,6 +26,7 @@ const FREE = new Set(["CC0-1.0", "MIT"]);
 /** Domains a service has beside the one in theSVG's data. */
 const ALSO = {
 	"notion.com": "notion",
+	"github.com": "github",
 	"githubcopilot.com": "github",
 	"gitlab.com": "gitlab",
 	"x.com": "x",

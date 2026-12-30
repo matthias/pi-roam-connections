@@ -60,6 +60,8 @@ export class FakeWeb {
 	/** The client ID of the app that is registered at own.example.com. */
 	app = "my-app";
 	registered: Json[] = [];
+	/** What a tool answers as data, by its name. */
+	structured: { [tool: string]: (args: Json) => Json } = {};
 	/** The permission a tool at the service with a sign-in is refused for, by the tool's name. */
 	lacks: { [tool: string]: string } = {};
 	/** What Cloudflare or Executor lets apps ask for. */
@@ -328,6 +330,8 @@ export class FakeWeb {
 		if (method !== "tools/call") return json({ jsonrpc: "2.0", id, error: { code: -32601, message: "No" } });
 		this.calls.push({ name: params.name, arguments: params.arguments });
 		const done = (words: string) => answer({ content: [{ type: "text", text: words }] });
+		const data = this.structured[String(params.name)]?.((params.arguments ?? {}) as Json);
+		if (data) return json(answer({ content: [], structuredContent: data }));
 		const known = this.results[String(params.name)];
 		if (params.name !== "change") return json(done(known === undefined ? "found it" : JSON.stringify(known)));
 		// Asks while the call is out, on the call's own stream.

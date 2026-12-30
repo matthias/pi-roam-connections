@@ -229,6 +229,7 @@ export const LOGO_FILES: Readonly<Record<string, readonly [url: string, kind: Lo
 	"figma.com": [_figma, "picture"],
 	"firecrawl.dev": [_firecrawl, "picture"],
 	"g2.com": [_g2, "picture"],
+	"github.com": [_github, "outline"],
 	"githubcopilot.com": [_github, "outline"],
 	"gitlab.com": [_gitlab, "picture"],
 	"glama.ai": [_glama, "outline"],
