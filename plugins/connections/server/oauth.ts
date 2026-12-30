@@ -87,9 +87,14 @@ export async function signInAtService(
 		}
 		return response;
 	};
+	// A browser may ask for the page twice. Pi's client no longer knows the second one, but nothing went wrong.
+	let received = false;
 	const { callback, redirectUrl } = await listenForLoopbackSignIn({
 		...client,
-		renderPage: ({ ok }) => (ok ? RECEIVED : returnPageHtml("failed")),
+		renderPage: ({ ok }) => {
+			received ||= ok;
+			return received ? RECEIVED : returnPageHtml("failed");
+		},
 	}).catch((error: unknown) => {
 		throw portProblem(error);
 	});

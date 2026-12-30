@@ -574,10 +574,12 @@ describe("added, on a real server", () => {
 		assert.deepEqual([added.title, added.signIn], ["Executor", "oauth"]);
 		assert.equal(added.url, "https://mcp.executor.sh/mcp?elicitation_mode=native");
 		const failure = await signIn(added, "page", {
-			go: (page) => {
+			go: async (page) => {
 				assert.equal(page.searchParams.get("scope"), "mcp offline_access");
 				assert.equal(page.searchParams.get("resource"), added.url, "with what its page starts with");
-				return allow(page);
+				// The browser asks for the last page twice.
+				for (const shown of await Promise.all([allow(page), allow(page)]))
+					assert.match(shown, /finishes by itself/);
 			},
 		});
 		assert.equal(failure, undefined);

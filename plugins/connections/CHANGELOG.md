@@ -14,6 +14,7 @@
 ### Fixed
 
 - **Connect** on the card in the chat works again for services such as GitHub, X and Cloudflare. The page stopped with an error before.
+- After signing in at a service, the browser could say that signing in didn't finish although the account was connected.
 
 ## [0.1.5] - 2026-12-28
 
