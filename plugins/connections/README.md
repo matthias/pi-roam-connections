@@ -1,6 +1,6 @@
 # Connections
 
-Gmail, Google Drive, Outlook, OneDrive, Notion and other services for Pi's agents. Each account belongs to you alone unless you share it, and you decide what agents may do with it.
+Gmail, Google Drive, Outlook, OneDrive, Notion, Slack, Executor and other services for Pi's agents. Each account belongs to you alone unless you share it, and you decide what agents may do with it.
 
 ![The Connections page in Pi, with accounts only for you and accounts shared with the team](https://raw.githubusercontent.com/matthias/pi-roam-connections/main/.github/readme/connections.png)
 
@@ -104,5 +104,7 @@ Any other service with a public MCP server can be added by search or by its addr
 - [Use it from another plugin](https://github.com/matthias/pi-roam-connections#for-other-plugins)
 - [Write a connector pack](https://github.com/matthias/pi-roam-connections/blob/main/docs/connector-packs.md)
 - [Report a problem](https://github.com/matthias/pi-roam-connections/issues)
+
+[Executor](https://executor.sh) is made by Rhys Sullivan ([@RhysSullivan](https://x.com/RhysSullivan) on X) and [open source](https://github.com/UsefulSoftwareCo/executor).
 
 MIT. Parts are adapted from howaboua-agent-stuff, see [THIRD-PARTY-NOTICES](https://github.com/matthias/pi-roam-connections/blob/main/THIRD-PARTY-NOTICES). The logos and names of the services belong to their owners.

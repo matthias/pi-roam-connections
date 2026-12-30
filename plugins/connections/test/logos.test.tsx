@@ -4,7 +4,7 @@ import { it } from "node:test";
 import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { waitFor } from "@testing-library/dom";
 import { FEATURED } from "../added.ts";
-import { fileOf } from "../web/logos.tsx";
+import { appLogo, fileOf } from "../web/logos.tsx";
 import { Tile } from "../web/parts.tsx";
 
 it("draws a known service's logo from a file of the plugin", async () => {
@@ -43,4 +43,19 @@ it("knows a logo by its whole domain only", () => {
 		"x.workers.dev",
 	])
 		assert.equal(fileOf(host), undefined, host);
+});
+
+it("knows the apps behind an account by what they are called there", () => {
+	const of = (id: string) => {
+		const { host, service } = appLogo(id);
+		return service === "added-behind" ? host : service;
+	};
+	assert.deepEqual(["gmail", "google-calendar", "google-drive", "supabase", "linear-2", "our-own-tool"].map(of), [
+		"gmail",
+		"calendar",
+		"drive",
+		"supabase.com",
+		"linear.app",
+		"",
+	]);
 });

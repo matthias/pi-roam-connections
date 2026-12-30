@@ -190,6 +190,7 @@ img[data-logo] {
 }
 .rules {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 8px;
 	padding: 0 16px 14px 60px;
 }
@@ -211,8 +212,10 @@ img[data-logo] {
 	gap: 6px 12px;
 	padding-block: 6px;
 }
+/* A tool's name can be one long word: it breaks, so the rule beside it stays in view. */
 .rule > .words {
 	flex: 1 1 160px;
+	overflow-wrap: anywhere;
 }
 .rule [role="group"] {
 	flex: none;

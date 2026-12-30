@@ -4,6 +4,7 @@ import { ErrorLine, ExpandMoreIcon, OpenInNewIcon, useAction, useMessages } from
 import type { ReactNode } from "react";
 import type { AppBehind, Connection, ServiceTool } from "../contract.ts";
 import { messages } from "../messages.ts";
+import { appLogo, fileOf } from "./logos.tsx";
 import { Tile } from "./parts.tsx";
 import type { Manage } from "./places.ts";
 import styles from "./styles.module.css";
@@ -79,7 +80,7 @@ export function AppsBehind({
 }
 
 function App({
-	app: { accounts, host, title, tools },
+	app: { accounts, host, id, title, tools },
 	by,
 	children,
 }: {
@@ -91,9 +92,10 @@ function App({
 	const { t } = useMessages(messages);
 	const names = accounts?.map(({ name }) => name).filter(Boolean) ?? [];
 	const again = accounts?.some((one) => one.again) === true;
+	const logo = fileOf(host) ? { service: "added-behind", host } : appLogo(id);
 	const head = (
 		<>
-			<Tile name={title} service="added-behind" url={host ? `https://${host}/` : ""} />
+			<Tile name={title} service={logo.service} url={logo.host ? `https://${logo.host}/` : ""} />
 			<span className={styles.words}>
 				<span>{title}</span>
 				{names.length > 0 ? <span className={styles.quiet}>{names.join(", ")}</span> : null}
