@@ -651,23 +651,28 @@ describe("added, on a real server", () => {
 			tool("call"),
 		];
 		const asked: string[] = [];
-		const linked = (id: string, label: string, email?: string) => ({
+		const linked = (id: string, label: string, state: string, email?: string) => ({
 			requirement: "it",
 			account: { id, label },
+			signIn: { state },
 			health: { account: id, info: email ? { email } : null, apps: [] },
 		});
 		const hosts = { accounts: { it: { definition: { name: "Linear", hosts: ["*.linear.app"] } } } };
+		// The names and shapes of the hosted Executor. An Executor on one's own computer has others.
 		const answers: Record<string, unknown> = {
-			"apps.list {}": [
+			"context.get {}": { organization: "org_1", slug: "ada", role: "owner" },
+			'appManagement.list {"path":{"organization":"org_1"}}': [
 				{ id: "app_1", slug: "linear", name: "Linear\u202e", requirements: hosts },
 				{ id: "app_2", slug: "team-notes", name: "Team: Notes", requirements: {} },
 				{ id: "app_3", slug: "executor", name: "Executor", requirements: {} },
 			],
-			'appAccounts.appList {"path":{"app":"app_1"}}': [linked("acc_1", "Work", "ada@example.com")],
-			'appAccounts.userList {"path":{"app":"app_1"}}': [],
-			'appAccounts.userList {"path":{"app":"app_2"}}': [linked("acc_2", "Our notes")],
-			'accounts.signIn {"path":{"account":"acc_1"}}': { state: "saved", reconnectAt: null },
-			'accounts.signIn {"path":{"account":"acc_2"}}': { state: "reconnect" },
+			'appAccounts.appList {"path":{"organization":"org_1","app":"app_1"}}': [
+				linked("acc_1", "Work", "saved", "ada@example.com"),
+			],
+			'appAccounts.userList {"path":{"organization":"org_1","app":"app_1"}}': [],
+			'appAccounts.userList {"path":{"organization":"org_1","app":"app_2"}}': [
+				linked("acc_2", "Our notes", "reconnect"),
+			],
 		};
 		web.structured.call = ({ calls }) => ({
 			status: "completed",
@@ -712,7 +717,7 @@ describe("added, on a real server", () => {
 			],
 		});
 		for (const path of asked)
-			assert.match(path, /^tools\.executor\.(apps|appAccounts|accounts)\.(list|appList|userList|signIn)$/);
+			assert.match(path, /^tools\.executor\.(context\.get|appManagement\.list|appAccounts\.(appList|userList))$/);
 		await assert.rejects(setRule(service, ["executor_apps_list"], "allow"), /just reads/);
 		await setRule(service, ["team_notes_list"], "allow");
 	});

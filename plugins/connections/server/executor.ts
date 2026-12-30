@@ -12,8 +12,8 @@ const HOST = "mcp.executor.sh";
 const MANAGER = "executor";
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 /** All that Pi asks there by itself. Each only reads. */
-const READS = ["apps.list", "appAccounts.appList", "appAccounts.userList", "accounts.signIn"] as const;
-type Read = { readonly path: (typeof READS)[number]; readonly input: unknown };
+const READS = ["context.get", "appManagement.list", "appAccounts.appList", "appAccounts.userList"] as const;
+type Read = { readonly path: (typeof READS)[number]; readonly input: { readonly path?: object } };
 const MOST_APPS = 50;
 const READ_MS = 30_000;
 
@@ -63,7 +63,11 @@ export async function seenAt(added: Added, opens: Opens, context?: AbortSignal):
 			const answers = isRecord(run) && run.ok === true ? list(run.value) : [];
 			return asked.map((_, at) => (answers[at]?.ok === true ? answers[at].value : undefined));
 		};
-		const [all] = await read([{ path: "apps.list", input: {} }]);
+		// Executor fills in the team by itself only for some sign-ins of its own app.
+		const [found] = await read([{ path: "context.get", input: {} }]);
+		const team =
+			isRecord(found) && typeof found.organization === "string" ? { organization: found.organization } : {};
+		const [all] = await read([{ path: "appManagement.list", input: { path: team } }]);
 		if (!Array.isArray(all)) return undefined;
 		const apps = list(all)
 			.filter(({ slug }) => typeof slug === "string" && SLUG.test(slug) && slug !== MANAGER)
@@ -73,22 +77,11 @@ export async function seenAt(added: Added, opens: Opens, context?: AbortSignal):
 			apps.flatMap(({ id }) =>
 				(["appAccounts.appList", "appAccounts.userList"] as const).map((path) => ({
 					path,
-					input: { path: { app: id } },
+					input: { path: { ...team, app: id } },
 				})),
 			),
 		);
 		const of = apps.map((_, at) => [linked[at * 2], linked[at * 2 + 1]]);
-		const ids = [
-			...new Set(
-				linked
-					.flatMap(list)
-					.flatMap(({ account }) => (isRecord(account) && typeof account.id === "string" ? [account.id] : [])),
-			),
-		];
-		const states = await read(
-			ids.map((account) => ({ path: "accounts.signIn" as const, input: { path: { account } } })),
-		);
-		const again = new Set(ids.filter((_, at) => list([states[at]])[0]?.state === "reconnect"));
 		return apps.map(({ id, name, requirements, slug }, at) => ({
 			id: String(slug),
 			title: plain(String(name ?? ""), 80) || String(slug),
@@ -96,7 +89,7 @@ export async function seenAt(added: Added, opens: Opens, context?: AbortSignal):
 			...(of[at]!.every((one) => one === undefined)
 				? {}
 				: {
-						accounts: of[at]!.flatMap(list).flatMap(({ account, health }) => {
+						accounts: of[at]!.flatMap(list).flatMap(({ account, health, signIn }) => {
 							if (!isRecord(account)) return [];
 							const info = isRecord(health) && isRecord(health.info) ? health.info : {};
 							const said = [info.email, info.username, account.label, info.displayName];
@@ -107,7 +100,7 @@ export async function seenAt(added: Added, opens: Opens, context?: AbortSignal):
 							return [
 								{
 									name: plain(String(said.find((one) => typeof one === "string" && one.trim()) ?? ""), 200),
-									again: refused || again.has(String(account.id)),
+									again: refused || (isRecord(signIn) && signIn.state === "reconnect"),
 								},
 							];
 						}),

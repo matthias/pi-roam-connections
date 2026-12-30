@@ -357,10 +357,10 @@ describe("the one way", () => {
 		assert.match(executor, /\.callTool\("call", \{ calls: asked \}/);
 		assert.match(executor, /!calls\.every\(\(\{ path \}\) => READS\.includes\(path\)\)\) return \[\]/);
 		assert.deepEqual(/const READS = \[([^\]]*)\]/.exec(executor)?.[1]?.match(/[\w.]+/g), [
-			"apps.list",
+			"context.get",
+			"appManagement.list",
 			"appAccounts.appList",
 			"appAccounts.userList",
-			"accounts.signIn",
 		]);
 	});
 });

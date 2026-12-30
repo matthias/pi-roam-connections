@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- The page of an **Executor** account reads your apps there again. It said that Pi can't see them although you were signed in. Thanks to Lucas Meijer for the report.
+
 ## [0.1.6] - 2026-12-30
 
 ### New
