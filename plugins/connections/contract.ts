@@ -190,8 +190,12 @@ const MANAGE = {
 	setToolRule: method(obj({ account: AccountId, tools: arr(str(), { max: 1000 }), rule: Rule }), nul()),
 	/** Asks the directory, which sees the words. Fails when it can't be reached. */
 	search: method(obj({ words: str({ min: 1, max: 100 }) }), arr(Found)),
-	/** Asks the server itself what signing in to it takes. `pack`: for one used through that pack's actions. */
-	look: method(obj({ url: str({ max: 2000 }), found: opt(Found), pack: opt(str({ max: 64 })) }), Offer),
+	/** Asks the server itself what signing in to it takes. `pack`: for one used through that pack's actions.
+	 * `name`: what the person calls it. */
+	look: method(
+		obj({ url: str({ max: 2000 }), found: opt(Found), pack: opt(str({ max: 64 })), name: opt(str({ max: 80 })) }),
+		Offer,
+	),
 	/** Adds a service that needs no sign-in. One that is there already stays the only one. */
 	add: method(Added, AccountId),
 	setRule: method(obj({ account: AccountId, kind: WorkingKind, rule: Rule }), nul()),
@@ -329,6 +333,8 @@ export const Mine = connectionsPlugin.remote("mine", {
 		services: arr(PackService),
 		/** The connectors an agent wrote and they added. */
 		written: arr(WrittenConnector),
+		/** Whether agents may suggest connectors on this Pi. */
+		suggesting: bool(),
 		/** Their sign-in, here or in a place. */
 		signIn: union([SignInNow, nul()]),
 	},

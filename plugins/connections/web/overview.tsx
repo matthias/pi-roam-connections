@@ -10,11 +10,14 @@ import {
 	useLinks,
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
+import { useRef } from "react";
 import { FEATURED, type PackService } from "../added.ts";
 import type { Connection, ConnectionsId } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { SERVICE_IDS, type ServiceId } from "../services.ts";
+import type { Look } from "./add.tsx";
 import { useWords } from "./drawn.tsx";
+import { AddYourOwn } from "./own.tsx";
 import { featuredLine, Tile, Titled, useServiceWords } from "./parts.tsx";
 import type { Place } from "./places.ts";
 import styles from "./styles.module.css";
@@ -51,6 +54,7 @@ export interface Here {
 export function Overview({
 	connections,
 	here,
+	looking,
 	onAdd,
 	onConnect,
 	onLook,
@@ -66,6 +70,7 @@ export function Overview({
 	/** The place whose settings this is in, `undefined` in the person's own. */
 	readonly here: Here | undefined;
 	readonly places: readonly Place[] | undefined;
+	readonly looking: Look;
 	readonly onAdd: (words: string) => void;
 	readonly onConnect: (service: ServiceId) => void;
 	readonly onLook: (one: (typeof FEATURED)[number]) => void;
@@ -80,6 +85,8 @@ export function Overview({
 	const words = useServiceWords();
 	const say = useWords();
 	const links = useLinks();
+	/** Below a long list, so the list's heading leads there. */
+	const ownWays = useRef<HTMLDivElement>(null);
 	const own = byService(connections);
 	const list = here?.list;
 	const shared = [
@@ -190,9 +197,18 @@ export function Overview({
 			{rows.length === 0 && shared.length === 0 ? <p className={styles.quiet}>{t("friendly")}</p> : null}
 			<Titled
 				end={
-					<button className={styles.linkButton} onClick={() => onAdd("")} type="button">
-						{t("browseAll")}
-					</button>
+					<span className={styles.links}>
+						<button
+							className={styles.linkButton}
+							onClick={() => ownWays.current?.scrollIntoView({ block: "center" })}
+							type="button"
+						>
+							{t("ownTitle")}
+						</button>
+						<button className={styles.linkButton} onClick={() => onAdd("")} type="button">
+							{t("browseAll")}
+						</button>
+					</span>
 				}
 				title={t("addHeading")}
 			>
@@ -222,6 +238,9 @@ export function Overview({
 					))}
 				</ul>
 			</Titled>
+			<div ref={ownWays}>
+				<AddYourOwn looking={looking} />
+			</div>
 			<SuggestSwitch />
 			{here || shared.length === 0 ? <p className={styles.quiet}>{t(here ? "toMineAll" : "toShared")}</p> : null}
 		</div>

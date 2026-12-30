@@ -14,11 +14,15 @@ import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "rea
 import { type Added, BEARER, FEATURED, type Found, hostOf, type PackService, type Unfit } from "../added.ts";
 import { messages } from "../messages.ts";
 import { SERVICE_IDS, SERVICES, type ServiceId } from "../services.ts";
+import { AddYourOwn } from "./own.tsx";
 import { Back, Tile, Titled } from "./parts.tsx";
 import type { Manage } from "./places.ts";
 import styles from "./styles.module.css";
 
 const DIRECTORY = "https://integrations.sh";
+/** Whether a person typed or pasted a server's address rather than a service's name. */
+export const isAddress = (text: string): boolean =>
+	/^https?:\/\/\S+$/i.test(text) || /^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?\/\S+$/i.test(text);
 /** How long nobody types before the directory is asked. */
 const STILL_MS = 500;
 
@@ -36,7 +40,10 @@ export type Look = {
 	readonly at: string;
 	readonly failed: { readonly at: string; readonly why: Unfit | "lookFailed" } | undefined;
 	/** `pack`: for a service used through that pack's actions. */
-	look(url: string, found?: Found, pack?: string): Promise<void>;
+	look(
+		url: string,
+		about?: { readonly found?: Found; readonly pack?: string | undefined; readonly name?: string },
+	): Promise<void>;
 };
 /** Asks a server what signing in to it takes. */
 export function useLook(manage: Manage | undefined, onOffer: (added: Added) => void): Look {
@@ -48,13 +55,16 @@ export function useLook(manage: Manage | undefined, onOffer: (added: Added) => v
 	return {
 		at,
 		failed,
-		look: async (url, found, pack) => {
+		look: async (url, { found, name, pack } = {}) => {
 			if (!manage) return;
 			const mine = ++turn.current;
 			setFailed(undefined);
 			setAt(url);
 			const result = await action.overlap((ctx) =>
-				manage.look({ url, ...(found ? { found } : {}), ...(pack ? { pack } : {}) }, ctx),
+				manage.look(
+					{ url, ...(found ? { found } : {}), ...(pack ? { pack } : {}), ...(name ? { name } : {}) },
+					ctx,
+				),
 			);
 			if (turn.current !== mine) return;
 			setAt("");
@@ -89,9 +99,9 @@ export function AddPage({
 	const { t } = useMessages(messages);
 	const searching = useAction(manage);
 	const [found, setFound] = useState<{ readonly words: string; readonly all: readonly Found[] | undefined }>();
-	const [address, setAddress] = useState("");
-	const [byAddress, setByAddress] = useState(false);
 	const wanted = words.trim();
+	/** An address goes to its server alone, not to the directory. */
+	const typed = isAddress(wanted);
 	const latest = useRef("");
 	latest.current = wanted;
 	const search = useEffectEvent(async () => {
@@ -100,10 +110,10 @@ export function AddPage({
 			setFound({ words: wanted, all: result.kind === "done" ? result.value : undefined });
 	});
 	useEffect(() => {
-		if (wanted.length < 2) return;
+		if (wanted.length < 2 || typed) return;
 		const timer = setTimeout(() => void search(), STILL_MS);
 		return () => clearTimeout(timer);
-	}, [wanted]);
+	}, [typed, wanted]);
 
 	const matches = (name: string) => name.toLowerCase().includes(wanted.toLowerCase());
 	const known = SERVICE_IDS.filter((service) => matches(SERVICES[service].title));
@@ -120,7 +130,7 @@ export function AddPage({
 			failed={looking.failed?.at === one.url ? t(looking.failed.why) : undefined}
 			line={about}
 			name={one.name}
-			onConnect={() => looking.look(one.url, one)}
+			onConnect={() => looking.look(one.url, { found: one })}
 			pending={looking.at === one.url}
 			service=""
 			url={one.url}
@@ -135,6 +145,19 @@ export function AddPage({
 				placeholder={t("findPlaceholder")}
 				value={words}
 			/>
+			{typed ? (
+				<ul className={styles.box}>
+					<Hit
+						failed={looking.failed?.at === wanted ? t(looking.failed.why) : undefined}
+						line={t("byAddressLine")}
+						name={wanted}
+						onConnect={() => looking.look(wanted)}
+						pending={looking.at === wanted}
+						service=""
+						url={wanted}
+					/>
+				</ul>
+			) : null}
 			{known.length + featured.length + packed.length + usable.length > 0 ? (
 				<Titled title={t("direct")}>
 					<ul className={styles.box}>
@@ -155,7 +178,7 @@ export function AddPage({
 					</ul>
 				</Titled>
 			) : null}
-			{wanted.length >= 2 && !answered ? (
+			{wanted.length >= 2 && !typed && !answered ? (
 				<p aria-live="polite" className={styles.quiet}>
 					{t("searching")}
 				</p>
@@ -173,43 +196,8 @@ export function AddPage({
 					</ul>
 				</Titled>
 			) : null}
+			<AddYourOwn looking={looking} />
 			<div className={styles.section}>
-				<p className={styles.quiet}>
-					{t("notListed")}{" "}
-					<button className={styles.linkButton} onClick={() => setByAddress(true)} type="button">
-						{t("withAddress")}
-					</button>
-				</p>
-				{byAddress ? (
-					<form
-						className={styles.paste}
-						onSubmit={(event) => {
-							event.preventDefault();
-							looking.look(address);
-						}}
-					>
-						<Input
-							aria-label={t("addressLabel")}
-							autoComplete="off"
-							autoFocus
-							inputMode="url"
-							onChange={(event) => setAddress(event.currentTarget.value)}
-							placeholder="https://mcp.example.com/mcp"
-							value={address}
-						/>
-						<Button
-							disabled={address.trim() === ""}
-							hierarchy="secondary"
-							pending={looking.at !== "" && looking.at === address}
-							type="submit"
-						>
-							{t("pasteSend")}
-						</Button>
-					</form>
-				) : null}
-				{byAddress && looking.failed && looking.failed.at === address ? (
-					<ErrorLine text={t(looking.failed.why)} />
-				) : null}
 				<p className={styles.quiet}>
 					{t("directoryLine")}{" "}
 					<a className={styles.link} href={DIRECTORY} rel="noopener noreferrer" target="_blank">
@@ -222,8 +210,7 @@ export function AddPage({
 }
 
 /** An MCP server is found by its address, a pack's own actions by the pack. */
-export const lookAtPack = (looking: Look, { mcp, pack, url }: PackService) =>
-	looking.look(url, undefined, mcp ? undefined : pack);
+export const lookAtPack = (looking: Look, { mcp, pack, url }: PackService) => looking.look(url, mcp ? {} : { pack });
 
 /** A service used through a pack's actions. Where everybody has an address of their own, it is asked for first. */
 function OwnAddress({
@@ -260,7 +247,7 @@ function OwnAddress({
 					className={styles.paste}
 					onSubmit={(event) => {
 						event.preventDefault();
-						looking.look(address, undefined, pack);
+						looking.look(address, { pack });
 					}}
 				>
 					<Input

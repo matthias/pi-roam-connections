@@ -5,7 +5,7 @@ import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { waitFor } from "@testing-library/dom";
 import { useState } from "react";
 import { type Added, BEARER, type Found, type Offer, type PackService } from "../added.ts";
-import { AddPage, useLook } from "../web/add.tsx";
+import { AddPage, isAddress, useLook } from "../web/add.tsx";
 import { ConnectPage } from "../web/connect.tsx";
 import type { Manage } from "../web/places.ts";
 import type { Connecting } from "../web/use-connect.ts";
@@ -116,13 +116,32 @@ it("shows the server's real address and where the entry comes from, then hands t
 });
 
 it("says why a service can't be added, and when the directory is down", async () => {
-	const { screen, user } = await pages({ offer: offer({ from: "" }, "ownApp") });
+	const { looked, screen, user } = await pages({ offer: offer({ from: "" }, "ownApp") });
 	await user.type(await screen.findByPlaceholderText("Find a service, such as Notion"), "mail");
 	await screen.findByText(/directory can't be reached/);
-	await user.click(screen.getByRole("button", { name: "Add by address" }));
-	await user.type(screen.getByRole("textbox", { name: "Address of the MCP server" }), "key.example.com");
+	await user.click(screen.getByRole("button", { name: "From an MCP server" }));
+	await user.type(await screen.findByRole("textbox", { name: "Address of the MCP server" }), "key.example.com");
+	await user.type(screen.getByRole("textbox", { name: "Name (optional)" }), "Our keys");
 	await user.click(screen.getByRole("button", { name: "Continue" }));
 	await screen.findByText(/only lets registered apps in/);
+	assert.deepEqual(looked, [{ url: "key.example.com", name: "Our keys" }]);
+});
+
+it("takes an address in the search field, and keeps it from the directory", async () => {
+	const { looked, screen, searched, user } = await pages({ found: [], offer: offer({ from: "" }) });
+	await user.type(await screen.findByPlaceholderText("Find a service, such as Notion"), URL_);
+	const add = await screen.findByRole("button", { name: `Connect ${URL_}` });
+	await new Promise((resolve) => setTimeout(resolve, 700));
+	assert.deepEqual(searched, []);
+	assert.equal(screen.queryByText("Searching…"), null);
+	await user.click(add);
+	await screen.findByLabelText("Key");
+	assert.deepEqual(looked, [{ url: URL_ }]);
+});
+
+it("knows an address from a service's name", () => {
+	for (const text of ["https://a.example/mcp", "a.example.com/mcp"]) assert.equal(isAddress(text), true, text);
+	for (const text of ["monday.com", "Notion", "read / write", "https://"]) assert.equal(isAddress(text), false, text);
 });
 
 it("asks for the address of a service of one's own, and for a yes to a private one", async () => {

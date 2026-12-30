@@ -324,7 +324,13 @@ describe("on a real server", () => {
 		await says(ada, before);
 		assert.match((await told(before, ada)) ?? "", /does not exist/);
 		assert.equal(await turn(ada, true), "no switch");
+		const sees = (on: boolean) =>
+			as(ada, async (ctx) =>
+				until((await ctx.get(Mine, {})).suggesting, (now) => now === on, within("what her page says", ctx)),
+			);
+		await sees(false);
 		assert.equal(await turn(kim, true), "done");
+		await sees(true);
 		const session = await chat(ada, false, "return await tools.mcp__pi_connections__connector_guide({});");
 		await says(ada, session);
 		assert.match((await told(session, ada)) ?? "", /Write a connector/);

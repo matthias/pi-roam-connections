@@ -55,7 +55,11 @@
 	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
 }
 .page .item [data-error-line],
-.page .item .paste {
+.page .item .labelled {
+	display: grid;
+	gap: 6px;
+}
+.paste {
 	padding: 0 16px 12px;
 }
 .greyed {
@@ -322,6 +326,10 @@ img[data-logo] {
 }
 .activity > li > :nth-child(3) {
 	flex-basis: 100%;
+}
+.links {
+	display: flex;
+	gap: 16px;
 }
 .linkButton {
 	padding: 0;

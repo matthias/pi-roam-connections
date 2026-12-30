@@ -272,8 +272,10 @@ export default defineFacet((host, facet) => {
 				person: () => person,
 			});
 			const log = self.get(Log, {});
+			const switches = self.liveQuery(self.get(Written, {}).switches.all, {}, { first: 10 });
 			return {
 				...methods,
+				suggesting: self.derive([switches], ([{ rows }]) => rows.some(({ on }) => on)),
 				thing: self.derive([self.get(OneThing, { kind: PersonalKind.name }).thing], ([thing]) => thing as never),
 				connections: self.derive([accounts.connections], ([all]) => all.filter(({ owner }) => owner === person)),
 				clients: clients(person),

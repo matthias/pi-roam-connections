@@ -192,7 +192,12 @@ export function managing(
 		},
 		search: ({ words }: { words: string }, ctx: Context) => search(words, ctx.abortSignal),
 		look: async (
-			{ found, pack, url }: { url: string; found?: Parameters<typeof lookAt>[1]; pack?: string },
+			{
+				found,
+				name = "",
+				pack,
+				url,
+			}: { url: string; found?: Parameters<typeof lookAt>[1]; pack?: string; name?: string },
 			ctx: Context,
 		): Promise<Offer> => {
 			const packs = await packsNow(ctx);
@@ -206,7 +211,10 @@ export function managing(
 				);
 				// The pack's name for it is a checked one.
 				const known = packFor(packs, { url: offer.added.url });
-				if (!known) return offer;
+				if (!known) {
+					const title = plain(name, 80) || offer.added.title;
+					return { ...offer, added: { ...offer.added, title } };
+				}
 				const added = { ...offer.added, title: known.title };
 				// Its server wants an app registered there, and takes the key the pack helps to make as well.
 				if (known.key && (added.signIn === "app" || offer.unfit === "ownApp"))

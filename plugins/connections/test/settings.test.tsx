@@ -239,3 +239,12 @@ it("goes on after the window that started it is closed, and tells the one still 
 	await second.findByText("Connect a Gmail account");
 	second.getByText("You didn't allow it on that page.");
 });
+
+it("tells whoever isn't an admin that one has to switch it on", async () => {
+	const { first, page } = await windows();
+	await page.user.click(await first.findByRole("button", { name: "Let your agent build it" }));
+	const sheet = within(await page.screen.findByRole("dialog"));
+	await sheet.findByText(/An admin can switch it on/);
+	assert.equal(sheet.queryByRole("switch"), null);
+	assert.equal(sheet.queryByRole("textbox"), null, "no prompt that leads nowhere");
+});

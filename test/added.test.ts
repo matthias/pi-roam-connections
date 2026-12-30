@@ -352,6 +352,13 @@ describe("added, on a real server", () => {
 		return added;
 	};
 
+	it("takes the person's own name for a server, without line breaks or hidden characters", async () => {
+		const named = async (name: string) =>
+			as(owner, async (ctx) => (await (await edit(ctx)).look({ url: OPEN, name }, ctx)).added.title);
+		assert.equal(await named(" Our\n\u202eserver "), "Our server");
+		assert.equal(await named(" "), "A fake server", "its own without one");
+	});
+
 	it("asks before each call, shows whose tool it is, and passes the service's own question on", async () => {
 		const { service } = await add(OPEN, FOUND);
 		await statusIs(service, "connected");
