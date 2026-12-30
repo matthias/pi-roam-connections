@@ -104,6 +104,8 @@ export const PackService = obj({
 	line: opt(Words),
 	/** Its address, `""` when everybody has one of their own. */
 	url: str(),
+	/** Hosts that are the service's own too: what the directory lists there is this service. */
+	hosts: opt(arr(str())),
 	/** The sign-in may do more, but Pi only reads with it. */
 	onlyReads: bool(),
 	/** An agent wrote it, and this person said yes to it. */
@@ -116,6 +118,14 @@ export const Offer = obj({ added: Added, unfit: str<Unfit | "">() });
 export type Offer = Static<typeof Offer>;
 
 export const hostOf = (url: string): string => URL.parse(url)?.host ?? "";
+
+/** Servers that answer at a second address too, by the host their connector pack names. */
+const ALSO_AT: Readonly<Record<string, string>> = { "executor.sh": "mcp.executor.sh" };
+/** The host a server goes by, whichever of its addresses this is. */
+export const serverOf = (url: string): string => {
+	const host = hostOf(url);
+	return ALSO_AT[host] ?? host;
+};
 
 const HEADER = /^[A-Za-z0-9][A-Za-z0-9-]*$/;
 /** Headers that steer the request itself. */

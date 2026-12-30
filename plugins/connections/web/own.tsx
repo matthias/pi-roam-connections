@@ -8,7 +8,7 @@ import type { Look } from "./add.tsx";
 import { BuildForm } from "./build.tsx";
 import { McpIcon } from "./mcp-icon.tsx";
 import styles from "./styles.module.css";
-import { SuggestSwitch } from "./written.tsx";
+import { SuggestingOff } from "./written.tsx";
 
 /** The two ways to add one's own, each with a sheet of its own. */
 export function AddYourOwn({ looking }: { readonly looking: Look }) {
@@ -98,12 +98,7 @@ function AgentSheet({ onClose }: { readonly onClose: () => void }) {
 		<RowSheet Icon={AutoAwesomeIcon} line={t("ownAgentLine")} onClose={onClose} title={t("ownAgent")}>
 			{({ close }) => (
 				<div className={styles.section}>
-					{on === false ? (
-						<>
-							<p>{t("ownAgentOff")}</p>
-							<SuggestSwitch />
-						</>
-					) : null}
+					{on === false ? <SuggestingOff /> : null}
 					{on ? (
 						<BuildForm onClose={close} />
 					) : (

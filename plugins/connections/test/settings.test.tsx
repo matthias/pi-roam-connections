@@ -244,7 +244,7 @@ it("tells whoever isn't an admin that one has to switch it on", async () => {
 	const { first, page } = await windows();
 	await page.user.click(await first.findByRole("button", { name: "Create own" }));
 	const sheet = within(await page.screen.findByRole("dialog"));
-	await sheet.findByText(/An admin can switch it on/);
+	await sheet.findByText(/An Admin of this Pi can switch it on/);
 	assert.equal(sheet.queryByRole("switch"), null);
 	assert.equal(sheet.queryByRole("textbox"), null, "no prompt that leads nowhere");
 });

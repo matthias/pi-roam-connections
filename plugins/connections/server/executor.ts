@@ -1,7 +1,7 @@
 // What stands behind an account at Executor: the person's apps there, whose account each uses, and whether that still
 // signs in. Pi reads this by itself, past the rules for agents (`calls.ts`): so only what `READS` names, with nothing in
 // it from an agent, and the answers go to the account's page alone.
-import type { Added } from "../added.ts";
+import { type Added, serverOf } from "../added.ts";
 import type { AppBehind, ServiceTool } from "../contract.ts";
 import { isRecord } from "../json.ts";
 import { connected, type Opens } from "./added.ts";
@@ -17,7 +17,7 @@ type Read = { readonly path: (typeof READS)[number]; readonly input: unknown };
 const MOST_APPS = 50;
 const READ_MS = 30_000;
 
-export const isExecutor = ({ url }: Pick<Added, "url">): boolean => URL.parse(url)?.host === HOST;
+export const isExecutor = ({ url }: Pick<Added, "url">): boolean => serverOf(url) === HOST;
 
 /** An app as Executor lists it. Accounts are left out when it didn't say. */
 export type SeenApp = Omit<AppBehind, "tools">;

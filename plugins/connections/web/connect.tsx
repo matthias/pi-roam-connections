@@ -2,7 +2,7 @@
 import { Button, ButtonLink, Checkbox, CopyButton, Input, Radio } from "@earendil-works/elanor-react";
 import { OpenInNewIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useId, useState } from "react";
-import { type Added, type AppHelp, hostOf, type KeyHelp, type SignUpHelp } from "../added.ts";
+import { type Added, type AppHelp, hostOf, type KeyHelp, type SignUpHelp, serverOf } from "../added.ts";
 import { LOCALHOST_ADDRESS, RETURN_ADDRESS, sameGoogle } from "../client.ts";
 import type { Connection } from "../contract.ts";
 import { messages } from "../messages.ts";
@@ -99,7 +99,7 @@ export function ConnectPage({
 	const renewed = there.find(({ account }) => account === which);
 	const say = useWords();
 	const about = connecting.services?.find(
-		({ mcp, pack, url }) => pack === added?.pack || (mcp && hostOf(url) === hostOf(added?.url ?? "")),
+		({ mcp, pack, url }) => pack === added?.pack || (mcp && hostOf(url) === serverOf(added?.url ?? "")),
 	);
 	const help = about?.app;
 	/** One an agent wrote is for this person alone at first: an Admin shares the account later. */

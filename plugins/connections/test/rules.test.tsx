@@ -305,7 +305,7 @@ it("has rules for each app behind an account, and says whose account it uses the
 			standard: true,
 			added,
 			tools: [tool("linear_list", true), tool("linear_add", false), tool("call", false)],
-			apps: { page: "https://app.executor.sh", all: [linear, notes] },
+			apps: { page: "https://app.executor.sh", state: "read", all: [linear, notes] },
 		}),
 	]);
 	const apps = within(await screen.findByRole("list", { name: "Apps at Executor" }));
@@ -332,4 +332,18 @@ it("has rules for each app behind an account, and says whose account it uses the
 	);
 	await user.click(screen.getByRole("button", { name: "Refresh" }));
 	await waitFor(() => assert.deepEqual(done.at(-1), ["reconnect", { account: "Executor" }]));
+});
+
+it("doesn't say there are no apps when it couldn't read them", async () => {
+	const url = "https://mcp.executor.sh/mcp";
+	const added = { service: "added-1", title: "Executor", url, from: "", signIn: "oauth", header: BEARER } as const;
+	const apps = { page: "https://app.executor.sh", state: "unread", all: [] } as const;
+	const inputSchema = {} as ServiceTool["inputSchema"];
+	const call = { name: "call", description: "", inputSchema, reads: false, mark: "call" };
+	const { screen } = await shown([
+		account("Executor", { service: "added-1", standard: true, added, tools: [call], apps: { ...apps, all: [] } }),
+	]);
+	await screen.findByText("Pi can't see your apps at Executor");
+	screen.getByText(/If its account needs a sign-in/);
+	assert.equal(screen.queryByText("No apps yet."), null);
 });

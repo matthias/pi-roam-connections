@@ -19,7 +19,7 @@ import {
 	str,
 	unknown,
 } from "@earendil-works/pi-roam/v1";
-import { type Added, hostOf, type PackService } from "../added.ts";
+import { type Added, hostOf, type PackService, serverOf } from "../added.ts";
 import type { ServiceTool } from "../contract.ts";
 import { counted, hasLink } from "../count.ts";
 import { isRecord } from "../json.ts";
@@ -317,7 +317,7 @@ export const packKeys = ({ hosts, mcp, name, rest, service }: Pack): string[] =>
 export const packFor = (
 	packs: ReadonlyMap<string, Pack>,
 	{ pack, url }: Pick<Added, "pack" | "url">,
-): Pack | undefined => packs.get(pack === undefined ? hostOf(url) : named(pack));
+): Pack | undefined => packs.get(pack === undefined ? serverOf(url) : named(pack));
 
 /** A built-in service has a pack for its skills and prompts alone: by its name, or by its server. */
 export const packForBuiltIn = (packs: ReadonlyMap<string, Pack>, service: BuiltInId): Pack | undefined =>
@@ -330,13 +330,15 @@ export const servicesOf = (packs: ReadonlyMap<string, Pack>): PackService[] =>
 			([at, { app, key, mcp, name, scopes, written }]) =>
 				at === named(name) || ((app ?? key ?? scopes ?? written) !== undefined && at === hostOf(mcp)),
 		)
-		.map(([, { app, key, line, mcp, name, notes, rest, signUp, title, written }]) => ({
+		.map(([, { app, hosts, key, line, links, mcp, name, notes, rest, signUp, title, written }]) => ({
 			pack: name,
 			mcp: mcp !== "",
 			title,
 			url: mcp || (rest?.server.url ?? ""),
 			onlyReads: rest?.server.onlyReads === true,
 			notes: [...notes],
+			// One an agent wrote hides nothing by the links it names.
+			...(written === undefined && mcp ? { hosts: [...new Set([...hosts, ...links])] } : {}),
 			...(line ? { line } : {}),
 			...(app
 				? {

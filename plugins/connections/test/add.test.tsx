@@ -221,3 +221,21 @@ it("shows where to make an account to someone without one", async () => {
 	assert.equal(link.getAttribute("href"), signUp.page);
 	assert.equal(link.target, "_blank", "the page in Pi stays open");
 });
+
+it("shows a ready service in place of what the directory lists at its hosts", async () => {
+	const url = "https://mcp.notes.example/mcp";
+	const hosts = ["mcp.notes.example", "notes.example"];
+	const { looked, screen, user } = await pages({
+		found: [
+			{ ...FOUND, name: "notes.example", domain: "notes.example", url: "https://notes.example/mcp" },
+			{ ...FOUND, name: "Other", domain: "other.example", url: "https://other.example/mcp" },
+		],
+		offer: offer({ title: "Notes", url }),
+		services: [{ pack: "notes", mcp: true, title: "Notes", url, hosts, onlyReads: false, notes: [] }],
+	});
+	await user.type(await screen.findByPlaceholderText("Search many more services, or paste an address"), "other");
+	await screen.findByRole("button", { name: "Connect Other" });
+	assert.equal(screen.queryByRole("button", { name: "Connect notes.example" }), null);
+	await user.click(screen.getByRole("button", { name: "Connect Notes" }));
+	await waitFor(() => assert.equal(looked.length, 1));
+});

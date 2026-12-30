@@ -119,9 +119,14 @@ export function AddPage({
 	const known = SERVICE_IDS.filter((service) => matches(SERVICES[service].title));
 	/** Someone looking for Jira finds Atlassian by its line. */
 	const featured = FEATURED.filter(({ name }) => matches(name) || matches(t(featuredLine(name))));
-	const packed = services.filter(({ title }) => matches(title));
 	const answered = wanted.length >= 2 && found?.words === wanted ? found : undefined;
-	const hits = (answered?.all ?? []).filter(({ url }) => !featured.some((one) => one.url === url));
+	const all = answered?.all ?? [];
+	/** A ready service stands for what the directory lists at its hosts. */
+	const isAt = ({ hosts = [] }: PackService, { url }: Found) => url !== "" && hosts.includes(hostOf(url));
+	const packed = services.filter((one) => matches(one.title) || all.some((found) => isAt(one, found)));
+	const hits = all.filter(
+		(found) => !featured.some(({ url }) => url === found.url) && !packed.some((one) => isAt(one, found)),
+	);
 	const usable = hits.filter(({ url }) => url !== "");
 	const others = hits.filter(({ url }) => url === "");
 	const hit = (one: Found, about: string) => (

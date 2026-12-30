@@ -601,6 +601,7 @@ describe("added, on a real server", () => {
 		const added = await look("https://mcp.executor.sh/mcp");
 		assert.deepEqual([added.title, added.signIn], ["Executor", "oauth"]);
 		assert.equal(added.url, "https://mcp.executor.sh/mcp?elicitation_mode=native");
+		assert.deepEqual(await look("https://executor.sh/mcp"), added, "the address the directory has");
 		const failure = await signIn(added, "page", {
 			go: async (page) => {
 				assert.equal(page.searchParams.get("scope"), "mcp offline_access");
@@ -621,6 +622,21 @@ describe("added, on a real server", () => {
 			["complete", "ask", "ask"],
 		);
 		for (const name of ["notes_add", "call"]) await assert.rejects(setRule(service, [name], "allow"), /just reads/);
+	});
+
+	it("says that it couldn't read the apps when Executor's own app needs a new sign-in", async () => {
+		web.scopes = ["mcp"];
+		web.tools = [tool("call")];
+		web.structured.call = () => ({ status: "completed", execution: { ok: false, error: {} } });
+		const added = await look("https://mcp.executor.sh/mcp");
+		assert.equal(await signIn(added, "page"), undefined);
+		await as(owner, async (ctx) =>
+			until(
+				(await edit(ctx)).connections,
+				(all) => all.some(({ apps }) => apps?.state === "unread" && apps.all.length === 0),
+				within("what it couldn't read", ctx),
+			),
+		);
 	});
 
 	it("shows the apps behind Executor with their accounts, and only reads there", async () => {
@@ -676,6 +692,7 @@ describe("added, on a real server", () => {
 		);
 		assert.deepEqual(one!.apps, {
 			page: "https://app.executor.sh",
+			state: "read",
 			all: [
 				{ id: "executor", title: "Executor", host: "", tools: ["executor_apps_list"] },
 				{

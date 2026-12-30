@@ -1,5 +1,5 @@
 // The apps behind an account at a service such as Executor: whose account each uses there, and what agents may do with it.
-import { Button, Collapsible } from "@earendil-works/elanor-react";
+import { Button, Collapsible, Notice, Text } from "@earendil-works/elanor-react";
 import { ErrorLine, ExpandMoreIcon, OpenInNewIcon, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
 import type { AppBehind, Connection, ServiceTool } from "../contract.ts";
@@ -9,7 +9,7 @@ import type { Manage } from "./places.ts";
 import styles from "./styles.module.css";
 
 export function AppsBehind({
-	apps: { all, page },
+	apps: { all, page, state },
 	by,
 	manage,
 	onRefresh,
@@ -45,7 +45,18 @@ export function AppsBehind({
 				) : null}
 			</div>
 			{action.error ? <ErrorLine text={action.error} /> : null}
-			{all.length === 0 ? <p className={styles.quiet}>{t("appsNone")}</p> : null}
+			{all.length === 0 && state === "unread" ? (
+				<Notice.Root live={false} semantic="warning">
+					<Notice.Icon />
+					<Notice.Title>
+						{t("appsUnread", by)}
+						<Text>{t("appsUnreadHelp", by)}</Text>
+					</Notice.Title>
+				</Notice.Root>
+			) : null}
+			{all.length === 0 && state !== "unread" ? (
+				<p className={styles.quiet}>{t(state === "read" ? "appsNone" : "appsReading")}</p>
+			) : null}
 			{all.length > 0 && own.size === 0 ? <p className={styles.quiet}>{t("appsOnlyGeneral", by)}</p> : null}
 			{all.length > 0 ? (
 				<ul aria-label={t("appsTitle", by)} className={styles.box}>

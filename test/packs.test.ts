@@ -31,6 +31,7 @@ import {
 	cardOf,
 	EXTENSION,
 	type PackFiles,
+	packFor,
 	packForBuiltIn,
 	readPack,
 	servicesOf,
@@ -499,6 +500,7 @@ describe("Executor", () => {
 
 	it("says where to make an account, on the page to connect it", () => {
 		const packs = new Map([["mcp.executor.sh", executor]]);
+		assert.equal(packFor(packs, { url: "https://executor.sh/mcp" }), executor, "one connected at its other address");
 		const [one] = servicesOf(packs);
 		assert.equal(one!.signUp!.page, "https://app.executor.sh");
 		assert.ok(one!.signUp!.line.de);

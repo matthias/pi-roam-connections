@@ -319,18 +319,26 @@ export function serveAccounts(host: FacetHost): void {
 					: `connections: ${titleAt(row)} needs a person to sign in again`,
 			);
 		};
-		/** The apps behind an account, where its service passes calls on to others. */
-		const seenApps = new Map<AccountId, readonly SeenApp[]>();
+		/** The apps behind an account, where its service passes calls on to others. `undefined`: they couldn't be read. */
+		const seenApps = new Map<AccountId, readonly SeenApp[] | undefined>();
 		const behind = (row: AccountRow, tools: readonly ServiceTool[]): Pick<Status, "apps"> =>
 			row.added && isExecutor(row.added)
-				? { apps: { page: packOf(row)?.signUp?.page ?? "", all: appsOf(tools, seenApps.get(row.account)) } }
+				? {
+						apps: {
+							page: packOf(row)?.signUp?.page ?? "",
+							state: seenApps.get(row.account) ? "read" : seenApps.has(row.account) ? "unread" : "reading",
+							all: appsOf(tools, seenApps.get(row.account)),
+						},
+					}
 				: {};
 		const lookBehind = async (row: AccountRow, opens: Opens, current: () => boolean, signal?: AbortSignal) => {
 			const { account, added, toolRules } = row;
-			if (!added || !isExecutor(added) || toolRules.call?.rule === "never") return;
-			const seen = await seenAt(added, opens, signal).catch(() => undefined);
+			if (!added || !isExecutor(added)) return;
+			const may = toolRules.call?.rule !== "never";
+			const seen = may ? await seenAt(added, opens, signal).catch(() => undefined) : undefined;
+			if (!current()) return;
 			const now = statusOf(account);
-			if (!seen || !current() || now?.status !== "connected") return;
+			if (now?.status !== "connected") return;
 			seenApps.set(account, seen);
 			set(account, { ...now, ...behind(row, now.tools) });
 		};
@@ -347,7 +355,8 @@ export function serveAccounts(host: FacetHost): void {
 				const sends = pack?.app?.sendScopes && opens && "sends" in opens ? { sends: opens.sends === true } : {};
 				if (!current()) return;
 				set(account, { status: "connected", problem: "", tools, ...sends, ...behind(row, tools) });
-				void lookBehind(row, opens, current, context.abortSignal);
+				// Nobody waits for it, and whoever looked may be gone by then, with all of this.
+				void lookBehind(row, opens, current, context.abortSignal).catch(() => {});
 			} catch (error) {
 				if (!current()) return;
 				if (error instanceof Closed) return set(account, AGAIN);

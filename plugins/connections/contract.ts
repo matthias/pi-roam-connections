@@ -100,7 +100,7 @@ export const Connection = obj({
 	/** The connector pack for its server. */
 	pack: opt(PackInfo),
 	/** The apps behind it, and the page where a person manages them. */
-	apps: opt(obj({ page: str(), all: arr(AppBehind) })),
+	apps: opt(obj({ page: str(), state: str<"reading" | "read" | "unread">(), all: arr(AppBehind) })),
 });
 export type Connection = Static<typeof Connection>;
 

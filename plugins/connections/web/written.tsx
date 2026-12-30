@@ -1,6 +1,6 @@
 // On the first page: the connectors an agent wrote and this person added, and for Pi's Admins the switch that lets agents
 // suggest any.
-import { Button } from "@earendil-works/elanor-react";
+import { Button, Notice, Text } from "@earendil-works/elanor-react";
 import { PI_WORKSPACE } from "@earendil-works/pi-roam/v1";
 import {
 	ConfirmSheet,
@@ -119,6 +119,32 @@ export function SuggestSwitch() {
 	const mine = useHeld(Mine, {}, ["thing"]);
 	const thing = mine.kind === "ready" ? mine.held.data.thing : "";
 	return thing ? <Switch thing={thing} /> : null;
+}
+
+/** Says that agents may not suggest any, with the switch for an Admin and whom to ask for everyone else. */
+export function SuggestingOff() {
+	const mine = useHeld(Mine, {}, ["thing"]);
+	const thing = mine.kind === "ready" ? mine.held.data.thing : "";
+	return thing ? <Off thing={thing} /> : null;
+}
+
+function Off({ thing }: { readonly thing: PersonalId }) {
+	const { t } = useMessages(messages);
+	const hold = useHeld(PersonalKind.contract, { workspace: PI_WORKSPACE, thing }, []);
+	if (hold.kind === "loading") return null;
+	const admin = hold.kind === "ready" && hold.held.can.manage !== undefined;
+	return (
+		<>
+			<Notice.Root live={false} semantic="warning">
+				<Notice.Icon />
+				<Notice.Title>
+					{t("ownAgentOff")}
+					<Text>{t(admin ? "ownAgentOffAdmin" : "ownAgentOffAsk")}</Text>
+				</Notice.Title>
+			</Notice.Root>
+			{admin ? <Switch thing={thing} /> : null}
+		</>
+	);
 }
 
 function Switch({ thing }: { readonly thing: PersonalId }) {

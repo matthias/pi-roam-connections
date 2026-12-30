@@ -319,8 +319,10 @@ export const messages = connectionsPlugin.messages({
 		ownName: "Name (optional)",
 		ownServerNote: "Pi asks the server how people sign in there. Nothing is connected until you say so.",
 		ownAgent: "Create your own connector",
-		ownAgentLine: "Describe the service, and your agent writes the connector",
-		ownAgentOff: "On this Pi, agents may not suggest connectors yet. An admin can switch it on in Connections.",
+		ownAgentLine: "Your agent writes it for you",
+		ownAgentOff: "Agents may not suggest connectors on this Pi yet",
+		ownAgentOffAdmin: "Switch it on below to go on.",
+		ownAgentOffAsk: "An Admin of this Pi can switch it on under Connections.",
 		ownWish: "Which service, and what should agents do there?",
 		ownWishExample: "Our booking tool: read appointments and create new ones",
 		ownPrompt: (wish: string) =>
@@ -375,6 +377,10 @@ export const messages = connectionsPlugin.messages({
 		piReads: "Pi only sends read requests for these.",
 		appsTitle: (by: string) => `Apps at ${by}`,
 		appsNone: "No apps yet.",
+		appsReading: "Looking up your apps …",
+		appsUnread: (by: string) => `Pi can't see your apps at ${by}`,
+		appsUnreadHelp: (by: string) =>
+			`Open the app called ${by} there. If its account needs a sign-in, sign in and press Refresh here. If not, connect again here and choose All tools on ${by}'s page.`,
 		appsManage: (by: string) => `Manage at ${by}`,
 		appsRefresh: "Refresh",
 		appAgain: (by: string) => `Sign in again at ${by}`,
@@ -888,9 +894,10 @@ export const messages = connectionsPlugin.messages({
 		ownName: "Name (optional)",
 		ownServerNote: "Pi fragt den Server, wie man sich dort anmeldet. Verbunden wird erst, wenn du es sagst.",
 		ownAgent: "Eigenen Connector erstellen",
-		ownAgentLine: "Beschreib den Dienst, und dein Agent schreibt den Connector",
-		ownAgentOff:
-			"In diesem Pi dürfen Agenten noch keine Connectoren vorschlagen. Ein Admin kann das unter Verbindungen einschalten.",
+		ownAgentLine: "Dein Agent schreibt ihn für dich",
+		ownAgentOff: "Agenten dürfen in diesem Pi noch keine Connectoren vorschlagen",
+		ownAgentOffAdmin: "Schalte es unten ein, um weiterzumachen.",
+		ownAgentOffAsk: "Ein Admin dieses Pi kann es unter Verbindungen einschalten.",
 		ownWish: "Welcher Dienst, und was sollen Agenten dort tun?",
 		ownWishExample: "Unser Buchungstool: Termine lesen und neue anlegen",
 		ownPrompt: (wish: string) =>
@@ -949,6 +956,10 @@ export const messages = connectionsPlugin.messages({
 		piReads: "Dafür schickt Pi nur Leseabfragen ab.",
 		appsTitle: (by: string) => `Apps bei ${by}`,
 		appsNone: "Noch keine Apps.",
+		appsReading: "Pi sucht deine Apps …",
+		appsUnread: (by: string) => `Pi sieht deine Apps bei ${by} nicht`,
+		appsUnreadHelp: (by: string) =>
+			`Öffne dort die App namens ${by}. Braucht ihr Konto eine Anmeldung, melde dich an und drück hier auf Aktualisieren. Wenn nicht, verbinde dich hier neu und wähl auf der Seite von ${by} All tools.`,
 		appsManage: (by: string) => `Bei ${by} verwalten`,
 		appsRefresh: "Aktualisieren",
 		appAgain: (by: string) => `Bei ${by} neu anmelden`,
