@@ -70,6 +70,7 @@ Any other file makes Pi refuse the pack. `plugin.json` and `mcp.json` follow the
 | `scopes` | What Pi asks for when the person signs in |
 | `sendScopes` | What sending needs beyond them. Pi asks for it only when the person switches sending on, with a second sign-in |
 | `authorize`, `token`, `pkce` | Only without `mcp.json`: the addresses of the service's OAuth 2.0, and whether it knows PKCE. An MCP server says so itself |
+| `localhost` | Only with `mcp.json`: `true` when the service takes `http://localhost` as the return address but not `http://127.0.0.1` |
 
 - `key`: for a service one gets into with a key the person makes there (optional). A service has either `key` or `app`.
 

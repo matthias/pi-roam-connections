@@ -3,7 +3,7 @@ import { Button, ButtonLink, Checkbox, CopyButton, Input, Radio } from "@earendi
 import { OpenInNewIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useId, useState } from "react";
 import { type Added, type AppHelp, hostOf, type KeyHelp, type SignUpHelp } from "../added.ts";
-import { RETURN_ADDRESS, sameGoogle } from "../client.ts";
+import { LOCALHOST_ADDRESS, RETURN_ADDRESS, sameGoogle } from "../client.ts";
 import type { Connection } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { builtIn, SERVICES, type ServiceId } from "../services.ts";
@@ -364,10 +364,18 @@ function AppFields({
 		/>
 	);
 	const secret = help?.secret ?? "optional";
+	const returnTo = help?.localhost ? LOCALHOST_ADDRESS : RETURN_ADDRESS;
 	return (
 		<section aria-labelledby={heading} className={styles.section}>
 			<h4 id={heading}>{t("appTitle")}</h4>
 			<p className={styles.quiet}>{t("appLine", title)}</p>
+			{help ? (
+				<div className={styles.inline}>
+					<ButtonLink hierarchy="secondary" href={help.console} rel="noopener noreferrer" target="_blank">
+						{t("appOpen", title)} <OpenInNewIcon />
+					</ButtonLink>
+				</div>
+			) : null}
 			<ol className={styles.steps}>
 				{(help?.steps ?? []).map((step) => (
 					<li key={step.en}>
@@ -380,17 +388,12 @@ function AppFields({
 					</li>
 				)}
 			</ol>
-			{help ? (
-				<a className={styles.link} href={help.console} rel="noopener noreferrer" target="_blank">
-					{t("appOpen", title)} <OpenInNewIcon />
-				</a>
-			) : null}
 			<p className={styles.quiet}>
 				{t("appReturn")}. {t("appReturnLine")}
 			</p>
 			<div className={styles.inline}>
-				<code>{RETURN_ADDRESS}</code>
-				<CopyButton aria-label={t("copy")} copiedLabel={t("copied")} value={RETURN_ADDRESS} />
+				<code>{returnTo}</code>
+				<CopyButton aria-label={t("copy")} copiedLabel={t("copied")} value={returnTo} />
 			</div>
 			{field("id", t("appId"))}
 			{secret === "none" ? null : field("secret", t(secret === "needed" ? "appSecret" : "appSecretMaybe"))}

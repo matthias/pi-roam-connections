@@ -76,10 +76,10 @@ it("goes on to where the service is connected", async () => {
 });
 
 it("looks for a service it doesn't know, with the name as plain text", async () => {
-	const { page, shown } = await card("Trello <b>\u202e");
-	shown.getByText("Trello <b>⟨U+202E⟩");
+	const { page, shown } = await card("Nobody <b>\u202e");
+	shown.getByText("Nobody <b>⟨U+202E⟩");
 	await page.user.click(shown.getByRole("button", { name: "Search" }));
-	await waitFor(() => assert.match(modal() ?? "", /connections\/add\/Trello/));
+	await waitFor(() => assert.match(modal() ?? "", /connections\/add\/Nobody/));
 });
 
 it("knows which service is meant", () => {

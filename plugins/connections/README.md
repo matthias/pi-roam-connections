@@ -76,10 +76,13 @@ While nothing is connected, press **Connect Accounts & Services** under a new ch
 | **Executor** | Use the apps you connected at Executor, such as an issue tracker or a database | Asks first, each time for code and general tools |
 | **Figma** | Read files, comments and versions, make pictures of frames, write comments | Asks first |
 | **gSales** | Read customers, offers, invoices, contracts and articles | Asks first |
+| **Slack** | Search and read messages, files and canvases, write messages and canvases | Asks first |
+| **HubSpot** | Search and read contacts, companies, deals and campaigns, change them | Asks first |
+| **Asana** | Search and read tasks, projects and goals, create and change them | Asks first |
 | **X** | Search and read posts, publish a post | Reading asks first, posting off |
 | **LinkedIn** | Publish a post on your own profile | Posting off |
 
-Also listed, with a sign-in on their own page: Linear, Canva, monday.com, Atlassian (Jira and Confluence), ClickUp, Todoist, Airtable, Calendly, Fireflies, Stripe, Mollie, Webflow and Brevo.
+Also listed, with a sign-in on their own page: Linear, Canva, monday.com, Atlassian (Jira and Confluence), ClickUp, Todoist, Airtable, Calendly, Fireflies, Stripe, Mollie, Webflow, Brevo, Trello, Typeform, Miro, Attio and Granola.
 
 Any other service with a public MCP server can be added by search or by its address.
 

@@ -82,6 +82,8 @@ const Ours = obj({
 			token: opt(str({ max: 2000 })),
 			/** Whether the service knows PKCE. */
 			pkce: opt(bool()),
+			/** Whether the service wants `localhost` in the return address instead of 127.0.0.1. Only with an MCP server. */
+			localhost: opt(bool()),
 		}),
 	),
 	/** For a service one gets into with a key: where a person makes it, and how. */
@@ -262,6 +264,7 @@ export function readPack(files: PackFiles): Pack {
 		const alone = mcp === "";
 		if (alone !== (app.authorize !== undefined) || alone !== (app.token !== undefined))
 			no("plugin.json: the app names where one signs in when there is no MCP server that does");
+		if (alone && app.localhost) no("plugin.json: localhost is for an app at an MCP server");
 		if (rest?.server.key) no("actions.json: a service has either a key or an app");
 	}
 	if (scopes && (app || key || mcp === "")) no("plugin.json: scopes are for an MCP server where Pi registers itself");
@@ -335,7 +338,16 @@ export const servicesOf = (packs: ReadonlyMap<string, Pack>): PackService[] =>
 			onlyReads: rest?.server.onlyReads === true,
 			notes: [...notes],
 			...(line ? { line } : {}),
-			...(app ? { app: { console: app.console, steps: [...app.steps], secret: app.secret } } : {}),
+			...(app
+				? {
+						app: {
+							console: app.console,
+							steps: [...app.steps],
+							secret: app.secret,
+							...(app.localhost ? { localhost: true } : {}),
+						},
+					}
+				: {}),
 			...(key ? { key: { console: key.console, steps: [...key.steps] } } : {}),
 			...(signUp ? { signUp } : {}),
 			...(written === undefined ? {} : { written: true }),

@@ -28,7 +28,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import type { AccountId, Line } from "../plugins/connections/activity.ts";
 import { type Added, BEARER, type Found, isKeyHeader } from "../plugins/connections/added.ts";
-import { RETURN_ADDRESS, RETURN_PORT } from "../plugins/connections/client.ts";
+import { LOCALHOST_ADDRESS, RETURN_ADDRESS, RETURN_PORT } from "../plugins/connections/client.ts";
 import {
 	type CallArgs,
 	type CallRound,
@@ -42,6 +42,7 @@ import { decideTool, type Rule } from "../plugins/connections/rules.ts";
 import { idOf, lookAt } from "../plugins/connections/server/added.ts";
 import { search } from "../plugins/connections/server/directory.ts";
 import { isPublic, publicFetch, publicUrl } from "../plugins/connections/server/net.ts";
+import { signInAtService } from "../plugins/connections/server/oauth.ts";
 import { connecting, follow } from "./connect.ts";
 import { FakeGoogle } from "./fake-google.ts";
 import { entry, FakeWeb, tool } from "./fake-web.ts";
@@ -123,6 +124,26 @@ describe("added, on its own", () => {
 			web = new FakeWeb();
 			await web.install();
 		}
+	});
+
+	it("comes back to localhost where a service takes only that", async () => {
+		let asked = "";
+		const state = await signInAtService(
+			"https://own.example.com/mcp",
+			{
+				signal: AbortSignal.timeout(10_000),
+				notify: (notice) => {
+					if (notice.type !== "auth_url") return;
+					const page = new URL(notice.url);
+					asked = page.searchParams.get("redirect_uri")!;
+					void fetch(`${asked}?${new URLSearchParams({ code: "c", state: page.searchParams.get("state")! })}`);
+				},
+				prompt: () => new Promise<never>(() => {}),
+			},
+			{ app: { id: "my-app", secret: "" }, localhost: true },
+		);
+		assert.equal(asked, LOCALHOST_ADDRESS);
+		assert.ok(state.tokens);
 	});
 
 	it("follows a redirect on the same host only, so a key goes nowhere else", async () => {

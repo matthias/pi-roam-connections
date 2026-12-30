@@ -61,7 +61,7 @@ async function signInAdded(
 					interaction,
 				),
 			};
-		const state = await signInAtService(url, interaction, { app, scopes });
+		const state = await signInAtService(url, interaction, { app, scopes, localhost: pack?.app?.localhost });
 		// A service that names what it allowed has the last word.
 		const allowed = state.tokens?.scope?.split(" ");
 		if (sends && allowed && !sendScopes.every((scope) => allowed.includes(scope)))

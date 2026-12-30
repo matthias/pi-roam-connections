@@ -454,6 +454,11 @@ export const messages = connectionsPlugin.messages({
 		mollieLine: "Payments and payouts",
 		webflowLine: "Websites and their content",
 		brevoLine: "Contacts, newsletters, campaigns",
+		trelloLine: "Boards, lists and cards",
+		typeformLine: "Forms and their answers",
+		miroLine: "Boards and what is on them",
+		attioLine: "Contacts, companies, deals",
+		granolaLine: "Meeting notes and transcripts",
 
 		yourAccounts: "Your accounts",
 		sharedAccounts: "Shared accounts",
@@ -1012,6 +1017,11 @@ export const messages = connectionsPlugin.messages({
 		mollieLine: "Zahlungen und Auszahlungen",
 		webflowLine: "Websites und ihre Inhalte",
 		brevoLine: "Kontakte, Newsletter, Kampagnen",
+		trelloLine: "Boards, Listen und Karten",
+		typeformLine: "Formulare und ihre Antworten",
+		miroLine: "Boards und was darauf ist",
+		attioLine: "Kontakte, Firmen, Deals",
+		granolaLine: "Notizen und Mitschriften von Meetings",
 
 		yourAccounts: "Deine Konten",
 		sharedAccounts: "Geteilte Konten",

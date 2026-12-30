@@ -21,6 +21,7 @@ import {
 	testServer,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
+import { RETURN_ADDRESS } from "../plugins/connections/client.ts";
 import { type ConnectionsId, ConnectionsKind, type ServiceTool } from "../plugins/connections/contract.ts";
 import { type Card, type View, visible } from "../plugins/connections/pack.ts";
 import { PACKS } from "../plugins/connections/packs/files.ts";
@@ -134,6 +135,7 @@ describe("a pack", () => {
 		assert.deepEqual(
 			[...packs].map(([host, { name }]) => [host, name]),
 			[
+				["mcp.asana.com", "asana"],
 				["mcp.cloudflare.com", "cloudflare"],
 				["service entra", "entra"],
 				["mcp.executor.sh", "executor"],
@@ -151,12 +153,14 @@ describe("a pack", () => {
 				["slidesmcp.googleapis.com", "google-slides"],
 				["tasksmcp.googleapis.com", "google-tasks"],
 				["pack gsales", "gsales"],
+				["mcp.hubspot.com", "hubspot"],
 				["api.linkedin.com", "linkedin"],
 				["pack linkedin", "linkedin"],
 				["mcp.notion.com", "notion"],
 				["service onedrive", "onedrive"],
 				["service outlook", "outlook"],
 				["service outlook-calendar", "outlook-calendar"],
+				["mcp.slack.com", "slack"],
 				["api.x.com", "x"],
 				["open.example.com", "notes"],
 			],
@@ -430,6 +434,33 @@ describe("Notion, on a real server", () => {
 		const session = await chat(owner, true, READ);
 		await says(owner, session);
 		assert.match((await told(session)) ?? "", /Pages in Notion/);
+	});
+});
+
+describe("Services that only take an app of one's own", () => {
+	const packs = PACKS.map(readPack);
+	const packOf = (wanted: string) => packs.find(({ name }) => name === wanted)!;
+
+	it("fills in Slack's form with the address Pi comes back to and all it asks for", () => {
+		const { app } = packOf("slack");
+		const form = new URL(app!.console).searchParams.get("manifest_yaml")!;
+		const listed = [...form.matchAll(/^ +- (.+)$/gm)].map(([, one]) => one);
+		assert.deepEqual(listed, [RETURN_ADDRESS, ...app!.scopes]);
+		assert.match(form, /^settings:\n {2}is_mcp_enabled: true$/m);
+	});
+
+	it("shows Slack, HubSpot and Asana among the services to add, each with its steps", () => {
+		const shown = servicesOf(
+			new Map(["slack", "hubspot", "asana"].map((name) => [packOf(name).hosts[0]!, packOf(name)])),
+		);
+		assert.deepEqual(
+			shown.map(({ app, title }) => [title, app!.secret, app!.localhost ?? false]),
+			[
+				["Slack", "needed", false],
+				["HubSpot", "needed", true],
+				["Asana", "needed", true],
+			],
+		);
 	});
 });
 

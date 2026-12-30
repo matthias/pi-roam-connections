@@ -181,6 +181,9 @@ it("says how to register an app of one's own, with the address to enter there", 
 	screen.getByText("http://127.0.0.1:21847/callback");
 	assert.equal(screen.getByRole("link", { name: /Open Own's page for apps/ }).getAttribute("href"), app.console);
 	assert.equal(screen.queryByLabelText("Client secret"), null, "none where the service gives none");
+	const step = screen.getByText("Create an app of the type Native App");
+	const link = screen.getByRole("link", { name: /Open Own's page for apps/ });
+	assert.ok(link.compareDocumentPosition(step) & Node.DOCUMENT_POSITION_FOLLOWING, "the page comes before its steps");
 	const go = screen.getByRole("button", { name: "Continue to Own" }) as HTMLButtonElement;
 	assert.equal(go.disabled, true, "not without the app");
 	await user.type(screen.getByLabelText("Client ID"), " my-app ");

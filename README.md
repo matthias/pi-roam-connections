@@ -70,6 +70,9 @@ This is an early version. Tell us what works and what doesn't: [open an issue](h
 | <img src=".github/readme/logos/executor.svg" width="36" height="36" alt="Executor logo"> | **Executor** | Use the apps you connected at Executor, such as an issue tracker or a database | Asks first, each time for code and general tools |
 | <img src=".github/readme/logos/figma.svg" width="36" height="36" alt="Figma logo"> | **Figma** | Read files, comments and versions, make pictures of frames, write comments | Asks first |
 | <img src=".github/readme/logos/gsales.svg" width="36" height="36" alt=""> | **gSales** | Read customers, offers, invoices, contracts and articles | Asks first |
+| <img src=".github/readme/logos/slack.svg" width="36" height="36" alt="Slack logo"> | **Slack** | Search and read messages, files and canvases, write messages and canvases | Asks first |
+| <img src=".github/readme/logos/hubspot.svg" width="36" height="36" alt="HubSpot logo"> | **HubSpot** | Search and read contacts, companies, deals and campaigns, change them | Asks first |
+| <img src=".github/readme/logos/asana.svg" width="36" height="36" alt="Asana logo"> | **Asana** | Search and read tasks, projects and goals, create and change them | Asks first |
 | <img src=".github/readme/logos/x.svg" width="36" height="36" alt="X logo"> | **X** | Search and read posts, publish a post | Reading asks first, posting off |
 | <img src=".github/readme/logos/linkedin.svg" width="36" height="36" alt="LinkedIn logo"> | **LinkedIn** | Publish a post on your own profile | Posting off |
 
@@ -77,7 +80,7 @@ All of Google's services go through its own MCP servers. Agents can't delete, sh
 
 Microsoft's services go through Microsoft Graph. Agents can't delete anything there, and they only read in OneDrive and in Entra ID. They read Word, Excel, PowerPoint and text files and look at pictures, but not yet at PDF files, and they don't search SharePoint or Teams. When an event has guests, Outlook writes to them at once; the dialog says so. Free times of others and Entra ID need a company account.
 
-**Ready to connect with a sign-in on their own page**, every action asks first: Linear, Canva, monday.com, Atlassian (Jira and Confluence), ClickUp, Todoist, Airtable, Calendly, Fireflies, Stripe, Mollie, Webflow and Brevo.
+**Ready to connect with a sign-in on their own page**, every action asks first: Linear, Canva, monday.com, Atlassian (Jira and Confluence), ClickUp, Todoist, Airtable, Calendly, Fireflies, Stripe, Mollie, Webflow, Brevo, Trello, Typeform, Miro, Attio and Granola.
 
 **Any other service with a public MCP server** can be added by search or by its address. For example, these run one:
 

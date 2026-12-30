@@ -29,6 +29,7 @@ const ALSO = {
 	"githubcopilot.com": "github",
 	"gitlab.com": "gitlab",
 	"x.com": "x",
+	"trello.com": "trello",
 	"linkedin.com": "linkedin",
 	"calendarmcp.googleapis.com": "google-calendar",
 	"chatmcp.googleapis.com": "google-chat",

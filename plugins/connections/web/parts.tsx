@@ -41,6 +41,11 @@ const FEATURED_LINES = {
 	Mollie: "mollieLine",
 	Webflow: "webflowLine",
 	Brevo: "brevoLine",
+	Trello: "trelloLine",
+	Typeform: "typeformLine",
+	Miro: "miroLine",
+	Attio: "attioLine",
+	Granola: "granolaLine",
 } as const;
 
 /** How a service is called, who signs people in, and its one line. */

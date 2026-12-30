@@ -6,13 +6,15 @@
 
 - **Executor** is a ready service: agents use the apps you connected there. Choose **All tools** on Executor's page, and each action of your apps gets its own rule in Pi. General tools and code always ask first. Without an account at Executor, the connect page shows you where to create one.
 - Two buttons on the Connections page: **Add MCP** connects a public MCP server by its address, with a name of your choice. With **Create own** you describe a service, and a session of your own starts in which your agent builds the connector.
-- Ten more services are listed under **Connections**, with a sign-in on their own page: Atlassian (Jira and Confluence), ClickUp, Todoist, Airtable, Calendly, Fireflies, Stripe, Mollie, Webflow and Brevo. Every action asks first.
+- **Slack**, **HubSpot** and **Asana** are ready services. Each lets in only an app that you register there once: the connect page shows the steps, and for Slack the app's form is filled in already. Every action asks first.
+- Fifteen more services are listed under **Connections**, with a sign-in on their own page: Atlassian (Jira and Confluence), ClickUp, Todoist, Airtable, Calendly, Fireflies, Stripe, Mollie, Webflow, Brevo, Trello, Typeform, Miro, Attio and Granola. Every action asks first.
 - You can paste a server's address into the search field. It goes to that server only, not to the public directory.
 - Connector packs can say where a person makes an account at the service, with `signUp`.
 
 ### Changed
 
 - The search field on the Connections page says that it finds many more services than those listed. **Browse all** is gone: it showed the same list again.
+- For a service that needs an app of your own, the link to its page comes before the steps.
 - When a service has more than 300 tools, those its connector pack knows are kept first.
 
 ### Fixed

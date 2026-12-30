@@ -72,6 +72,8 @@ export const AppHelp = obj({
 	steps: arr(Words),
 	/** Whether the service gives an app a secret, and wants to see it. */
 	secret: oneOf("none", "optional", "needed"),
+	/** It wants `localhost` in the return address. */
+	localhost: opt(bool()),
 });
 export type AppHelp = Static<typeof AppHelp>;
 
@@ -124,7 +126,8 @@ export const isKeyHeader = ({ before, name }: KeyHeader): boolean =>
 
 /**
  * Well-known services whose own server says an app like Pi may sign people in by itself (looked at on 2026-12-26,
- * GitLab on 2026-12-27, those after monday on 2026-12-30). HubSpot, Asana and Slack don't: they only take apps registered there by hand.
+ * GitLab on 2026-12-27, those after monday on 2026-12-30). HubSpot, Asana and Slack don't: they only take apps
+ * registered there by hand, and have packs that say how.
  */
 export const FEATURED = [
 	{ name: "Linear", domain: "linear.app", url: "https://mcp.linear.app/mcp" },
@@ -142,4 +145,9 @@ export const FEATURED = [
 	{ name: "Mollie", domain: "mollie.com", url: "https://mcp.mollie.com/mcp" },
 	{ name: "Webflow", domain: "webflow.com", url: "https://mcp.webflow.com/mcp" },
 	{ name: "Brevo", domain: "brevo.com", url: "https://mcp.brevo.com/v1/brevo/mcp" },
+	{ name: "Trello", domain: "trello.com", url: "https://mcp.trello.com/v1" },
+	{ name: "Typeform", domain: "typeform.com", url: "https://api.typeform.com/mcp" },
+	{ name: "Miro", domain: "miro.com", url: "https://mcp.miro.com/" },
+	{ name: "Attio", domain: "attio.com", url: "https://mcp.attio.com/mcp" },
+	{ name: "Granola", domain: "granola.ai", url: "https://mcp.granola.ai/mcp" },
 ] as const;

@@ -10,7 +10,7 @@ import {
 	waitForLoopbackSignIn,
 } from "@earendil-works/pi-roam/v1/server";
 import { type CredentialInteraction, returnPageHtml } from "@earendil-works/pi-roam/v1/server/auth";
-import { type OwnApp, RETURN_PORT } from "../client.ts";
+import { LOCALHOST_ADDRESS, type OwnApp, RETURN_PORT } from "../client.ts";
 import { isRecord } from "../json.ts";
 import { portProblem, SignInProblem } from "./come-back.ts";
 import { publicFetch } from "./net.ts";
@@ -61,7 +61,12 @@ export async function signInAtService(
 	url: string,
 	{ notify, prompt, signal }: CredentialInteraction,
 	/** The person's app, if one is needed, and what to ask for. */
-	own: { readonly app?: OwnApp; readonly scopes?: readonly string[] | undefined } = {},
+	own: {
+		readonly app?: OwnApp;
+		readonly scopes?: readonly string[] | undefined;
+		/** The service wants `localhost` in the return address. */
+		readonly localhost?: boolean | undefined;
+	} = {},
 ): Promise<McpOAuthState> {
 	let state: McpOAuthState | undefined;
 	const store: McpOAuthServerStore = {
@@ -72,7 +77,11 @@ export async function signInAtService(
 		withRefreshLock: (work) => work(),
 	};
 	const scope = own.scopes?.join(" ");
-	const settings = { ...settingsOf(own.app), ...(scope ? { scope } : {}) };
+	const settings = {
+		...settingsOf(own.app),
+		...(own.localhost ? { callbackUrl: LOCALHOST_ADDRESS } : {}),
+		...(scope ? { scope } : {}),
+	};
 	const client = { serverUrl: url, store, settings, ...PI_CLIENT };
 	// Pi's client starts over when an app isn't accepted, and that hides why.
 	let refused = false;

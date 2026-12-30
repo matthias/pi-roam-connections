@@ -164,6 +164,7 @@ license is the one the collection states for the drawing.
 | tickettailor.com | ticket-tailor | CC0-1.0 | @thesvg/icons | https://www.tickettailor.com |
 | todoist.com | todoist | CC0-1.0 | @thesvg/icons | https://todoist.com/ |
 | todoist.net | todoist | CC0-1.0 | @thesvg/icons | https://todoist.com/ |
+| trello.com | trello | CC0-1.0 | @thesvg/icons | https://atlassian.design/resources/logo-library |
 | trivago.com | trivago | CC0-1.0 | @thesvg/icons | https://company.trivago.com/press-media |
 | turso.ai | turso | CC0-1.0 | @thesvg/icons | https://turso.tech |
 | turso.tech | turso | CC0-1.0 | @thesvg/icons | https://turso.tech |
