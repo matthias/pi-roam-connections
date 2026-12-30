@@ -324,9 +324,12 @@ export const messages = connectionsPlugin.messages({
 		ownWish: "Which service, and what should agents do there?",
 		ownWishExample: "Our booking tool: read appointments and create new ones",
 		ownPrompt: (wish: string) =>
-			`Write a connector for Connections and suggest it to me. Read the guide for connectors first, then the service's own documentation. What I need: ${wish}`,
+			`${wish}\n\nWrite a connector for this and suggest it to me with suggest_connector. Read connector_guide first, then the service's own documentation. Ask me if something important is unclear, such as which service or product I mean. Tell me at the end how I connect my account.`,
 		ownAgentNote:
-			"Paste this into a new chat that is yours alone. Before anything is added, Pi shows you what the connector can do and asks you.",
+			"A new session opens, only for you, and your agent starts there. Before anything is added, Pi shows you what the connector can do and asks you.",
+		ownStart: "Start",
+		ownSession: "New connector",
+		ownNoSession: "You can't start a session on this Pi.",
 		ownDone: "Close",
 		byAddressLine: "Add this address",
 		addTitle: "Add a service",
@@ -875,9 +878,12 @@ export const messages = connectionsPlugin.messages({
 		ownWish: "Welcher Dienst, und was sollen Agenten dort tun?",
 		ownWishExample: "Unser Buchungstool: Termine lesen und neue anlegen",
 		ownPrompt: (wish: string) =>
-			`Schreib einen Connector für Verbindungen und schlag ihn mir vor. Lies zuerst die Anleitung für Connectoren, dann die Dokumentation des Dienstes. Das brauche ich: ${wish}`,
+			`${wish}\n\nSchreib dafür einen Connector und schlag ihn mir mit suggest_connector vor. Lies zuerst connector_guide, dann die Dokumentation des Dienstes. Frag mich, wenn etwas Wichtiges unklar ist, etwa welchen Dienst oder welches Produkt ich meine. Sag mir am Ende, wie ich mein Konto verbinde.`,
 		ownAgentNote:
-			"Füg das in einen neuen Chat ein, in dem nur du bist. Bevor etwas hinzugefügt wird, zeigt dir Pi, was der Connector kann, und fragt dich.",
+			"Eine neue Session öffnet sich, nur für dich, und dein Agent legt dort los. Bevor etwas hinzugefügt wird, zeigt dir Pi, was der Connector kann, und fragt dich.",
+		ownStart: "Starten",
+		ownSession: "Neuer Connector",
+		ownNoSession: "Du kannst in diesem Pi keine Session starten.",
 		ownDone: "Schließen",
 		byAddressLine: "Diese Adresse hinzufügen",
 		addTitle: "Dienst hinzufügen",

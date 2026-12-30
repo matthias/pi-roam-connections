@@ -1,10 +1,11 @@
 // A service nobody offers here: from the address of its MCP server, or as a connector the person's agent writes.
-import { Button, CopyButton, Input, TextArea } from "@earendil-works/elanor-react";
+import { Button, Input } from "@earendil-works/elanor-react";
 import { AutoAwesomeIcon, ErrorLine, RowSheet, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useId, useState } from "react";
 import { Mine } from "../contract.ts";
 import { messages } from "../messages.ts";
 import type { Look } from "./add.tsx";
+import { BuildForm } from "./build.tsx";
 import { McpIcon } from "./mcp-icon.tsx";
 import styles from "./styles.module.css";
 import { SuggestSwitch } from "./written.tsx";
@@ -88,15 +89,11 @@ function ServerSheet({ looking, onClose }: { readonly looking: Look; readonly on
 	);
 }
 
-/** Puts the person's wish into words an agent can start with. The connector it writes comes back as a question. */
+/** The person says what they need, and a session starts in which their agent writes it. */
 function AgentSheet({ onClose }: { readonly onClose: () => void }) {
 	const { t } = useMessages(messages);
 	const mine = useHeld(Mine, {}, ["suggesting"]);
-	const wishId = useId();
-	const [wish, setWish] = useState("");
 	const on = mine.kind === "ready" ? mine.held.data.suggesting : undefined;
-	const wanted = wish.trim();
-	const prompt = t("ownPrompt", wanted);
 	return (
 		<RowSheet Icon={AutoAwesomeIcon} line={t("ownAgentLine")} onClose={onClose} title={t("ownAgent")}>
 			{({ close }) => (
@@ -108,33 +105,14 @@ function AgentSheet({ onClose }: { readonly onClose: () => void }) {
 						</>
 					) : null}
 					{on ? (
-						<>
-							<div className={styles.labelled}>
-								<label htmlFor={wishId}>{t("ownWish")}</label>
-								<TextArea
-									id={wishId}
-									autoFocus
-									maxLength={1000}
-									onChange={(event) => setWish(event.currentTarget.value)}
-									placeholder={t("ownWishExample")}
-									rows={3}
-									value={wish}
-								/>
-							</div>
-							{wanted === "" ? null : (
-								<div className={`${styles.box} ${styles.plain}`}>
-									<span className={styles.words}>{prompt}</span>
-									<CopyButton aria-label={t("copy")} copiedLabel={t("copied")} value={prompt} />
-								</div>
-							)}
-							<p className={styles.quiet}>{t("ownAgentNote")}</p>
-						</>
-					) : null}
-					<div className={styles.actions}>
-						<Button hierarchy="secondary" onClick={close}>
-							{t("ownDone")}
-						</Button>
-					</div>
+						<BuildForm onClose={close} />
+					) : (
+						<div className={styles.actions}>
+							<Button hierarchy="secondary" onClick={close}>
+								{t("ownDone")}
+							</Button>
+						</div>
+					)}
 				</div>
 			)}
 		</RowSheet>
