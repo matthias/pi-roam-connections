@@ -1,6 +1,6 @@
 {
 	"name": "@getwizards/pi-roam-connections",
-	"version": "0.1.5",
+	"version": "0.1.6",
 	"description": "Connects Gmail, Google Drive, Calendar, Outlook, Notion, Slack, Executor and other services, so Pi's agents can work with your mail, files, events and apps.",
 	"keywords": [
 		"pi-roam-plugin",
