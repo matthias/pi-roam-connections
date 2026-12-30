@@ -15,6 +15,7 @@ import { type Added, BEARER, hostOf, isKeyHeader, type Offer } from "../added.ts
 import { type Client, sameGoogle } from "../client.ts";
 import { Packs } from "../contract.server.ts";
 import type { SignInMethod } from "../contract.ts";
+import { messages } from "../messages.ts";
 import { type Rule, rulesFor, type WorkingKind } from "../rules.ts";
 import { builtIn, kindsOf, PROVIDER_IDS, type ProviderId, SERVICES, type ServiceId } from "../services.ts";
 import { Accounts, decode } from "./account.ts";
@@ -161,6 +162,14 @@ export function managing(
 		if (!row.claimed) throw invalid("args", "connections: whoever signed in has to do it again first");
 		return row;
 	};
+	/** One the person signed in to: what is done behind it, is done in the name of whoever did. */
+	const theirs = async (account: AccountId, ctx: Context) => {
+		const row = await active(account, ctx);
+		if (row.owner !== person() && row.by !== person())
+			throw forbidden("connections: only whoever signed in changes the apps behind this account", {
+				message: messages.message("appsNotYours"),
+			});
+	};
 	const signIns = (ctx: Context) => ctx.get(SignIns, { person: person() });
 	/** A place keeps a connector an agent wrote only as long as an account there uses it. */
 	const sweep = async (ctx: Context) => {
@@ -236,6 +245,26 @@ export function managing(
 		reconnect: async ({ account }: { account: AccountId }, ctx: Context) => {
 			await active(account, ctx);
 			return accounts.reconnect({ account }, ctx);
+		},
+		refreshApps: async (args: { account: AccountId }, ctx: Context) => {
+			await active(args.account, ctx);
+			return accounts.refreshApps(args, ctx);
+		},
+		findApps: async (args: { account: AccountId; words: string }, ctx: Context) => {
+			await theirs(args.account, ctx);
+			return accounts.findApps(args, ctx);
+		},
+		addApp: async (args: { account: AccountId; entry: string; name: string }, ctx: Context) => {
+			await theirs(args.account, ctx);
+			return accounts.addApp(args, ctx);
+		},
+		signInApp: async (args: { account: AccountId; app: string; for: string; again?: string }, ctx: Context) => {
+			await theirs(args.account, ctx);
+			return accounts.signInApp(args, ctx);
+		},
+		appSignedIn: async (args: { account: AccountId; id: string }, ctx: Context) => {
+			await theirs(args.account, ctx);
+			return accounts.appSignedIn(args, ctx);
 		},
 		startSignIn: async (
 			{

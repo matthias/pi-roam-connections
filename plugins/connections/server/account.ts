@@ -9,14 +9,19 @@ import {
 	method,
 	nul,
 	obj,
+	oneOf,
+	opt,
 	type SessionId,
 	str,
 } from "@earendil-works/pi-roam/v1";
 import { OneThing, RequestOutcomeOf } from "@earendil-works/pi-roam/v1/server";
 import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
 import { AccountId, type CallId } from "../activity.ts";
+import type { Added } from "../added.ts";
 import { Packs } from "../contract.server.ts";
 import {
+	AppFound,
+	AppSignIn,
 	CallArgs,
 	Caller,
 	CallRound,
@@ -39,7 +44,7 @@ import { type AccountRow, Book, PERSONAL, PlaceId, secretThing } from "./book.ts
 import { callThrough } from "./calls.ts";
 import { changeCard } from "./change-card.ts";
 import { Earlier } from "./earlier.ts";
-import { appsOf, isExecutor, type SeenApp, seenAt } from "./executor.ts";
+import { addApp, appsOf, findApps, isExecutor, type SeenApp, seenAt, signedInAt, signInAt } from "./executor.ts";
 import { ServiceError, SignInGone, Unauthorized } from "./failures.ts";
 import { Granted } from "./granted.ts";
 import { Known } from "./known.ts";
@@ -65,6 +70,12 @@ export const Accounts = connectionsPlugin.local("link", {
 		/** The text of a pack's skill. */
 		skill: method(obj({ id: str() }), str()),
 		setToolRule: method(obj({ account: AccountId, tools: arr(str()), rule: Rule }), nul()),
+		// What a person does with the apps behind an account (`executor.ts`): never for an agent.
+		refreshApps: method(obj({ account: AccountId }), nul()),
+		findApps: method(obj({ account: AccountId, words: str() }), arr(AppFound)),
+		addApp: method(obj({ account: AccountId, entry: str(), name: str() }), str()),
+		signInApp: method(obj({ account: AccountId, app: str(), for: str(), again: opt(str()) }), AppSignIn),
+		appSignedIn: method(obj({ account: AccountId, id: str() }), oneOf("waiting", "done", "over")),
 	},
 });
 
@@ -356,11 +367,12 @@ export function serveAccounts(host: FacetHost): void {
 			seenApps.set(account, seen);
 			set(account, { ...now, ...behind(row, now.tools) });
 		};
-		const reach = async (account: AccountId, context: Context): Promise<void> => {
+		/** `quiet`: the account stays as it is until there is something new, and whoever asked waits for the apps too. */
+		const reach = async (account: AccountId, context: Context, quiet = false): Promise<void> => {
 			const row = rowOf(account);
 			const wanted = wantedOf(account);
 			if (!row?.added || !wanted) return set(account, OFF);
-			set(account, { status: "connecting", problem: "", tools: [] });
+			if (!quiet) set(account, { status: "connecting", problem: "", tools: [] });
 			const current = () => !context.abortSignal?.aborted && wantedOf(account) === wanted;
 			try {
 				const opens = await opensOf(row, wanted);
@@ -370,10 +382,12 @@ export function serveAccounts(host: FacetHost): void {
 				if (!current()) return;
 				set(account, { status: "connected", problem: "", tools, ...sends, ...behind(row, tools) });
 				// Nobody waits for it, and whoever looked may be gone by then, with all of this.
-				void lookBehind(row, opens, current, context.abortSignal).catch(() => {});
+				const looking = lookBehind(row, opens, current, context.abortSignal).catch(() => {});
+				if (quiet) await looking;
 			} catch (error) {
 				if (!current()) return;
 				if (error instanceof Closed) return set(account, AGAIN);
+				if (quiet) return;
 				set(account, { status: "failed", problem: wordsOf(error), tools: [] });
 			}
 		};
@@ -428,6 +442,26 @@ export function serveAccounts(host: FacetHost): void {
 				// Only the service's own words: other failures may name what they carried.
 				const words = wordsOf(error);
 				throw invalid("args", words ? `${one.title}: ${words}` : `connections: ${one.title} gave no usable answer`);
+			}
+		};
+
+		const refreshApps = async (account: AccountId) => {
+			// Goes on when whoever asked is gone.
+			const now = statusOf(account)?.status;
+			if (live && (now === "connected" || now === "connecting")) await reach(account, live, true);
+		};
+		/** What a person does at the service behind an account. */
+		const behindOf = async <T>(account: AccountId, work: (added: Added, opens: Opens) => Promise<T>): Promise<T> => {
+			const row = rowOf(account);
+			const wanted = wantedOf(account);
+			if (!row?.added || !wanted || !isExecutor(row.added))
+				throw invalid("args", "connections: this account has no apps behind it");
+			try {
+				return await work(row.added, await opensOf(row, wanted));
+			} catch (error) {
+				if (!(error instanceof Closed)) throw error;
+				if (wantedOf(account) === wanted) set(account, AGAIN);
+				throw invalid("args", `connections: ${titleAt(row)} needs a person to sign in again`);
 			}
 		};
 
@@ -617,6 +651,38 @@ export function serveAccounts(host: FacetHost): void {
 				// What somebody allowed in a chat doesn't outlast the choice to be asked again.
 				if (rule !== "allow") await granted.forget({ account, tools }, ctx);
 				return null;
+			},
+			refreshApps: async ({ account }) => {
+				await refreshApps(account);
+				return null;
+			},
+			findApps: ({ account, words }, ctx) =>
+				behindOf(account, (added, opens) => findApps(added, opens, words, ctx.abortSignal)),
+			addApp: async ({ account, entry, name }, ctx) => {
+				const app = await behindOf(account, (added, opens) =>
+					addApp(added, opens, { entry, name }, ctx.abortSignal),
+				);
+				await refreshApps(account);
+				return app;
+			},
+			signInApp: async ({ account, again, app, for: requirement }, ctx) => {
+				const seen =
+					seenApps.get(account) ??
+					(await behindOf(account, (added, opens) => seenAt(added, opens, ctx.abortSignal)));
+				const one = seen?.find(({ id }) => id === app);
+				const known = again
+					? one?.accounts?.some((each) => each.id === again && each.for === requirement)
+					: one?.needs?.includes(requirement) || one?.accounts?.some((each) => each.for === requirement);
+				if (!one?.app || !known) throw invalid("args", "connections: this app needs no such account");
+				const need = { app: one.app, requirement, everyone: one.everyone?.includes(requirement) === true };
+				return behindOf(account, (added, opens) =>
+					signInAt(added, opens, { ...need, ...(again ? { account: again } : {}) }, ctx.abortSignal),
+				);
+			},
+			appSignedIn: async ({ account, id }, ctx) => {
+				const how = await behindOf(account, (added, opens) => signedInAt(added, opens, id, ctx.abortSignal));
+				if (how === "done") await refreshApps(account);
+				return how;
 			},
 			reconnect: async ({ account }) => {
 				const row = rowOf(account);

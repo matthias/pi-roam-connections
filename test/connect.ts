@@ -13,7 +13,13 @@ import { FileVaultKind } from "@earendil-works/pi-roam/v1/secrets";
 import { OneThing } from "@earendil-works/pi-roam/v1/server";
 import { type PagePerson, type TestServer, within } from "@earendil-works/pi-roam/v1/testing";
 import type { AccountId } from "../plugins/connections/activity.ts";
-import { type ConnectionsId, ConnectionsKind, Mine, type SignInMethod } from "../plugins/connections/contract.ts";
+import {
+	type Connection,
+	type ConnectionsId,
+	ConnectionsKind,
+	Mine,
+	type SignInMethod,
+} from "../plugins/connections/contract.ts";
 import type { ServiceId } from "../plugins/connections/services.ts";
 import { CLIENT, clientFile, type FakeGoogle } from "./fake-google.ts";
 
@@ -48,6 +54,26 @@ export async function follow(
 		within("the sign-in's end", ctx),
 	);
 	return over?.id === attempt && over.status === "failed" ? (over.why ?? "unfinished") : undefined;
+}
+
+/** Signs in at Executor, as its page does. */
+export async function connectExecutor(ctx: Ctx<PiRoamPrincipal>) {
+	const mine = await ctx.get(Mine, {});
+	const { added } = await mine.look({ url: "https://mcp.executor.sh/mcp" }, ctx);
+	const attempt = await mine.startSignIn({ service: added.service, method: "page", added }, ctx);
+	const failure = await follow(
+		attempt,
+		async ({ notices }) => {
+			const url = new URL(notices.find((notice) => notice.type === "auth_url")!.url);
+			const back = new URL(url.searchParams.get("redirect_uri")!);
+			back.search = new URLSearchParams({ code: "c", state: url.searchParams.get("state")! }).toString();
+			return fetch(back);
+		},
+		ctx,
+	);
+	assert.equal(failure, undefined);
+	const read = (all: readonly Connection[]) => all.some(({ apps }) => apps !== undefined && apps.state !== "reading");
+	return (await until(mine.connections, read, within("the apps there", ctx)))[0]!;
 }
 
 /** Whose sign-in: into the shared list of the place, or `mine`, among the person's own. */

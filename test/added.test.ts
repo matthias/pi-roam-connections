@@ -799,22 +799,29 @@ describe("added, on a real server", () => {
 				{ id: "executor", title: "Executor", host: "", tools: ["executor_apps_list"] },
 				{
 					id: "linear",
+					app: "app_1",
 					title: "Linear",
 					host: "linear.app",
 					tools: [],
-					accounts: [{ name: "ada@example.com", again: false }],
+					accounts: [{ id: "acc_1", for: "it", name: "ada@example.com", again: false }],
+					needs: [],
 				},
 				{
 					id: "team-notes",
+					app: "app_2",
 					title: "Team: Notes",
 					host: "",
 					tools: ["team_notes_list", "team_notes_add"],
-					accounts: [{ name: "Our notes", again: true }],
+					accounts: [{ id: "acc_2", for: "it", name: "Our notes", again: true }],
+					needs: [],
 				},
 			],
 		});
 		for (const path of asked)
-			assert.match(path, /^tools\.executor\.(context\.get|appManagement\.list|appAccounts\.(appList|userList))$/);
+			assert.match(
+				path,
+				/^tools\.executor\.(context\.get|appManagement\.list|appAccounts\.(appList|userList)|appUi\.location)$/,
+			);
 		await assert.rejects(setRule(service, ["executor_apps_list"], "allow"), /just reads/);
 		await setRule(service, ["team_notes_list"], "allow");
 	});

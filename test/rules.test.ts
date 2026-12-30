@@ -354,16 +354,37 @@ describe("the one way", () => {
 		assert.equal(account.match(/\baddedCalls\.send\(/g)?.length, 1);
 		const added = readFileSync(new URL("server/added.ts", root), "utf8");
 		assert.equal(added.match(/\.callTool\(/g)?.length, 1);
-		// What Pi looks up at Executor by itself: these four, which only read, and no other way to call there.
+		// What Pi looks up at Executor by itself only reads. The rest needs a person's press, and there is no other way.
 		const executor = readFileSync(new URL("server/executor.ts", root), "utf8");
 		assert.equal(executor.match(/callTool\b/g)?.length, 1);
 		assert.match(executor, /\.callTool\("call", \{ calls: asked \}/);
 		assert.match(executor, /!calls\.every\(\(\{ path \}\) => READS\.includes\(path\)\)\) return \[\]/);
-		assert.deepEqual(/const READS = \[([^\]]*)\]/.exec(executor)?.[1]?.match(/[\w.]+/g), [
+		assert.match(executor, /if \(!ACTS\.includes\(path\)\) throw/);
+		assert.equal(
+			executor.match(/await reach\(client/g)?.length,
+			4,
+			"looking up and acting, each with whose team it is",
+		);
+		const paths = (name: string) =>
+			new RegExp(`const ${name} = \\[([^\\]]*)\\]`).exec(executor)?.[1]?.match(/[\w.]+/g);
+		assert.deepEqual(paths("READS"), [
 			"context.get",
 			"appManagement.list",
 			"appAccounts.appList",
 			"appAccounts.userList",
+			"appUi.location",
+		]);
+		assert.deepEqual(paths("ACTS"), [
+			"organization.catalog",
+			"apps.install",
+			"appAccounts.appConnect",
+			"appAccounts.userConnect",
+			"accounts.connection",
+		]);
+		// Only what a person holds leads there: agents hold `Accounts` of the contract, which has none of it.
+		assert.deepEqual(using(/\.(?:addApp|findApps|signInApp|appSignedIn)\(/), [
+			"server/manage.ts",
+			"web/app-parts.tsx",
 		]);
 	});
 });

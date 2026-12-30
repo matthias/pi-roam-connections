@@ -1,5 +1,5 @@
 // The questions a person answers: a service's own (`ApprovalRequest`), Pi's where a rule says ask (`ConsentRequest`), and
-// an agent's that needs a service nobody connected yet (`ConnectRequest`).
+// an agent's that needs a service nobody connected yet (`ConnectRequest`), or an app behind Executor (`AppRequest`).
 // Adapted from howaboua-agent-stuff, MIT, (c) 2026 Igor Warzocha (THIRD-PARTY-NOTICES).
 import {
 	editor,
@@ -141,5 +141,32 @@ export const ConnectRequest = connectionsPlugin.request("connect", {
 	title: "Connections",
 	describe: ({ account, service }) =>
 		account ? `Your agent needs you to sign in to ${service} again` : `Your agent would like to use ${service}`,
+	waiting: "Waiting for an answer",
+});
+
+const AppInput = obj({
+	/** The account at Executor it is for. */
+	account: AccountId,
+	/** An app that is there and needs an account (`AppBehind.id`). Left out: one to add. */
+	app: opt(str({ min: 1, max: 63 })),
+	/** What the agent calls it: where the search starts. The person chooses the app. */
+	name: str({ min: 1, max: 60 }),
+});
+export type AppInput = Static<typeof AppInput>;
+const AppAnswer = obj({ app: str({ min: 1, max: 63 }) });
+export type AppAnswer = Static<typeof AppAnswer>;
+
+/** An agent needs an app at Executor. As with `ConnectRequest`, the answer grants nothing. */
+export const AppRequest = connectionsPlugin.request("app", {
+	version: 1,
+	input: AppInput,
+	answer: AppAnswer,
+	raisedBy: "agents",
+	workerRaise: true,
+	notice: false,
+	answeredBy: { atLeast: participant },
+	title: "Connections",
+	describe: ({ app, name }) =>
+		app ? `Your agent needs an account for ${name}` : `Your agent would like to use ${name}`,
 	waiting: "Waiting for an answer",
 });

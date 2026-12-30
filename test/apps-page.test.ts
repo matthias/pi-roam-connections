@@ -2,12 +2,11 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { type Ctx, BACKGROUND_CONTEXT as context, type PiRoamPrincipal, until } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, until } from "@earendil-works/pi-roam/v1";
 import { FileVaultKind } from "@earendil-works/pi-roam/v1/secrets";
 import { OneThing } from "@earendil-works/pi-roam/v1/server";
 import { owner as machineOwner, openPage, TEST_MODEL_PROVIDER, within } from "@earendil-works/pi-roam/v1/testing";
-import { Mine } from "../plugins/connections/contract.ts";
-import { follow } from "./connect.ts";
+import { connectExecutor } from "./connect.ts";
 import { FakeWeb, tool } from "./fake-web.ts";
 
 const ROOT = fileURLToPath(new URL("../plugins/connections/", import.meta.url));
@@ -68,22 +67,7 @@ it("keeps the rules of an app's actions in view beside long names, in wide and n
 			const vault = await ctx.get(OneThing, { kind: FileVaultKind.name });
 			await until(vault.thing, (id) => id !== "", within("the vault", ctx));
 		}, context);
-		await (await t.client(owner, context)).root(async (ctx: Ctx<PiRoamPrincipal>) => {
-			const mine = await ctx.get(Mine, {});
-			const { added } = await mine.look({ url: "https://mcp.executor.sh/mcp" }, ctx);
-			const attempt = await mine.startSignIn({ service: added.service, method: "page", added }, ctx);
-			const failure = await follow(
-				attempt,
-				async ({ notices }) => {
-					const url = new URL(notices.find((notice) => notice.type === "auth_url")!.url);
-					const back = new URL(url.searchParams.get("redirect_uri")!);
-					back.search = new URLSearchParams({ code: "c", state: url.searchParams.get("state")! }).toString();
-					return fetch(back);
-				},
-				ctx,
-			);
-			assert.equal(failure, undefined);
-		}, context);
+		await (await t.client(owner, context)).root(connectExecutor, context);
 		const press = async (what: string, inside = "body") => {
 			const button = `[...document.querySelectorAll(${JSON.stringify(`${inside} button`)})].findLast((one) => one.textContent.includes(${JSON.stringify(what)}) && one.getClientRects().length)`;
 			await browser.wait(`Boolean(${button})`);
@@ -104,13 +88,13 @@ it("keeps the rules of an app's actions in view beside long names, in wide and n
 			);
 			await new Promise((resolve) => setTimeout(resolve, 300));
 			await browser.evaluate(`document.querySelector('ul[aria-label="Apps at Executor"]').scrollIntoView()`);
-			if (process.env.SHOTS) await browser.screenshot(`${process.env.SHOTS}/apps-${Number.parseInt(width)}.png`);
+			if (process.env.SHOTS) await browser.screenshot(`${process.env.SHOTS}/apps-${Number.parseInt(width, 10)}.png`);
 			const { bottom, ...misfits } = (await browser.evaluate(MISFITS)) as Record<string, unknown> & {
 				bottom: number;
 			};
 			assert.deepEqual(misfits, { out: [], over: [], sideways: [], scrollers: 1 }, `at ${width}`);
 			assert.ok(bottom < 120, `${bottom} px of nothing below the page at ${width}`);
-			if (process.env.SHOTS) await browser.screenshot(`${process.env.SHOTS}/end-${Number.parseInt(width)}.png`);
+			if (process.env.SHOTS) await browser.screenshot(`${process.env.SHOTS}/end-${Number.parseInt(width, 10)}.png`);
 		}
 	} finally {
 		await page.close(context);

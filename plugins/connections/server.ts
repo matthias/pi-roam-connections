@@ -21,10 +21,11 @@ import { ConnectionsKind, Mine, OwnChat, PERSONAL_NAME, PersonalKind } from "./c
 import { messages } from "./messages.ts";
 import { PACKS } from "./packs/files.ts";
 import { connectionsPlugin } from "./plugin.ts";
-import { ApprovalRequest, ConnectRequest, ConsentRequest } from "./requests.ts";
+import { AppRequest, ApprovalRequest, ConnectRequest, ConsentRequest } from "./requests.ts";
 import { decide, offWhenShared } from "./rules.ts";
 import { Accounts, serveAccounts } from "./server/account.ts";
 import { Alone, serveAlone } from "./server/alone.ts";
+import { serveAppThings } from "./server/app-things.ts";
 import { type AccountRow, Book, PERSONAL, type PlaceId, serveBook } from "./server/book.ts";
 import { EARLIER, serveEarlier } from "./server/earlier.ts";
 import { Granted, serveGranted } from "./server/granted.ts";
@@ -52,7 +53,7 @@ const EARLIER_NAME = "Personal connections";
 const SHOWN = 5 * KEPT_LINES;
 
 export default defineFacet((host, facet) => {
-	serveRequestTypes(facet, [ApprovalRequest, ConsentRequest, ConnectRequest, ConnectorRequest]);
+	serveRequestTypes(facet, [ApprovalRequest, ConsentRequest, ConnectRequest, AppRequest, ConnectorRequest]);
 	host.serve(Packs, { compose: (table, context) => byHost(table, context, PACKS) });
 	facet.contribute(Packs, PACKS);
 	serveLog(host);
@@ -64,6 +65,7 @@ export default defineFacet((host, facet) => {
 	serveEarlier(host);
 	serveAccounts(host);
 	serveSignIns(host);
+	serveAppThings(host);
 	contribute(host, connectionsPlugin.id("forget"), (self) => {
 		const log = self.get(Log, {});
 		const granted = self.get(Granted, {});

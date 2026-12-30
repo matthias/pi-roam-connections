@@ -1,13 +1,24 @@
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { requestForm, thingPage } from "@earendil-works/pi-roam/v1/web";
+import { thingMention } from "@earendil-works/pi-roam/v1/web/mentions";
 import { preferenceSection } from "@earendil-works/pi-roam/v1/web/preferences";
 import { composerPart, entryRenderer } from "@earendil-works/pi-roam/v1/web/transcript";
 import { ConnectorRequest } from "./connector.ts";
-import { ConnectionsKind, PersonalKind } from "./contract.ts";
-import { ConnectionsNote, ConnectorNote, PrivateNote, ResultNote, UnclearNote, WithheldNote } from "./entries.ts";
+import { AppKind, AppPage, ConnectionsKind, PersonalKind } from "./contract.ts";
+import {
+	AppsNote,
+	ConnectionsNote,
+	ConnectorNote,
+	PrivateNote,
+	ResultNote,
+	UnclearNote,
+	WithheldNote,
+} from "./entries.ts";
 import { messages } from "./messages.ts";
 import { connectionsPlugin } from "./plugin.ts";
-import { ApprovalRequest, ConnectRequest, ConsentRequest } from "./requests.ts";
+import { AppRequest, ApprovalRequest, ConnectRequest, ConsentRequest } from "./requests.ts";
+import { AppAskDescription, AppAskForm, AppsEntry } from "./web/app-card.tsx";
+import { APP_READ, AppMake, AppScreen } from "./web/app-thing.tsx";
 import { CableIcon } from "./web/cable-icon.tsx";
 import { ConnectionsEntry } from "./web/chat-card.tsx";
 import { connectionCommands } from "./web/commands.tsx";
@@ -39,6 +50,13 @@ export default defineFacet((_host, self) => {
 		configuration: true,
 		settings: { component: PersonalSettings },
 	});
+	thingPage(self, AppKind, {
+		title: messages.message("appKind"),
+		icon: CableIcon,
+		views: [{ id: AppPage, title: messages.message("appView"), area: "main", component: AppScreen, read: APP_READ }],
+		make: { component: AppMake },
+	});
+	thingMention(self, AppKind, { title: messages.message("appKind"), icon: CableIcon });
 	preferenceSection(self, {
 		name: SECTION,
 		title: messages.message("pageTitle"),
@@ -63,12 +81,18 @@ export default defineFacet((_host, self) => {
 		icon: CableIcon,
 		description: ConnectDescription,
 	});
+	requestForm(self, AppRequest, AppAskForm, {
+		title: messages.message("questionTitle"),
+		icon: CableIcon,
+		description: AppAskDescription,
+	});
 	requestForm(self, ConnectorRequest, ConnectorForm, {
 		title: messages.message("questionTitle"),
 		icon: CableIcon,
 		description: ConnectorDescription,
 	});
 	entryRenderer(self, ConnectionsNote, ConnectionsEntry);
+	entryRenderer(self, AppsNote, AppsEntry);
 	entryRenderer(self, ConnectorNote, ConnectorEntry);
 	entryRenderer(self, WithheldNote, WithheldEntry);
 	entryRenderer(self, PrivateNote, PrivateEntry);

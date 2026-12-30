@@ -32,7 +32,7 @@ async function shown(accounts: readonly Connection[], more: Partial<Parameters<t
 	const page = await componentPage({ as: "editor" });
 	const done: unknown[][] = [];
 	const manage = Object.fromEntries(
-		["setRule", "setToolRule", "setStandard", "disconnect", "reconnect"].map((name) => [
+		["setRule", "setToolRule", "setStandard", "disconnect", "reconnect", "refreshApps"].map((name) => [
 			name,
 			async (args: unknown) => void done.push([name, args]),
 		]),
@@ -296,9 +296,15 @@ it("has rules for each app behind an account, and says whose account it uses the
 		title: "Linear",
 		host: "linear.app",
 		tools: ["linear_list", "linear_add"],
-		accounts: [{ name: "ada@example.com", again: false }],
+		accounts: [{ id: "acc_1", for: "linear", name: "ada@example.com", again: false }],
 	};
-	const notes = { id: "notes", title: "Notes", host: "", tools: [], accounts: [{ name: "Ours", again: true }] };
+	const notes = {
+		id: "notes",
+		title: "Notes",
+		host: "",
+		tools: [],
+		accounts: [{ id: "acc_2", for: "notes", name: "Ours", again: true }],
+	};
 	const { done, screen, user } = await shown([
 		account("Executor", {
 			service: "added-1",
@@ -331,7 +337,7 @@ it("has rules for each app behind an account, and says whose account it uses the
 		"https://app.executor.sh",
 	);
 	await user.click(screen.getByRole("button", { name: "Refresh" }));
-	await waitFor(() => assert.deepEqual(done.at(-1), ["reconnect", { account: "Executor" }]));
+	await waitFor(() => assert.deepEqual(done.at(-1), ["refreshApps", { account: "Executor" }]));
 });
 
 it("doesn't say there are no apps when it couldn't read them", async () => {

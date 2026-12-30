@@ -60,16 +60,37 @@ export type ServiceTool = Static<typeof ServiceTool>;
 
 /** An app a person connected at a service that passes calls on to others, such as Executor. */
 export const AppBehind = obj({
+	/** How the names of its tools begin. */
 	id: str(),
+	/** The service's own id for it, left out for one known by its tools alone. */
+	app: opt(str()),
 	title: str(),
 	/** Where its account goes, `""` while unknown: for its logo. */
 	host: str(),
 	/** Those of the service's tools that are the app's own. Without any, it is only reached with general ones. */
 	tools: arr(str()),
-	/** Whose accounts it uses there. Left out when the service didn't say. `again`: one has to sign in again there. */
-	accounts: opt(arr(obj({ name: str(), again: bool() }))),
+	/** Its own page there, when it has one. It opens in a tab of its own: the service lets nobody frame it. */
+	page: opt(str()),
+	/**
+	 * Whose accounts it uses there. Left out when the service didn't say. `again`: one has to sign in again there. `for`:
+	 * what the app needs it for, by the app's own name.
+	 */
+	accounts: opt(arr(obj({ id: str(), for: str(), name: str(), again: bool() }))),
+	/** What it needs an account for and has none. */
+	needs: opt(arr(str())),
 });
 export type AppBehind = Static<typeof AppBehind>;
+
+/** An app of the service's catalog that a person can add. What it says is text by others. */
+export const AppFound = obj({ id: str(), title: str(), about: str() });
+export type AppFound = Static<typeof AppFound>;
+/** Where a person signs in to an app at the service. */
+export const AppSignIn = obj({ id: str(), url: str() });
+export type AppSignIn = Static<typeof AppSignIn>;
+
+/** Which app a thing stands for, by its name at the service. */
+export const AppRef = obj({ id: str({ min: 1, max: 63 }), title: str({ min: 1, max: 80 }), host: str({ max: 200 }) });
+export type AppRef = Static<typeof AppRef>;
 
 /** One account of a service, as those who may see it get it. */
 export const Connection = obj({
@@ -239,6 +260,19 @@ const MANAGE = {
 	/** Takes the account out, with its sign-in, rules and activity. */
 	disconnect: method(obj({ account: AccountId }), nul()),
 	reconnect: method(obj({ account: AccountId }), nul()),
+	// The apps behind an account, for whoever signed in to it: what is done there is done in their name.
+	refreshApps: method(obj({ account: AccountId }), nul()),
+	/** Looks in the service's catalog, which sees the words. */
+	findApps: method(obj({ account: AccountId, words: str({ min: 1, max: 100 }) }), arr(AppFound)),
+	/** Adds an app of the catalog there. Answers its `AppBehind.id`. */
+	addApp: method(obj({ account: AccountId, entry: str({ min: 1, max: 200 }), name: str({ min: 1, max: 80 }) }), str()),
+	/** Starts a sign-in to an app, `again` for one of its accounts. The person does it on the service's own page. */
+	signInApp: method(
+		obj({ account: AccountId, app: str(), for: str({ min: 1, max: 200 }), again: opt(str({ max: 200 })) }),
+		AppSignIn,
+	),
+	/** How far that sign-in is. */
+	appSignedIn: method(obj({ account: AccountId, id: str({ min: 1, max: 200 }) }), oneOf("waiting", "done", "over")),
 };
 /** What agents hold: the accounts they may use here, a place's and a person's own. */
 export const Accounts = connectionsPlugin.interface("accounts", {
@@ -301,6 +335,11 @@ export const ConnectionsKind = connectionsPlugin.thing("list", {
 				"startSignIn",
 				"disconnect",
 				"reconnect",
+				"refreshApps",
+				"findApps",
+				"addApp",
+				"signInApp",
+				"appSignedIn",
 				"takeBack",
 			],
 			atLeast: editor,
@@ -308,6 +347,20 @@ export const ConnectionsKind = connectionsPlugin.thing("list", {
 	},
 });
 export type ConnectionsId = IdOf<typeof ConnectionsKind>;
+
+/**
+ * An app behind an account at a service such as Executor, as a thing in a place. It only points there: it holds no
+ * sign-in and gives no right, and whoever opens it sees their own accounts and those shared with them.
+ */
+export const AppKind = connectionsPlugin.thing("app", {
+	version: 1,
+	make: { atLeast: editor, for: "people" },
+	state: { ref: AppRef },
+	ticks: { read: { label: messages.message("tickReadApp"), gives: ["ref"], atLeast: viewer } },
+	input: AppRef,
+});
+export type AppKindId = IdOf<typeof AppKind>;
+export const AppPage = connectionsPlugin.view("app");
 
 /** What a place's list calls the page with everything. Pi keeps a name as one text for all languages. */
 export const PERSONAL_NAME = "Connections";

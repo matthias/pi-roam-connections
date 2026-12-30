@@ -23,11 +23,13 @@ import type { CodeModeTool } from "@earendil-works/pi-roam/v1/worker/harness";
 import type { AccountId } from "../activity.ts";
 import { CONNECTABLE, connectable, isOf, isSignedOut } from "../connectable.ts";
 import type { Connection } from "../contract.ts";
-import { type ConnectAnswer, type ConnectInput, ConnectRequest } from "../requests.ts";
+import { AppRequest, type ConnectAnswer, type ConnectInput, ConnectRequest } from "../requests.ts";
 import { titleOf } from "../services.ts";
 import { failed, reachOf, type Source, showPrivate, sleep } from "./tools.ts";
 
 const CONNECT_TOOL = "mcp__pi_connections__connect";
+/** Both kinds of cards wait for each other. */
+export type InTurn = ReturnType<typeof oneByOne>;
 /** The most cards for one message of a person, however well they go. */
 const MOST_CARDS = 3;
 /** How long the tools of a new account may take to come. */
@@ -52,7 +54,7 @@ function wanting(sources: readonly Source[]) {
 	return { fresh, ended };
 }
 
-const said = (text: string) => ({
+export const said = (text: string) => ({
 	output: [{ type: "text" as const, text }],
 	structuredOutput: { content: [{ type: "text", text }] } as JsonValue,
 });
@@ -60,7 +62,7 @@ const said = (text: string) => ({
 /** What the call keeps while it waits for the person. */
 type Waiting = { readonly request: RequestId; readonly service: string };
 
-export function connectTool(sources: readonly Source[], now: () => readonly Source[]) {
+export function connectTool(sources: readonly Source[], now: () => readonly Source[], inTurn: InTurn = oneByOne()) {
 	const { ended, fresh } = wanting(sources);
 	const names = [...fresh, ...ended];
 	if (names.length === 0) return [];
@@ -91,13 +93,6 @@ export function connectTool(sources: readonly Source[], now: () => readonly Sour
 			return come(waiting.service, (result as ConnectAnswer).account, api, context);
 		},
 	};
-	/** One after the other: two calls at once would both find that no card is there. */
-	let last: Promise<unknown> = Promise.resolve();
-	const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
-		const mine = last.then(work);
-		last = mine.catch(() => undefined);
-		return mine;
-	};
 
 	async function ask(service: string, api: ToolExecutionApi, context: Context) {
 		const connections = all(now());
@@ -109,33 +104,19 @@ export function connectTool(sources: readonly Source[], now: () => readonly Sour
 			return failed(`${service} is connected but can't be reached right now. A new sign-in wouldn't help: say so.`);
 		if (!signedOut && !connectable(service)) return failed(`You can't ask for ${service} here.`);
 
-		const { person, requests } = await sinceAsked(api, context);
-		if (!person)
+		const asking = await mayAsk(api, context);
+		if (typeof asking === "string")
 			return failed(
-				`No card was shown: the last message here isn't a person's. Say that ${service} isn't connected, and that it can be under Connections.`,
+				asking === NOBODY
+					? `${NOBODY} Say that ${service} isn't connected, and that it can be under Connections.`
+					: asking,
 			);
-		const cards = await chord(async (ctx) => {
-			if (ctx.principal?.kind !== "worker") throw new Error("Only a session's worker asks");
-			const history = await ctx.get(SessionRequests, { session: ctx.principal.session });
-			const open = await history.page({ closed: false, limit: 100 }, ctx);
-			const before = await Promise.all(
-				requests.map((request) => history.read({ request }, ctx).catch(() => undefined)),
-			);
-			const ours = ({ type }: { readonly type: string }) => type === ConnectRequest.name;
-			return { open: open.rows.some(ours), before: before.flatMap((one) => (one && ours(one) ? [one] : [])) };
-		}, context);
-		if (cards.open) return failed("A card to connect a service is open in this chat already. Wait for the person.");
-		if (cards.before.some(({ status }) => status !== "resolved") || cards.before.length >= MOST_CARDS)
-			return failed(
-				"No card was shown: the person had one since their last message and didn't want it, or had several. Go on without it. They can connect services under Connections, or ask you again.",
-			);
-
 		const input: ConnectInput = { service, ...(signedOut ? { account: signedOut.account } : {}) };
 		const raising = withRequestInvocation(
 			{ conversationId: api.conversationId, callId: api.callId, taskId: api.taskId },
 			context,
 		);
-		const { request } = await raiseAsAgents(ConnectRequest, { input, why: "", to: [person] }, raising);
+		const { request } = await raiseAsAgents(ConnectRequest, { input, why: "", to: [asking.person] }, raising);
 		return sleep({ request, service } satisfies Waiting, request);
 	}
 
@@ -168,6 +149,36 @@ const use = (account: AccountId, sources: readonly Source[]): string => {
 		? `use ${reach.tools}__* with account ${JSON.stringify(reach.label)}. Its rules hold: Pi may ask the person before a call.`
 		: "but a person set all of its tools to Never.";
 };
+
+const NOBODY = "No card was shown: the last message here isn't a person's.";
+/** The person to show a card to, or why there is none: one card at a time, a few for a message, none after a no. */
+export async function mayAsk(api: ToolExecutionApi, context: Context): Promise<{ readonly person: PersonId } | string> {
+	const { person, requests } = await sinceAsked(api, context);
+	if (!person) return NOBODY;
+	const cards = await chord(async (ctx) => {
+		if (ctx.principal?.kind !== "worker") throw new Error("Only a session's worker asks");
+		const history = await ctx.get(SessionRequests, { session: ctx.principal.session });
+		const open = await history.page({ closed: false, limit: 100 }, ctx);
+		const before = await Promise.all(
+			requests.map((request) => history.read({ request }, ctx).catch(() => undefined)),
+		);
+		const ours = ({ type }: { readonly type: string }) => type === ConnectRequest.name || type === AppRequest.name;
+		return { open: open.rows.some(ours), before: before.flatMap((one) => (one && ours(one) ? [one] : [])) };
+	}, context);
+	if (cards.open) return "A card to connect a service is open in this chat already. Wait for the person.";
+	if (cards.before.some(({ status }) => status !== "resolved") || cards.before.length >= MOST_CARDS)
+		return "No card was shown: the person had one since their last message and didn't want it, or had several. Go on without it. They can connect services under Connections, or ask you again.";
+	return { person };
+}
+/** Raises one call's card after the other: two at once would both find that none is there. */
+export function oneByOne() {
+	let last: Promise<unknown> = Promise.resolve();
+	return <T>(work: () => Promise<T>): Promise<T> => {
+		const mine = last.then(work);
+		last = mine.catch(() => undefined);
+		return mine;
+	};
+}
 
 /** Where Pi keeps a question in the conversation (`docs/target-api.md`, section 13). */
 const ASKED_ENTRY = "pi.things.request";

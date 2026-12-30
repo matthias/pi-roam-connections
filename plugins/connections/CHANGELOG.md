@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### New
+
+- **Add app** on the page of your **Executor** account searches Executor's catalog and adds an app from there.
+- You sign in to an app at Executor from Pi, for the first time or again: its page opens in a tab, and Pi notices when you are done.
+- An app at Executor can be a thing in a project: with **Put in a project** or **+ New**. It shows whether your account works, what agents may do, and a field to start a chat about it, and opens the app's own page if it has one. `@` and its name in a message means the app. Others there use accounts of their own or shared ones.
+- In the chat, agents show your apps at Executor on a card. When one is missing or signed out, a card waits for you to add it or sign in, and the agent goes on by itself.
+
 ## [0.1.8] - 2026-12-31
 
 ### New

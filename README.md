@@ -267,7 +267,10 @@ A pack makes a service better to work with. It gives the approval card its words
 - No account yet? The connect page links to it. Create your team and add an app there first, then come back to Pi.
 - On Executor's page, set **Tools** to **All tools**. Then each action of your apps gets its own rule in Pi, and reading can be allowed. Otherwise agents get general tools only, and Pi asks each time.
 - Leave **Approvals** on **In your client**, so that Executor's own questions come up in Pi.
-- Under **Access**, choose the apps and tools agents need. Pi takes up to 300 tools.
+- For **Add app** and signing in to an app from Pi, choose **All apps** under **Access**. **Add app** searches Executor's catalog. The sign-in itself opens on Executor's page, and Pi notices when you are done. Only whoever connected the account at Executor can do this.
+- In a chat, agents show your apps on a card, or wait on one for an app they need. Nothing on a card happens before you press.
+- **Put in a project** makes an app a thing in Pi, with its rules and a field to start a chat about it. `@` and its name in a message means the app. Others there see its name, and use accounts of their own or shared ones.
+- To give agents less, choose only some apps and tools under **Access**. Pi takes up to 300 tools.
 - The general tools `call` and `execute` reach everything your sign-in allows, also what you set to **Never** in Pi. They always ask and can't be set to **Allow**.
 - An Executor on a server of your own can be added by its public https address, `https://…/mcp`, without the pack's words and skills. One that runs only on your computer can't be reached.
 
