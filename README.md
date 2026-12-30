@@ -77,6 +77,8 @@ All of Google's services go through its own MCP servers. Agents can't delete, sh
 
 Microsoft's services go through Microsoft Graph. Agents can't delete anything there, and they only read in OneDrive and in Entra ID. They read Word, Excel, PowerPoint and text files and look at pictures, but not yet at PDF files, and they don't search SharePoint or Teams. When an event has guests, Outlook writes to them at once; the dialog says so. Free times of others and Entra ID need a company account.
 
+**Ready to connect with a sign-in on their own page**, every action asks first: Linear, Canva, monday.com, Atlassian (Jira and Confluence), ClickUp, Todoist, Airtable, Calendly, Fireflies, Stripe, Mollie, Webflow and Brevo.
+
 **Any other service with a public MCP server** can be added by search or by its address. For example, these run one:
 
 | <img src=".github/readme/logos/airtable.svg" width="36" height="36" alt=""> | <img src=".github/readme/logos/intercom.svg" width="36" height="36" alt=""> | <img src=".github/readme/logos/linear.svg" width="36" height="36" alt=""> | <img src=".github/readme/logos/miro.svg" width="36" height="36" alt=""> | <img src=".github/readme/logos/monday.svg" width="36" height="36" alt=""> | <img src=".github/readme/logos/sentry.svg" width="36" height="36" alt=""> | <img src=".github/readme/logos/stripe.svg" width="36" height="36" alt=""> | <img src=".github/readme/logos/todoist.svg" width="36" height="36" alt=""> | <img src=".github/readme/logos/webflow.svg" width="36" height="36" alt=""> |

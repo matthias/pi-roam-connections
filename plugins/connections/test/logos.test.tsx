@@ -28,7 +28,10 @@ it("gives a stranger's server called Linear a letter", async () => {
 });
 
 it("knows a logo by its whole domain only", () => {
-	for (const { name, url } of FEATURED) assert.ok(fileOf(new URL(url).host), name);
+	/** The collections have no free one: they show their letter. */
+	const letters = ["Calendly", "Fireflies", "Mollie"];
+	for (const { name, url } of FEATURED)
+		assert.equal(fileOf(new URL(url).host) === undefined, letters.includes(name), name);
 	assert.ok(fileOf("MCP.Notion.com"));
 	for (const host of [
 		"notlinear.app",

@@ -15,7 +15,7 @@ import { type Added, BEARER, FEATURED, type Found, hostOf, type PackService, typ
 import { messages } from "../messages.ts";
 import { SERVICE_IDS, SERVICES, type ServiceId } from "../services.ts";
 import { AddYourOwn } from "./own.tsx";
-import { Back, Tile, Titled } from "./parts.tsx";
+import { Back, featuredLine, Tile, Titled } from "./parts.tsx";
 import type { Manage } from "./places.ts";
 import styles from "./styles.module.css";
 
@@ -117,7 +117,8 @@ export function AddPage({
 
 	const matches = (name: string) => name.toLowerCase().includes(wanted.toLowerCase());
 	const known = SERVICE_IDS.filter((service) => matches(SERVICES[service].title));
-	const featured = FEATURED.filter(({ name }) => matches(name));
+	/** Someone looking for Jira finds Atlassian by its line. */
+	const featured = FEATURED.filter(({ name }) => matches(name) || matches(t(featuredLine(name))));
 	const packed = services.filter(({ title }) => matches(title));
 	const answered = wanted.length >= 2 && found?.words === wanted ? found : undefined;
 	const hits = (answered?.all ?? []).filter(({ url }) => !featured.some((one) => one.url === url));

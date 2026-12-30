@@ -79,6 +79,8 @@ While nothing is connected, press **Connect Accounts & Services** under a new ch
 | **X** | Search and read posts, publish a post | Reading asks first, posting off |
 | **LinkedIn** | Publish a post on your own profile | Posting off |
 
+Also listed, with a sign-in on their own page: Linear, Canva, monday.com, Atlassian (Jira and Confluence), ClickUp, Todoist, Airtable, Calendly, Fireflies, Stripe, Mollie, Webflow and Brevo.
+
 Any other service with a public MCP server can be added by search or by its address.
 
 ## Who may use an account, and who says yes

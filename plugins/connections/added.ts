@@ -124,7 +124,7 @@ export const isKeyHeader = ({ before, name }: KeyHeader): boolean =>
 
 /**
  * Well-known services whose own server says an app like Pi may sign people in by itself (looked at on 2026-12-26,
- * GitLab on 2026-12-27). HubSpot, Asana and Slack don't: they only take apps registered there by hand.
+ * GitLab on 2026-12-27, those after monday on 2026-12-30). HubSpot, Asana and Slack don't: they only take apps registered there by hand.
  */
 export const FEATURED = [
 	{ name: "Linear", domain: "linear.app", url: "https://mcp.linear.app/mcp" },
@@ -132,4 +132,14 @@ export const FEATURED = [
 	{ name: "GitLab", domain: "gitlab.com", url: "https://gitlab.com/api/v4/mcp" },
 	{ name: "Canva", domain: "canva.com", url: "https://mcp.canva.com/mcp" },
 	{ name: "monday", domain: "monday.com", url: "https://mcp.monday.com/mcp" },
+	{ name: "Atlassian", domain: "atlassian.com", url: "https://mcp.atlassian.com/v2/mcp" },
+	{ name: "ClickUp", domain: "clickup.com", url: "https://mcp.clickup.com/mcp" },
+	{ name: "Todoist", domain: "todoist.com", url: "https://ai.todoist.net/mcp" },
+	{ name: "Airtable", domain: "airtable.com", url: "https://mcp.airtable.com/mcp" },
+	{ name: "Calendly", domain: "calendly.com", url: "https://mcp.calendly.com/" },
+	{ name: "Fireflies", domain: "fireflies.ai", url: "https://api.fireflies.ai/mcp" },
+	{ name: "Stripe", domain: "stripe.com", url: "https://mcp.stripe.com/" },
+	{ name: "Mollie", domain: "mollie.com", url: "https://mcp.mollie.com/mcp" },
+	{ name: "Webflow", domain: "webflow.com", url: "https://mcp.webflow.com/mcp" },
+	{ name: "Brevo", domain: "brevo.com", url: "https://mcp.brevo.com/v1/brevo/mcp" },
 ] as const;
