@@ -222,7 +222,7 @@ Connections made with an earlier version become personal for the person who conn
 
 ## Add a service
 
-Search in **Connections**, or paste the address of an MCP server into the search field. **Add your own** has a form for an address with a name of your choice, and a prompt with which your agent writes a [connector](docs/connector-packs.md#a-connector-an-agent-writes) for a service without an MCP server; an Admin has to allow that first. For an address, Pi looks at the server and shows its real address, where the entry comes from and what sign-in it takes. Only then can it be added.
+Search in **Connections**, or paste the address of an MCP server into the search field. **Add MCP** has a form for an address with a name of your choice. **Create own** gives you a prompt with which your agent writes a [connector](docs/connector-packs.md#a-connector-an-agent-writes) for a service without an MCP server; an Admin has to allow that first. For an address, Pi looks at the server and shows its real address, where the entry comes from and what sign-in it takes. Only then can it be added.
 
 - Words you search for go to [integrations.sh](https://integrations.sh), a public directory. An address you paste goes to its own server only. Pi asks the directory only while someone searches or looks at a result, keeps no copy, and doesn't check its entries.
 - Pi connects over https to public addresses only. It refuses private networks, also when a public name points there, and redirects to another host.

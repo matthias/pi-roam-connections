@@ -146,6 +146,7 @@ export function AddPage({
 				placeholder={t("findPlaceholder")}
 				value={words}
 			/>
+			<AddYourOwn looking={looking} />
 			{typed ? (
 				<ul className={styles.box}>
 					<Hit
@@ -197,7 +198,6 @@ export function AddPage({
 					</ul>
 				</Titled>
 			) : null}
-			<AddYourOwn looking={looking} />
 			<div className={styles.section}>
 				<p className={styles.quiet}>
 					{t("directoryLine")}{" "}

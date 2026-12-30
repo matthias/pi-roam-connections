@@ -119,7 +119,7 @@ it("says why a service can't be added, and when the directory is down", async ()
 	const { looked, screen, user } = await pages({ offer: offer({ from: "" }, "ownApp") });
 	await user.type(await screen.findByPlaceholderText("Search many more services, or paste an address"), "mail");
 	await screen.findByText(/directory can't be reached/);
-	await user.click(screen.getByRole("button", { name: "From an MCP server" }));
+	await user.click(screen.getByRole("button", { name: "Add MCP" }));
 	await user.type(await screen.findByRole("textbox", { name: "Address of the MCP server" }), "key.example.com");
 	await user.type(screen.getByRole("textbox", { name: "Name (optional)" }), "Our keys");
 	await user.click(screen.getByRole("button", { name: "Continue" }));

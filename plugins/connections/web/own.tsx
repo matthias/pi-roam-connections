@@ -1,11 +1,11 @@
 // A service nobody offers here: from the address of its MCP server, or as a connector the person's agent writes.
 import { Button, CopyButton, Input, TextArea } from "@earendil-works/elanor-react";
-import { EditSquareIcon, ErrorLine, PublicIcon, RowSheet, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
-import { type ReactNode, useId, useState } from "react";
+import { AutoAwesomeIcon, ErrorLine, RowSheet, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { useId, useState } from "react";
 import { Mine } from "../contract.ts";
 import { messages } from "../messages.ts";
 import type { Look } from "./add.tsx";
-import { Titled } from "./parts.tsx";
+import { McpIcon } from "./mcp-icon.tsx";
 import styles from "./styles.module.css";
 import { SuggestSwitch } from "./written.tsx";
 
@@ -15,52 +15,18 @@ export function AddYourOwn({ looking }: { readonly looking: Look }) {
 	const [open, setOpen] = useState<"server" | "agent">();
 	const close = () => setOpen(undefined);
 	return (
-		<Titled quiet={t("ownQuiet")} title={t("ownTitle")}>
-			<ul className={styles.two}>
-				<Way
-					icon={<PublicIcon />}
-					line={t("ownServerLine")}
-					onOpen={() => setOpen("server")}
-					title={t("ownServer")}
-				/>
-				<Way
-					icon={<EditSquareIcon />}
-					line={t("ownAgentLine")}
-					onOpen={() => setOpen("agent")}
-					title={t("ownAgent")}
-				/>
-			</ul>
+		<>
+			<span className={styles.actions}>
+				<Button hierarchy="secondary" iconStart={<McpIcon />} onClick={() => setOpen("server")}>
+					{t("ownServerAdd")}
+				</Button>
+				<Button hierarchy="secondary" iconStart={<AutoAwesomeIcon />} onClick={() => setOpen("agent")}>
+					{t("ownAgentAdd")}
+				</Button>
+			</span>
 			{open === "server" ? <ServerSheet looking={looking} onClose={close} /> : null}
 			{open === "agent" ? <AgentSheet onClose={close} /> : null}
-		</Titled>
-	);
-}
-
-function Way({
-	icon,
-	line,
-	onOpen,
-	title,
-}: {
-	readonly icon: ReactNode;
-	readonly line: string;
-	readonly onOpen: () => void;
-	readonly title: string;
-}) {
-	const { t } = useMessages(messages);
-	return (
-		<li className={styles.offered}>
-			<span aria-hidden="true" className={styles.tile}>
-				{icon}
-			</span>
-			<span className={styles.words}>
-				<span>{title}</span>
-				<span className={styles.quiet}>{line}</span>
-			</span>
-			<Button aria-label={title} hierarchy="secondary" onClick={onOpen}>
-				{t("ownStart")}
-			</Button>
-		</li>
+		</>
 	);
 }
 
@@ -74,7 +40,7 @@ function ServerSheet({ looking, onClose }: { readonly looking: Look; readonly on
 	const at = address.trim();
 	const pending = at !== "" && looking.at === at;
 	return (
-		<RowSheet Icon={PublicIcon} line={t("ownServerLine")} onClose={onClose} title={t("ownServer")}>
+		<RowSheet Icon={McpIcon} line={t("ownServerLine")} onClose={onClose} title={t("ownServer")}>
 			{({ close }) => (
 				<form
 					className={styles.section}
@@ -132,7 +98,7 @@ function AgentSheet({ onClose }: { readonly onClose: () => void }) {
 	const wanted = wish.trim();
 	const prompt = t("ownPrompt", wanted);
 	return (
-		<RowSheet Icon={EditSquareIcon} line={t("ownAgentLine")} onClose={onClose} title={t("ownAgent")}>
+		<RowSheet Icon={AutoAwesomeIcon} line={t("ownAgentLine")} onClose={onClose} title={t("ownAgent")}>
 			{({ close }) => (
 				<div className={styles.section}>
 					{on === false ? (

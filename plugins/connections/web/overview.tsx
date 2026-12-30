@@ -10,7 +10,6 @@ import {
 	useLinks,
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
-import { useRef } from "react";
 import { FEATURED, type PackService } from "../added.ts";
 import type { Connection, ConnectionsId } from "../contract.ts";
 import { messages } from "../messages.ts";
@@ -85,8 +84,6 @@ export function Overview({
 	const words = useServiceWords();
 	const say = useWords();
 	const links = useLinks();
-	/** Below a long list, so the list's heading leads there. */
-	const ownWays = useRef<HTMLDivElement>(null);
 	const own = byService(connections);
 	const list = here?.list;
 	const shared = [
@@ -195,18 +192,7 @@ export function Overview({
 			) : null}
 			<WrittenConnectors onPack={onPack} services={services} />
 			{rows.length === 0 && shared.length === 0 ? <p className={styles.quiet}>{t("friendly")}</p> : null}
-			<Titled
-				end={
-					<button
-						className={styles.linkButton}
-						onClick={() => ownWays.current?.scrollIntoView({ block: "center" })}
-						type="button"
-					>
-						{t("ownTitle")}
-					</button>
-				}
-				title={t("addHeading")}
-			>
+			<Titled end={<AddYourOwn looking={looking} />} title={t("addHeading")}>
 				<ul className={styles.two}>
 					{SERVICE_IDS.filter((service) => !connections.some((one) => one.service === service)).map((service) => (
 						<Offered key={service} onConnect={() => onConnect(service)} service={service} {...words(service)} />
@@ -233,9 +219,6 @@ export function Overview({
 					))}
 				</ul>
 			</Titled>
-			<div ref={ownWays}>
-				<AddYourOwn looking={looking} />
-			</div>
 			<SuggestSwitch />
 			{here || shared.length === 0 ? <p className={styles.quiet}>{t(here ? "toMineAll" : "toShared")}</p> : null}
 		</div>

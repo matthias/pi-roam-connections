@@ -242,7 +242,7 @@ it("goes on after the window that started it is closed, and tells the one still 
 
 it("tells whoever isn't an admin that one has to switch it on", async () => {
 	const { first, page } = await windows();
-	await page.user.click(await first.findByRole("button", { name: "Let your agent build it" }));
+	await page.user.click(await first.findByRole("button", { name: "Create own" }));
 	const sheet = within(await page.screen.findByRole("dialog"));
 	await sheet.findByText(/An admin can switch it on/);
 	assert.equal(sheet.queryByRole("switch"), null);
