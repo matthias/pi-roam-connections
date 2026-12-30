@@ -31,6 +31,21 @@ const FEATURED_LINES = {
 	GitLab: "gitlabLine",
 	Canva: "canvaLine",
 	monday: "mondayLine",
+	Atlassian: "atlassianLine",
+	ClickUp: "clickupLine",
+	Todoist: "todoistLine",
+	Airtable: "airtableLine",
+	Calendly: "calendlyLine",
+	Fireflies: "firefliesLine",
+	Stripe: "stripeLine",
+	Mollie: "mollieLine",
+	Webflow: "webflowLine",
+	Brevo: "brevoLine",
+	Trello: "trelloLine",
+	Typeform: "typeformLine",
+	Miro: "miroLine",
+	Attio: "attioLine",
+	Granola: "granolaLine",
 } as const;
 
 /** How a service is called, who signs people in, and its one line. */

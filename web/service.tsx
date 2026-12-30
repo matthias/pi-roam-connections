@@ -222,6 +222,8 @@ function AccountRow({
 	const [asking, setAsking] = useState<"share" | "back" | "off">();
 	const { account, added, by, name, problem, service, standard, status } = one;
 	const label = name || title;
+	/** Its service doesn't say whose it is: a letter would only be the service's own. */
+	const nameless = label.replace(/ \d+$/, "") === title;
 	const trouble = troubleOf(one);
 	const unclaimed = status === "unclaimed";
 	const mine = me?.kind === "person" && me.person === (by as PersonId);
@@ -240,9 +242,13 @@ function AccountRow({
 		>
 			<div className={styles.account}>
 				<Collapsible.Trigger className={styles.row}>
-					<span aria-hidden="true" className={styles.initial}>
-						{([...label][0] ?? "?").toUpperCase()}
-					</span>
+					{nameless ? (
+						<Tile name={title} service={service} url={added?.url} />
+					) : (
+						<span aria-hidden="true" className={styles.initial}>
+							{([...label][0] ?? "?").toUpperCase()}
+						</span>
+					)}
 					<span className={styles.words}>
 						<span className={styles.named}>
 							<span className={styles.address}>{label}</span>

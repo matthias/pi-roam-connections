@@ -58,6 +58,8 @@ export interface OwnApp {
 /** Where the browser comes back to with such an app. Services compare it letter by letter, so it is always the same. */
 export const RETURN_PORT = 21847;
 export const RETURN_ADDRESS = `http://127.0.0.1:${RETURN_PORT}/callback`;
+/** The same place, for services that take an address on one's own computer only under this name. */
+export const LOCALHOST_ADDRESS = `http://localhost:${RETURN_PORT}/callback`;
 
 const PART = /^[\x21-\x7e]{1,1000}$/;
 export function readOwnApp(text: string): OwnApp | "wrongApp" {

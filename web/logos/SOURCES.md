@@ -61,12 +61,14 @@ license is the one the collection states for the drawing.
 | evernote.com | evernote | CC0-1.0 | @thesvg/icons | https://evernote.com/about-us |
 | exa.ai | exa | MIT | @thesvg/icons | https://exa.ai |
 | excalidraw.com | excalidraw | CC0-1.0 | @thesvg/icons | https://excalidraw.com |
+| executor.sh | executor | MIT | traced from its repository | https://github.com/UsefulSoftwareCo/executor |
 | facebook.com | facebook | CC0-1.0 | @thesvg/icons | https://www.facebook.com |
 | fal.ai | fal | MIT | @thesvg/icons | https://fal.ai |
 | fareharbor.com | fareharbor | CC0-1.0 | @thesvg/icons | https://help.fareharbor.com/about/logo |
 | figma.com | figma | CC0-1.0 | @thesvg/icons | https://www.figma.com/ |
 | firecrawl.dev | firecrawl | MIT | @thesvg/icons | https://www.firecrawl.dev/ |
 | g2.com | g2 | CC0-1.0 | @thesvg/icons | https://www.g2.com |
+| github.com | github | CC0-1.0 | @thesvg/icons | https://github.com/ |
 | githubcopilot.com | github | CC0-1.0 | @thesvg/icons | https://github.com/ |
 | gitlab.com | gitlab | CC0-1.0 | @thesvg/icons | https://gitlab.com/ |
 | glama.ai | glama | MIT | @thesvg/icons | https://glama.ai |
@@ -163,6 +165,7 @@ license is the one the collection states for the drawing.
 | tickettailor.com | ticket-tailor | CC0-1.0 | @thesvg/icons | https://www.tickettailor.com |
 | todoist.com | todoist | CC0-1.0 | @thesvg/icons | https://todoist.com/ |
 | todoist.net | todoist | CC0-1.0 | @thesvg/icons | https://todoist.com/ |
+| trello.com | trello | CC0-1.0 | @thesvg/icons | https://atlassian.design/resources/logo-library |
 | trivago.com | trivago | CC0-1.0 | @thesvg/icons | https://company.trivago.com/press-media |
 | turso.ai | turso | CC0-1.0 | @thesvg/icons | https://turso.tech |
 | turso.tech | turso | CC0-1.0 | @thesvg/icons | https://turso.tech |

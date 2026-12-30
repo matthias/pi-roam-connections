@@ -72,6 +72,8 @@ export const AppHelp = obj({
 	steps: arr(Words),
 	/** Whether the service gives an app a secret, and wants to see it. */
 	secret: oneOf("none", "optional", "needed"),
+	/** It wants `localhost` in the return address. */
+	localhost: opt(bool()),
 });
 export type AppHelp = Static<typeof AppHelp>;
 
@@ -83,6 +85,10 @@ export const KeyHelp = obj({
 });
 export type KeyHelp = Static<typeof KeyHelp>;
 
+/** Where a person without an account at the service makes one, and what to do there before they come back. */
+export const SignUpHelp = obj({ page: str(), line: Words });
+export type SignUpHelp = Static<typeof SignUpHelp>;
+
 /** A service that is there through a pack: with the pack's own actions, or with an app or a key the pack helps to get. */
 export const PackService = obj({
 	pack: str(),
@@ -90,6 +96,7 @@ export const PackService = obj({
 	mcp: bool(),
 	app: opt(AppHelp),
 	key: opt(KeyHelp),
+	signUp: opt(SignUpHelp),
 	/** What to know before connecting it. */
 	notes: arr(Words),
 	title: str(),
@@ -97,6 +104,8 @@ export const PackService = obj({
 	line: opt(Words),
 	/** Its address, `""` when everybody has one of their own. */
 	url: str(),
+	/** Hosts that are the service's own too: what the directory lists there is this service. */
+	hosts: opt(arr(str())),
 	/** The sign-in may do more, but Pi only reads with it. */
 	onlyReads: bool(),
 	/** An agent wrote it, and this person said yes to it. */
@@ -110,6 +119,14 @@ export type Offer = Static<typeof Offer>;
 
 export const hostOf = (url: string): string => URL.parse(url)?.host ?? "";
 
+/** Servers that answer at a second address too, by the host their connector pack names. */
+const ALSO_AT: Readonly<Record<string, string>> = { "executor.sh": "mcp.executor.sh" };
+/** The host a server goes by, whichever of its addresses this is. */
+export const serverOf = (url: string): string => {
+	const host = hostOf(url);
+	return ALSO_AT[host] ?? host;
+};
+
 const HEADER = /^[A-Za-z0-9][A-Za-z0-9-]*$/;
 /** Headers that steer the request itself. */
 const NOT_FOR_KEYS =
@@ -119,7 +136,8 @@ export const isKeyHeader = ({ before, name }: KeyHeader): boolean =>
 
 /**
  * Well-known services whose own server says an app like Pi may sign people in by itself (looked at on 2026-12-26,
- * GitLab on 2026-12-27). HubSpot, Asana and Slack don't: they only take apps registered there by hand.
+ * GitLab on 2026-12-27, those after monday on 2026-12-30). HubSpot, Asana and Slack don't: they only take apps
+ * registered there by hand, and have packs that say how.
  */
 export const FEATURED = [
 	{ name: "Linear", domain: "linear.app", url: "https://mcp.linear.app/mcp" },
@@ -127,4 +145,19 @@ export const FEATURED = [
 	{ name: "GitLab", domain: "gitlab.com", url: "https://gitlab.com/api/v4/mcp" },
 	{ name: "Canva", domain: "canva.com", url: "https://mcp.canva.com/mcp" },
 	{ name: "monday", domain: "monday.com", url: "https://mcp.monday.com/mcp" },
+	{ name: "Atlassian", domain: "atlassian.com", url: "https://mcp.atlassian.com/v2/mcp" },
+	{ name: "ClickUp", domain: "clickup.com", url: "https://mcp.clickup.com/mcp" },
+	{ name: "Todoist", domain: "todoist.com", url: "https://ai.todoist.net/mcp" },
+	{ name: "Airtable", domain: "airtable.com", url: "https://mcp.airtable.com/mcp" },
+	{ name: "Calendly", domain: "calendly.com", url: "https://mcp.calendly.com/" },
+	{ name: "Fireflies", domain: "fireflies.ai", url: "https://api.fireflies.ai/mcp" },
+	{ name: "Stripe", domain: "stripe.com", url: "https://mcp.stripe.com/" },
+	{ name: "Mollie", domain: "mollie.com", url: "https://mcp.mollie.com/mcp" },
+	{ name: "Webflow", domain: "webflow.com", url: "https://mcp.webflow.com/mcp" },
+	{ name: "Brevo", domain: "brevo.com", url: "https://mcp.brevo.com/v1/brevo/mcp" },
+	{ name: "Trello", domain: "trello.com", url: "https://mcp.trello.com/v1" },
+	{ name: "Typeform", domain: "typeform.com", url: "https://api.typeform.com/mcp" },
+	{ name: "Miro", domain: "miro.com", url: "https://mcp.miro.com/" },
+	{ name: "Attio", domain: "attio.com", url: "https://mcp.attio.com/mcp" },
+	{ name: "Granola", domain: "granola.ai", url: "https://mcp.granola.ai/mcp" },
 ] as const;

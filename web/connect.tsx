@@ -2,8 +2,8 @@
 import { Button, ButtonLink, Checkbox, CopyButton, Input, Radio } from "@earendil-works/elanor-react";
 import { OpenInNewIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useId, useState } from "react";
-import { type Added, type AppHelp, hostOf, type KeyHelp } from "../added.ts";
-import { RETURN_ADDRESS, sameGoogle } from "../client.ts";
+import { type Added, type AppHelp, hostOf, type KeyHelp, type SignUpHelp, serverOf } from "../added.ts";
+import { LOCALHOST_ADDRESS, RETURN_ADDRESS, sameGoogle } from "../client.ts";
 import type { Connection } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { builtIn, SERVICES, type ServiceId } from "../services.ts";
@@ -99,7 +99,7 @@ export function ConnectPage({
 	const renewed = there.find(({ account }) => account === which);
 	const say = useWords();
 	const about = connecting.services?.find(
-		({ mcp, pack, url }) => pack === added?.pack || (mcp && hostOf(url) === hostOf(added?.url ?? "")),
+		({ mcp, pack, url }) => pack === added?.pack || (mcp && hostOf(url) === serverOf(added?.url ?? "")),
 	);
 	const help = about?.app;
 	/** One an agent wrote is for this person alone at first: an Admin shares the account later. */
@@ -150,6 +150,7 @@ export function ConnectPage({
 				</span>
 			</div>
 			{added ? <Facts added={added} by={written ? "" : about?.pack} written={written} /> : null}
+			{about?.signUp && there.length === 0 ? <SignUp help={about.signUp} title={title} /> : null}
 			{about && about.notes.length > 0 ? (
 				<ul className={styles.notes}>
 					{about.notes.map((note) => (
@@ -286,6 +287,23 @@ export function ConnectPage({
 	);
 }
 
+/** For a person without an account at the service. */
+function SignUp({ help, title }: { readonly help: SignUpHelp; readonly title: string }) {
+	const { t } = useMessages(messages);
+	const words = useWords();
+	return (
+		<section className={styles.section}>
+			<h4>{t("signUpTitle", title)}</h4>
+			<p className={styles.quiet}>{words(help.line)}</p>
+			<div className={styles.inline}>
+				<ButtonLink hierarchy="secondary" href={help.page} rel="noopener noreferrer" target="_blank">
+					{t("signUpOpen", title)} <OpenInNewIcon />
+				</ButtonLink>
+			</div>
+		</section>
+	);
+}
+
 /** How a person makes a key at the service. */
 function KeySteps({ help, title }: { readonly help: KeyHelp; readonly title: string }) {
 	const { t } = useMessages(messages);
@@ -346,10 +364,18 @@ function AppFields({
 		/>
 	);
 	const secret = help?.secret ?? "optional";
+	const returnTo = help?.localhost ? LOCALHOST_ADDRESS : RETURN_ADDRESS;
 	return (
 		<section aria-labelledby={heading} className={styles.section}>
 			<h4 id={heading}>{t("appTitle")}</h4>
 			<p className={styles.quiet}>{t("appLine", title)}</p>
+			{help ? (
+				<div className={styles.inline}>
+					<ButtonLink hierarchy="secondary" href={help.console} rel="noopener noreferrer" target="_blank">
+						{t("appOpen", title)} <OpenInNewIcon />
+					</ButtonLink>
+				</div>
+			) : null}
 			<ol className={styles.steps}>
 				{(help?.steps ?? []).map((step) => (
 					<li key={step.en}>
@@ -362,17 +388,12 @@ function AppFields({
 					</li>
 				)}
 			</ol>
-			{help ? (
-				<a className={styles.link} href={help.console} rel="noopener noreferrer" target="_blank">
-					{t("appOpen", title)} <OpenInNewIcon />
-				</a>
-			) : null}
 			<p className={styles.quiet}>
 				{t("appReturn")}. {t("appReturnLine")}
 			</p>
 			<div className={styles.inline}>
-				<code>{RETURN_ADDRESS}</code>
-				<CopyButton aria-label={t("copy")} copiedLabel={t("copied")} value={RETURN_ADDRESS} />
+				<code>{returnTo}</code>
+				<CopyButton aria-label={t("copy")} copiedLabel={t("copied")} value={returnTo} />
 			</div>
 			{field("id", t("appId"))}
 			{secret === "none" ? null : field("secret", t(secret === "needed" ? "appSecret" : "appSecretMaybe"))}

@@ -1,6 +1,6 @@
 # Connections
 
-Gmail, Google Drive, Outlook, OneDrive, Notion and other services for Pi's agents. Each account belongs to you alone unless you share it, and you decide what agents may do with it.
+Gmail, Google Drive, Outlook, OneDrive, Notion, Slack, Executor and other services for Pi's agents. Each account belongs to you alone unless you share it, and you decide what agents may do with it.
 
 ![The Connections page in Pi, with accounts only for you and accounts shared with the team](https://raw.githubusercontent.com/matthias/pi-roam-connections/main/.github/readme/connections.png)
 
@@ -73,10 +73,16 @@ While nothing is connected, press **Connect Accounts & Services** under a new ch
 | **GitHub** | Read code, issues and pull requests, write issues, comments, files and pull requests, merge | Asks first |
 | **GitLab** | Read projects, issues, merge requests and pipelines, write and change them | Asks first |
 | **Cloudflare** | Look at domains, DNS, Workers, Pages and storage, and change them if you allow that at Cloudflare | Asks first, each time for code |
+| **Executor** | Use the apps you connected at Executor, such as an issue tracker or a database | Asks first, each time for code and general tools |
 | **Figma** | Read files, comments and versions, make pictures of frames, write comments | Asks first |
 | **gSales** | Read customers, offers, invoices, contracts and articles | Asks first |
+| **Slack** | Search and read messages, files and canvases, write messages and canvases | Asks first |
+| **HubSpot** | Search and read contacts, companies, deals and campaigns, change them | Asks first |
+| **Asana** | Search and read tasks, projects and goals, create and change them | Asks first |
 | **X** | Search and read posts, publish a post | Reading asks first, posting off |
 | **LinkedIn** | Publish a post on your own profile | Posting off |
+
+Also listed, with a sign-in on their own page: Linear, Canva, monday.com, Atlassian (Jira and Confluence), ClickUp, Todoist, Airtable, Calendly, Fireflies, Stripe, Mollie, Webflow, Brevo, Trello, Typeform, Miro, Attio and Granola.
 
 Any other service with a public MCP server can be added by search or by its address.
 
@@ -98,5 +104,7 @@ Any other service with a public MCP server can be added by search or by its addr
 - [Use it from another plugin](https://github.com/matthias/pi-roam-connections#for-other-plugins)
 - [Write a connector pack](https://github.com/matthias/pi-roam-connections/blob/main/docs/connector-packs.md)
 - [Report a problem](https://github.com/matthias/pi-roam-connections/issues)
+
+[Executor](https://executor.sh) is made by Rhys Sullivan ([@RhysSullivan](https://x.com/RhysSullivan) on X) and [open source](https://github.com/UsefulSoftwareCo/executor).
 
 MIT. Parts are adapted from howaboua-agent-stuff, see [THIRD-PARTY-NOTICES](https://github.com/matthias/pi-roam-connections/blob/main/THIRD-PARTY-NOTICES). The logos and names of the services belong to their owners.

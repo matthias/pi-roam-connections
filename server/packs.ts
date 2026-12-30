@@ -19,7 +19,7 @@ import {
 	str,
 	unknown,
 } from "@earendil-works/pi-roam/v1";
-import { type Added, hostOf, type PackService } from "../added.ts";
+import { type Added, hostOf, type PackService, serverOf } from "../added.ts";
 import type { ServiceTool } from "../contract.ts";
 import { counted, hasLink } from "../count.ts";
 import { isRecord } from "../json.ts";
@@ -64,6 +64,8 @@ const Ours = obj({
 	prompts: opt(arr(Words, { max: 5 })),
 	/** What a person should know before they connect it, such as what it costs. */
 	notes: opt(arr(Words, { max: 4 })),
+	/** For a person without an account there: where they make one, and what to do before they come back. */
+	signUp: opt(obj({ page: str({ max: 2000 }), line: Words })),
 	/** For an MCP server where Pi registers itself: what to ask for, instead of what the server names. */
 	scopes: opt(arr(str({ min: 1, max: 200 }), { min: 1, max: 30 })),
 	/** For a service that only lets in apps a person registers there: how that goes, and what Pi asks for with it. */
@@ -80,6 +82,8 @@ const Ours = obj({
 			token: opt(str({ max: 2000 })),
 			/** Whether the service knows PKCE. */
 			pkce: opt(bool()),
+			/** Whether the service wants `localhost` in the return address instead of 127.0.0.1. Only with an MCP server. */
+			localhost: opt(bool()),
 		}),
 	),
 	/** For a service one gets into with a key: where a person makes it, and how. */
@@ -144,6 +148,7 @@ export interface Skill {
 }
 export type PackApp = NonNullable<Static<typeof Ours>["app"]>;
 export type PackKey = NonNullable<Static<typeof Ours>["key"]>;
+export type PackSignUp = NonNullable<Static<typeof Ours>["signUp"]>;
 export interface Pack {
 	readonly name: string;
 	/** The built-in service it is for, when it names no server. */
@@ -158,6 +163,7 @@ export interface Pack {
 	readonly mcp: string;
 	readonly app?: PackApp;
 	readonly key?: PackKey;
+	readonly signUp?: PackSignUp;
 	readonly links: readonly string[];
 	readonly prompts: readonly Words[];
 	readonly notes: readonly Words[];
@@ -227,6 +233,7 @@ export function readPack(files: PackFiles): Pack {
 		prompts = [],
 		scopes,
 		service,
+		signUp,
 		title = name,
 	} = checked(extensions[EXTENSION], `plugin.json: ${EXTENSION}`, Ours);
 	if (!links.every((host) => HOST.test(host))) no("plugin.json: links are names of hosts");
@@ -257,10 +264,12 @@ export function readPack(files: PackFiles): Pack {
 		const alone = mcp === "";
 		if (alone !== (app.authorize !== undefined) || alone !== (app.token !== undefined))
 			no("plugin.json: the app names where one signs in when there is no MCP server that does");
+		if (alone && app.localhost) no("plugin.json: localhost is for an app at an MCP server");
 		if (rest?.server.key) no("actions.json: a service has either a key or an app");
 	}
 	if (scopes && (app || key || mcp === "")) no("plugin.json: scopes are for an MCP server where Pi registers itself");
 	if (scopes?.some((scope) => /\s/.test(scope))) no("plugin.json: each of the scopes stands alone");
+	if (signUp && !isPublic(signUp.page)) no("plugin.json: the page to sign up at is a public https address");
 	if (key) {
 		if (!isPublic(key.console)) no("plugin.json: the key's page is a public https address");
 		if (app) no("plugin.json: a service has either a key or an app");
@@ -291,6 +300,7 @@ export function readPack(files: PackFiles): Pack {
 		...(rest ? { rest } : {}),
 		...(app ? { app } : {}),
 		...(key ? { key } : {}),
+		...(signUp ? { signUp } : {}),
 		...(scopes ? { scopes } : {}),
 	};
 }
@@ -307,7 +317,7 @@ export const packKeys = ({ hosts, mcp, name, rest, service }: Pack): string[] =>
 export const packFor = (
 	packs: ReadonlyMap<string, Pack>,
 	{ pack, url }: Pick<Added, "pack" | "url">,
-): Pack | undefined => packs.get(pack === undefined ? hostOf(url) : named(pack));
+): Pack | undefined => packs.get(pack === undefined ? serverOf(url) : named(pack));
 
 /** A built-in service has a pack for its skills and prompts alone: by its name, or by its server. */
 export const packForBuiltIn = (packs: ReadonlyMap<string, Pack>, service: BuiltInId): Pack | undefined =>
@@ -320,16 +330,28 @@ export const servicesOf = (packs: ReadonlyMap<string, Pack>): PackService[] =>
 			([at, { app, key, mcp, name, scopes, written }]) =>
 				at === named(name) || ((app ?? key ?? scopes ?? written) !== undefined && at === hostOf(mcp)),
 		)
-		.map(([, { app, key, line, mcp, name, notes, rest, title, written }]) => ({
+		.map(([, { app, hosts, key, line, links, mcp, name, notes, rest, signUp, title, written }]) => ({
 			pack: name,
 			mcp: mcp !== "",
 			title,
 			url: mcp || (rest?.server.url ?? ""),
 			onlyReads: rest?.server.onlyReads === true,
 			notes: [...notes],
+			// One an agent wrote hides nothing by the links it names.
+			...(written === undefined && mcp ? { hosts: [...new Set([...hosts, ...links])] } : {}),
 			...(line ? { line } : {}),
-			...(app ? { app: { console: app.console, steps: [...app.steps], secret: app.secret } } : {}),
+			...(app
+				? {
+						app: {
+							console: app.console,
+							steps: [...app.steps],
+							secret: app.secret,
+							...(app.localhost ? { localhost: true } : {}),
+						},
+					}
+				: {}),
 			...(key ? { key: { console: key.console, steps: [...key.steps] } } : {}),
+			...(signUp ? { signUp } : {}),
 			...(written === undefined ? {} : { written: true }),
 		}));
 
@@ -380,8 +402,25 @@ export const infoOf = ({ name, prompts, skills, version, written }: Pack): PackI
 	...(written === undefined ? {} : { written: true }),
 });
 
-const actionOf = (pack: Pack | undefined, tool: string): Action | undefined =>
-	pack && Object.hasOwn(pack.actions, tool) ? pack.actions[tool] : undefined;
+const names = (pack: Pack | undefined, tool: string): boolean =>
+	pack !== undefined && Object.hasOwn(pack.actions, tool);
+/** What the pack says of a tool: under its name, or for all that start alike, as in `admin_*`. */
+const actionOf = (pack: Pack | undefined, tool: string): Action | undefined => {
+	if (!pack || names(pack, tool)) return pack?.actions[tool];
+	const alike = Object.keys(pack.actions).filter((name) => name.endsWith("*") && tool.startsWith(name.slice(0, -1)));
+	return pack.actions[alike.sort((a, b) => b.length - a.length)[0] ?? ""];
+};
+
+/** So many tools of one service agents get at most. */
+const MOST_TOOLS = 300;
+/** Those its pack names come before the others: what everything else can be reached with may stand at the list's end. */
+function fewer(pack: Pack | undefined, tools: ServiceTool[]): ServiceTool[] {
+	if (tools.length <= MOST_TOOLS) return tools;
+	const named = tools.filter(({ name }) => names(pack, name));
+	const others = tools.filter((tool) => !named.includes(tool));
+	const kept = new Set([...named, ...others].slice(0, MOST_TOOLS));
+	return tools.filter((tool) => kept.has(tool));
+}
 
 /**
  * A service's tools under its pack. One the pack switches off isn't there; one it wants asked about no longer counts as
@@ -389,7 +428,7 @@ const actionOf = (pack: Pack | undefined, tool: string): Action | undefined =>
  * person allowed, and they are asked again.
  */
 export function under(pack: Pack | undefined, tools: readonly ServiceTool[]): ServiceTool[] {
-	return tools.flatMap((listed) => {
+	const all = tools.flatMap((listed) => {
 		// One an agent wrote reads at first, and nothing else.
 		const tool = pack?.written !== undefined && !listed.reads ? { ...listed, off: true } : listed;
 		const action = actionOf(pack, tool.name);
@@ -400,6 +439,7 @@ export function under(pack: Pack | undefined, tools: readonly ServiceTool[]): Se
 			.digest("base64url");
 		return [{ ...tool, reads: tool.reads && action.rule === undefined, mark }];
 	});
+	return fewer(pack, all);
 }
 
 const MOST_FIELDS = 200;

@@ -14,7 +14,9 @@ import { FEATURED, type PackService } from "../added.ts";
 import type { Connection, ConnectionsId } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { SERVICE_IDS, type ServiceId } from "../services.ts";
+import type { Look } from "./add.tsx";
 import { useWords } from "./drawn.tsx";
+import { AddYourOwn } from "./own.tsx";
 import { featuredLine, Tile, Titled, useServiceWords } from "./parts.tsx";
 import type { Place } from "./places.ts";
 import styles from "./styles.module.css";
@@ -51,6 +53,7 @@ export interface Here {
 export function Overview({
 	connections,
 	here,
+	looking,
 	onAdd,
 	onConnect,
 	onLook,
@@ -66,6 +69,7 @@ export function Overview({
 	/** The place whose settings this is in, `undefined` in the person's own. */
 	readonly here: Here | undefined;
 	readonly places: readonly Place[] | undefined;
+	readonly looking: Look;
 	readonly onAdd: (words: string) => void;
 	readonly onConnect: (service: ServiceId) => void;
 	readonly onLook: (one: (typeof FEATURED)[number]) => void;
@@ -188,14 +192,7 @@ export function Overview({
 			) : null}
 			<WrittenConnectors onPack={onPack} services={services} />
 			{rows.length === 0 && shared.length === 0 ? <p className={styles.quiet}>{t("friendly")}</p> : null}
-			<Titled
-				end={
-					<button className={styles.linkButton} onClick={() => onAdd("")} type="button">
-						{t("browseAll")}
-					</button>
-				}
-				title={t("addHeading")}
-			>
+			<Titled end={<AddYourOwn looking={looking} />} title={t("addHeading")}>
 				<ul className={styles.two}>
 					{SERVICE_IDS.filter((service) => !connections.some((one) => one.service === service)).map((service) => (
 						<Offered key={service} onConnect={() => onConnect(service)} service={service} {...words(service)} />

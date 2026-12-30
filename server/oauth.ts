@@ -10,7 +10,7 @@ import {
 	waitForLoopbackSignIn,
 } from "@earendil-works/pi-roam/v1/server";
 import { type CredentialInteraction, returnPageHtml } from "@earendil-works/pi-roam/v1/server/auth";
-import { type OwnApp, RETURN_PORT } from "../client.ts";
+import { LOCALHOST_ADDRESS, type OwnApp, RETURN_PORT } from "../client.ts";
 import { isRecord } from "../json.ts";
 import { portProblem, SignInProblem } from "./come-back.ts";
 import { publicFetch } from "./net.ts";
@@ -42,11 +42,31 @@ export interface OfApp {
 export const settingsOf = (app: OwnApp | undefined): Parameters<typeof startMcpSignIn>[0]["settings"] =>
 	app ? { clientId: app.id, callbackPort: RETURN_PORT, ...(app.secret ? { clientSecret: app.secret } : {}) } : {};
 
+/**
+ * What a service says of an address with a query, such as `/mcp?mode=a`, stands under that query too (RFC 9728, 3.1).
+ * Pi's client leaves the query out, and the sign-in would then be for `/mcp`. `undefined` for anything else that is
+ * asked, and where the service has nothing under it.
+ */
+async function aboutAddress(url: string, ...[asked, init]: Parameters<typeof publicFetch>) {
+	const { origin, pathname, search } = new URL(url);
+	const about = `${origin}/.well-known/oauth-protected-resource${pathname.replace(/\/$/, "")}`;
+	if (search === "" || String(asked) !== about) return undefined;
+	const response = await publicFetch(about + search, init);
+	if (response.ok) return response;
+	await response.body?.cancel();
+	return undefined;
+}
+
 export async function signInAtService(
 	url: string,
 	{ notify, prompt, signal }: CredentialInteraction,
 	/** The person's app, if one is needed, and what to ask for. */
-	own: { readonly app?: OwnApp; readonly scopes?: readonly string[] | undefined } = {},
+	own: {
+		readonly app?: OwnApp;
+		readonly scopes?: readonly string[] | undefined;
+		/** The service wants `localhost` in the return address. */
+		readonly localhost?: boolean | undefined;
+	} = {},
 ): Promise<McpOAuthState> {
 	let state: McpOAuthState | undefined;
 	const store: McpOAuthServerStore = {
@@ -57,12 +77,16 @@ export async function signInAtService(
 		withRefreshLock: (work) => work(),
 	};
 	const scope = own.scopes?.join(" ");
-	const settings = { ...settingsOf(own.app), ...(scope ? { scope } : {}) };
+	const settings = {
+		...settingsOf(own.app),
+		...(own.localhost ? { callbackUrl: LOCALHOST_ADDRESS } : {}),
+		...(scope ? { scope } : {}),
+	};
 	const client = { serverUrl: url, store, settings, ...PI_CLIENT };
 	// Pi's client starts over when an app isn't accepted, and that hides why.
 	let refused = false;
 	const watching: typeof publicFetch = async (...asked) => {
-		const response = await publicFetch(...asked);
+		const response = (await aboutAddress(url, ...asked)) ?? (await publicFetch(...asked));
 		if (own.app && (response.status === 400 || response.status === 401)) {
 			const said: unknown = await response
 				.clone()
@@ -72,9 +96,14 @@ export async function signInAtService(
 		}
 		return response;
 	};
+	// A browser may ask for the page twice. Pi's client no longer knows the second one, but nothing went wrong.
+	let received = false;
 	const { callback, redirectUrl } = await listenForLoopbackSignIn({
 		...client,
-		renderPage: ({ ok }) => (ok ? RECEIVED : returnPageHtml("failed")),
+		renderPage: ({ ok }) => {
+			received ||= ok;
+			return received ? RECEIVED : returnPageHtml("failed");
+		},
 	}).catch((error: unknown) => {
 		throw portProblem(error);
 	});

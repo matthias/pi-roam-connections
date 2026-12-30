@@ -1,0 +1,115 @@
+// A service nobody offers here: from the address of its MCP server, or as a connector the person's agent writes.
+import { Button, Input } from "@earendil-works/elanor-react";
+import { AutoAwesomeIcon, ErrorLine, RowSheet, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { useId, useState } from "react";
+import { Mine } from "../contract.ts";
+import { messages } from "../messages.ts";
+import type { Look } from "./add.tsx";
+import { BuildForm } from "./build.tsx";
+import { McpIcon } from "./mcp-icon.tsx";
+import styles from "./styles.module.css";
+import { SuggestingOff } from "./written.tsx";
+
+/** The two ways to add one's own, each with a sheet of its own. */
+export function AddYourOwn({ looking }: { readonly looking: Look }) {
+	const { t } = useMessages(messages);
+	const [open, setOpen] = useState<"server" | "agent">();
+	const close = () => setOpen(undefined);
+	return (
+		<>
+			<span className={styles.actions}>
+				<Button hierarchy="secondary" iconStart={<McpIcon />} onClick={() => setOpen("server")}>
+					{t("ownServerAdd")}
+				</Button>
+				<Button hierarchy="secondary" iconStart={<AutoAwesomeIcon />} onClick={() => setOpen("agent")}>
+					{t("ownAgentAdd")}
+				</Button>
+			</span>
+			{open === "server" ? <ServerSheet looking={looking} onClose={close} /> : null}
+			{open === "agent" ? <AgentSheet onClose={close} /> : null}
+		</>
+	);
+}
+
+/** Asks the server at an address what signing in takes. What it finds opens as a page of its own. */
+function ServerSheet({ looking, onClose }: { readonly looking: Look; readonly onClose: () => void }) {
+	const { t } = useMessages(messages);
+	const addressId = useId();
+	const nameId = useId();
+	const [address, setAddress] = useState("");
+	const [name, setName] = useState("");
+	const at = address.trim();
+	const pending = at !== "" && looking.at === at;
+	return (
+		<RowSheet Icon={McpIcon} line={t("ownServerLine")} onClose={onClose} title={t("ownServer")}>
+			{({ close }) => (
+				<form
+					className={styles.section}
+					onSubmit={(event) => {
+						event.preventDefault();
+						if (at !== "" && !pending) void looking.look(at, { name: name.trim() });
+					}}
+				>
+					<div className={styles.labelled}>
+						<label htmlFor={addressId}>{t("addressLabel")}</label>
+						<Input
+							id={addressId}
+							autoComplete="off"
+							autoFocus
+							inputMode="url"
+							onChange={(event) => setAddress(event.currentTarget.value)}
+							placeholder="https://mcp.example.com/mcp"
+							spellCheck={false}
+							value={address}
+						/>
+					</div>
+					<div className={styles.labelled}>
+						<label htmlFor={nameId}>{t("ownName")}</label>
+						<Input
+							id={nameId}
+							autoComplete="off"
+							maxLength={80}
+							onChange={(event) => setName(event.currentTarget.value)}
+							value={name}
+						/>
+					</div>
+					<p className={styles.quiet}>{t("ownServerNote")}</p>
+					{at !== "" && looking.failed?.at === at ? <ErrorLine text={t(looking.failed.why)} /> : null}
+					<div className={styles.actions}>
+						<Button hierarchy="tertiary" onClick={close}>
+							{t("cancel")}
+						</Button>
+						<Button disabled={at === ""} hierarchy="primary" pending={pending} type="submit">
+							{t("pasteSend")}
+						</Button>
+					</div>
+				</form>
+			)}
+		</RowSheet>
+	);
+}
+
+/** The person says what they need, and a session starts in which their agent writes it. */
+function AgentSheet({ onClose }: { readonly onClose: () => void }) {
+	const { t } = useMessages(messages);
+	const mine = useHeld(Mine, {}, ["suggesting"]);
+	const on = mine.kind === "ready" ? mine.held.data.suggesting : undefined;
+	return (
+		<RowSheet Icon={AutoAwesomeIcon} line={t("ownAgentLine")} onClose={onClose} title={t("ownAgent")}>
+			{({ close }) => (
+				<div className={styles.section}>
+					{on === false ? <SuggestingOff /> : null}
+					{on ? (
+						<BuildForm onClose={close} />
+					) : (
+						<div className={styles.actions}>
+							<Button hierarchy="secondary" onClick={close}>
+								{t("ownDone")}
+							</Button>
+						</div>
+					)}
+				</div>
+			)}
+		</RowSheet>
+	);
+}

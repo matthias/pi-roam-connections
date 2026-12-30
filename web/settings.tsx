@@ -290,11 +290,11 @@ function Pages({
 			return onPage({ kind: "add" });
 		}
 		const own = FEATURED.find(({ name }) => name === starting);
-		if (own) looking.look(own.url, foundOf(own));
+		if (own) looking.look(own.url, { found: foundOf(own) });
 		else onPage(OVERVIEW);
 	});
 	// biome-ignore lint/correctness/useExhaustiveDependencies: once for each service, as soon as Pi has the list.
-	useEffect(() => begin(), [starting, manage === undefined, services.length === 0]);
+	useEffect(() => void begin(), [starting, manage === undefined, services.length === 0]);
 	const addedOf = (service: ServiceId) =>
 		connections.find((one) => one.service === service)?.added ??
 		(offer?.service === service ? offer : undefined) ??
@@ -451,13 +451,14 @@ function Pages({
 			<Overview
 				connections={connections}
 				here={here}
+				looking={looking}
 				onAdd={(text) => {
 					setPack(undefined);
 					setWords(text);
 					onPage({ kind: "add" });
 				}}
 				onConnect={(service) => onPage({ kind: "connect", service })}
-				onLook={(one) => looking.look(one.url, foundOf(one))}
+				onLook={(one) => looking.look(one.url, { found: foundOf(one) })}
 				onOpen={toService}
 				onPack={(one) => {
 					if (one.url) return lookAtPack(looking, one);

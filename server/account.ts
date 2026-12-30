@@ -38,6 +38,7 @@ import { type AccountRow, Book, PERSONAL, PlaceId, secretThing } from "./book.ts
 import { callThrough } from "./calls.ts";
 import { changeCard } from "./change-card.ts";
 import { Earlier } from "./earlier.ts";
+import { appsOf, isExecutor, type SeenApp, seenAt } from "./executor.ts";
 import { ServiceError, SignInGone, Unauthorized } from "./failures.ts";
 import { Known } from "./known.ts";
 import { Log } from "./log.ts";
@@ -74,7 +75,7 @@ export const encode = (credential: Credential | AddedCredential) =>
 	new TextEncoder().encode(JSON.stringify(credential));
 export const decode = (bytes: Uint8Array) => JSON.parse(new TextDecoder().decode(bytes)) as Credential;
 
-type Status = Pick<Connection, "status" | "problem" | "tools" | "sends">;
+type Status = Pick<Connection, "status" | "problem" | "tools" | "sends" | "apps">;
 const OFF: Status = { status: "off", problem: "", tools: [] };
 const AGAIN: Status = { status: "again", problem: "", tools: [] };
 
@@ -318,6 +319,29 @@ export function serveAccounts(host: FacetHost): void {
 					: `connections: ${titleAt(row)} needs a person to sign in again`,
 			);
 		};
+		/** The apps behind an account, where its service passes calls on to others. `undefined`: they couldn't be read. */
+		const seenApps = new Map<AccountId, readonly SeenApp[] | undefined>();
+		const behind = (row: AccountRow, tools: readonly ServiceTool[]): Pick<Status, "apps"> =>
+			row.added && isExecutor(row.added)
+				? {
+						apps: {
+							page: packOf(row)?.signUp?.page ?? "",
+							state: seenApps.get(row.account) ? "read" : seenApps.has(row.account) ? "unread" : "reading",
+							all: appsOf(tools, seenApps.get(row.account)),
+						},
+					}
+				: {};
+		const lookBehind = async (row: AccountRow, opens: Opens, current: () => boolean, signal?: AbortSignal) => {
+			const { account, added, toolRules } = row;
+			if (!added || !isExecutor(added)) return;
+			const may = toolRules.call?.rule !== "never";
+			const seen = may ? await seenAt(added, opens, signal).catch(() => undefined) : undefined;
+			if (!current()) return;
+			const now = statusOf(account);
+			if (now?.status !== "connected") return;
+			seenApps.set(account, seen);
+			set(account, { ...now, ...behind(row, now.tools) });
+		};
 		const reach = async (account: AccountId, context: Context): Promise<void> => {
 			const row = rowOf(account);
 			const wanted = wantedOf(account);
@@ -329,7 +353,10 @@ export function serveAccounts(host: FacetHost): void {
 				const pack = packOf(row);
 				const tools = here(under(pack, await listAdded(row.added, opens, pack?.rest, context.abortSignal)));
 				const sends = pack?.app?.sendScopes && opens && "sends" in opens ? { sends: opens.sends === true } : {};
-				if (current()) set(account, { status: "connected", problem: "", tools, ...sends });
+				if (!current()) return;
+				set(account, { status: "connected", problem: "", tools, ...sends, ...behind(row, tools) });
+				// Nobody waits for it, and whoever looked may be gone by then, with all of this.
+				void lookBehind(row, opens, current, context.abortSignal).catch(() => {});
 			} catch (error) {
 				if (!current()) return;
 				if (error instanceof Closed) return set(account, AGAIN);
@@ -359,7 +386,7 @@ export function serveAccounts(host: FacetHost): void {
 				const now = statusOf(account);
 				const marks = (all: readonly ServiceTool[]) => all.map((tool) => tool.mark).join();
 				if (wantedOf(account) === wanted && now?.status === "connected" && marks(now.tools) !== marks(tools))
-					set(account, { ...now, tools });
+					set(account, { ...now, tools, ...behind(row, tools) });
 				return tools;
 			};
 			try {
@@ -408,6 +435,7 @@ export function serveAccounts(host: FacetHost): void {
 				if ((before.get(account) ?? "") === (known.get(account) ?? "")) continue;
 				open.delete(account);
 				opened.delete(account);
+				seenApps.delete(account);
 				const row = rowOf(account);
 				if (row?.claimed) void start(row, live);
 			}

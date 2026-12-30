@@ -46,6 +46,7 @@ import _egnyte from "./logos/egnyte.svg?url";
 import _evernote from "./logos/evernote.svg?url";
 import _exa from "./logos/exa.svg?url";
 import _excalidraw from "./logos/excalidraw.svg?url";
+import _executor from "./logos/executor.svg?url";
 import _facebook from "./logos/facebook.svg?url";
 import _fal from "./logos/fal.svg?url";
 import _fareharbor from "./logos/fareharbor.svg?url";
@@ -146,6 +147,7 @@ import _thumbtack from "./logos/thumbtack.svg?url";
 import _ticket_tailor from "./logos/ticket-tailor.svg?url";
 import _ticketmaster from "./logos/ticketmaster.svg?url";
 import _todoist from "./logos/todoist.svg?url";
+import _trello from "./logos/trello.svg?url";
 import _trivago from "./logos/trivago.svg?url";
 import _turso from "./logos/turso.svg?url";
 import _uber from "./logos/uber.svg?url";
@@ -220,12 +222,14 @@ export const LOGO_FILES: Readonly<Record<string, readonly [url: string, kind: Lo
 	"evernote.com": [_evernote, "picture"],
 	"exa.ai": [_exa, "picture"],
 	"excalidraw.com": [_excalidraw, "picture"],
+	"executor.sh": [_executor, "mixed"],
 	"facebook.com": [_facebook, "picture"],
 	"fal.ai": [_fal, "picture"],
 	"fareharbor.com": [_fareharbor, "picture"],
 	"figma.com": [_figma, "picture"],
 	"firecrawl.dev": [_firecrawl, "picture"],
 	"g2.com": [_g2, "picture"],
+	"github.com": [_github, "outline"],
 	"githubcopilot.com": [_github, "outline"],
 	"gitlab.com": [_gitlab, "picture"],
 	"glama.ai": [_glama, "outline"],
@@ -322,6 +326,7 @@ export const LOGO_FILES: Readonly<Record<string, readonly [url: string, kind: Lo
 	"tickettailor.com": [_ticket_tailor, "outline"],
 	"todoist.com": [_todoist, "picture"],
 	"todoist.net": [_todoist, "picture"],
+	"trello.com": [_trello, "picture"],
 	"trivago.com": [_trivago, "picture"],
 	"turso.ai": [_turso, "mixed"],
 	"turso.tech": [_turso, "mixed"],

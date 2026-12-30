@@ -3,7 +3,7 @@
 import { PublicIcon } from "@earendil-works/pi-roam/v1/web";
 import type { ComponentType, ReactNode } from "react";
 import { hostOf } from "../added.ts";
-import { type BuiltInId, builtIn, SERVICES, type ServiceId } from "../services.ts";
+import { type BuiltInId, builtIn, SERVICE_IDS, SERVICES, type ServiceId } from "../services.ts";
 import { LOGO_FILES } from "./logo-files.ts";
 import styles from "./styles.module.css";
 
@@ -61,6 +61,20 @@ export function fileOf(host: string) {
 		if (Object.hasOwn(LOGO_FILES, domain)) return LOGO_FILES[domain];
 	}
 	return undefined;
+}
+
+const bare = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+const BY_NAME: ReadonlyMap<string, string> = new Map(
+	Object.keys(LOGO_FILES).map((domain) => [bare(domain.split(".")[0] ?? ""), domain]),
+);
+/**
+ * Whose logo an app behind an account gets, such as `google-calendar` at Executor, which often doesn't say where the app
+ * goes. Only for these: the person put them there, and signs in to none of them here.
+ */
+export function appLogo(id: string): { readonly service: ServiceId; readonly host: string } {
+	const name = bare(id.replace(/-\d+$/, ""));
+	const known = SERVICE_IDS.find((service) => bare(SERVICES[service].title) === name);
+	return { service: known ?? "added-behind", host: BY_NAME.get(name) ?? "" };
 }
 
 /** A service's logo, from this plugin's own files: nothing is asked of the service or anyone else. */

@@ -57,6 +57,19 @@ export const ServiceTool = obj({
 });
 export type ServiceTool = Static<typeof ServiceTool>;
 
+/** An app a person connected at a service that passes calls on to others, such as Executor. */
+export const AppBehind = obj({
+	id: str(),
+	title: str(),
+	/** Where its account goes, `""` while unknown: for its logo. */
+	host: str(),
+	/** Those of the service's tools that are the app's own. Without any, it is only reached with general ones. */
+	tools: arr(str()),
+	/** Whose accounts it uses there. Left out when the service didn't say. `again`: one has to sign in again there. */
+	accounts: opt(arr(obj({ name: str(), again: bool() }))),
+});
+export type AppBehind = Static<typeof AppBehind>;
+
 /** One account of a service, as those who may see it get it. */
 export const Connection = obj({
 	account: AccountId,
@@ -86,6 +99,8 @@ export const Connection = obj({
 	sends: opt(bool()),
 	/** The connector pack for its server. */
 	pack: opt(PackInfo),
+	/** The apps behind it, and the page where a person manages them. */
+	apps: opt(obj({ page: str(), state: str<"reading" | "read" | "unread">(), all: arr(AppBehind) })),
 });
 export type Connection = Static<typeof Connection>;
 
@@ -190,8 +205,12 @@ const MANAGE = {
 	setToolRule: method(obj({ account: AccountId, tools: arr(str(), { max: 1000 }), rule: Rule }), nul()),
 	/** Asks the directory, which sees the words. Fails when it can't be reached. */
 	search: method(obj({ words: str({ min: 1, max: 100 }) }), arr(Found)),
-	/** Asks the server itself what signing in to it takes. `pack`: for one used through that pack's actions. */
-	look: method(obj({ url: str({ max: 2000 }), found: opt(Found), pack: opt(str({ max: 64 })) }), Offer),
+	/** Asks the server itself what signing in to it takes. `pack`: for one used through that pack's actions.
+	 * `name`: what the person calls it. */
+	look: method(
+		obj({ url: str({ max: 2000 }), found: opt(Found), pack: opt(str({ max: 64 })), name: opt(str({ max: 80 })) }),
+		Offer,
+	),
 	/** Adds a service that needs no sign-in. One that is there already stays the only one. */
 	add: method(Added, AccountId),
 	setRule: method(obj({ account: AccountId, kind: WorkingKind, rule: Rule }), nul()),
@@ -329,6 +348,8 @@ export const Mine = connectionsPlugin.remote("mine", {
 		services: arr(PackService),
 		/** The connectors an agent wrote and they added. */
 		written: arr(WrittenConnector),
+		/** Whether agents may suggest connectors on this Pi. */
+		suggesting: bool(),
 		/** Their sign-in, here or in a place. */
 		signIn: union([SignInNow, nul()]),
 	},
