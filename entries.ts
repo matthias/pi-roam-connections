@@ -23,3 +23,6 @@ export const ConnectorNote = connectionsPlugin.entry<{ readonly title: string; r
 
 /** Shows what a service gave back, as its pack draws it. The agent has the whole answer. */
 export const ResultNote = connectionsPlugin.entry<View>("result");
+
+/** Shows apps behind an account at Executor by the names an agent gave, `[]` for all of them. */
+export const AppsNote = connectionsPlugin.entry<{ readonly apps: string[] }>("apps");

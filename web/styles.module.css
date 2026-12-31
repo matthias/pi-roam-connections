@@ -194,6 +194,19 @@ img[data-logo] {
 	gap: 8px;
 	padding: 0 16px 14px 60px;
 }
+/* An app at Executor as a page of its own. */
+.screen {
+	block-size: 100%;
+	overflow-y: auto;
+}
+.screen > .page {
+	max-inline-size: 720px;
+	margin-inline: auto;
+	padding: 28px 20px 40px;
+}
+.screen .rules {
+	padding: 14px 16px;
+}
 /* The apps behind an account, above their rules. */
 .behind {
 	display: flex;

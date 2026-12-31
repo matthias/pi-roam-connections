@@ -44,6 +44,7 @@ license is the one the collection states for the drawing.
 | cloudinary.com | cloudinary | CC0-1.0 | @thesvg/icons | https://cloudinary.com/ |
 | cockroachlabs.cloud | cockroach-labs | CC0-1.0 | @thesvg/icons | https://www.cockroachlabs.com |
 | cockroachlabs.com | cockroach-labs | CC0-1.0 | @thesvg/icons | https://www.cockroachlabs.com |
+| composio.dev | composio | MIT | the mark of its own logo | https://github.com/ComposioHQ/composio |
 | contentful.com | contentful | CC0-1.0 | @thesvg/icons | https://press.contentful.com/media_kits |
 | context7.com | context7 | CC0-1.0 | @thesvg/icons | https://context7.com/ |
 | coursera.org | coursera | CC0-1.0 | @thesvg/icons | https://www.coursera.org/ |

@@ -31,6 +31,7 @@ import _clickup from "./logos/clickup.svg?url";
 import _cloudflare from "./logos/cloudflare.svg?url";
 import _cloudinary from "./logos/cloudinary.svg?url";
 import _cockroach_labs from "./logos/cockroach-labs.svg?url";
+import _composio from "./logos/composio.svg?url";
 import _contentful from "./logos/contentful.svg?url";
 import _context7 from "./logos/context7.svg?url";
 import _coursera from "./logos/coursera.svg?url";
@@ -205,6 +206,7 @@ export const LOGO_FILES: Readonly<Record<string, readonly [url: string, kind: Lo
 	"cloudinary.com": [_cloudinary, "picture"],
 	"cockroachlabs.cloud": [_cockroach_labs, "picture"],
 	"cockroachlabs.com": [_cockroach_labs, "picture"],
+	"composio.dev": [_composio, "outline"],
 	"contentful.com": [_contentful, "picture"],
 	"context7.com": [_context7, "mixed"],
 	"coursera.org": [_coursera, "picture"],

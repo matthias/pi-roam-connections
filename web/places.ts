@@ -22,7 +22,12 @@ type Managing =
 	| "setStandard"
 	| "startSignIn"
 	| "disconnect"
-	| "reconnect";
+	| "reconnect"
+	| "refreshApps"
+	| "findApps"
+	| "addApp"
+	| "signInApp"
+	| "appSignedIn";
 /** What a person does with accounts, their own and a place's alike. */
 export type Manage = Pick<Edit, Managing> & Owned;
 

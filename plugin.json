@@ -1,8 +1,8 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "wizards.connections",
-	"version": "0.1.8",
+	"version": "0.1.9",
 	"title": "Connections",
-	"description": "Connects Gmail, Google Drive, Calendar, Outlook, Notion, Slack, Executor and other services, so Pi's agents can work with your mail, files, events and apps.",
+	"description": "Connects Gmail, Google Drive, Calendar, Outlook, Notion, Slack, Executor, Composio and other services, so Pi's agents can work with your mail, files, events and apps.",
 	"requires": ["pi.harness", "pi.sessions", "pi.auth", "pi.secrets"]
 }

@@ -17,6 +17,7 @@ export const CONNECTABLE: readonly Connectable[] = [
 	...SERVICE_IDS.map((service) => ({ name: SERVICES[service].title, key: service, service })),
 	...FEATURED.map(({ name, url }) => ({ name, key: name, url })),
 	{ name: "Cloudflare", key: "cloudflare", url: "https://mcp.cloudflare.com/mcp" },
+	{ name: "Composio", key: "composio", url: "https://connect.composio.dev/mcp" },
 	{ name: "Executor", key: "executor", url: "https://mcp.executor.sh/mcp?elicitation_mode=native" },
 	{ name: "GitHub", key: "github", url: "https://api.githubcopilot.com/mcp/" },
 	{ name: "Figma", key: "figma", pack: "figma" },

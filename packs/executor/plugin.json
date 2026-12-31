@@ -28,8 +28,8 @@
 					"de": "Lass Approvals auf In your client: Fragen von Executor kommen dann hier in Pi."
 				},
 				{
-					"en": "Under Access, New connection lets you pick the apps and tools. With All apps, agents could also change the apps at Executor once you say yes.",
-					"de": "Unter Access wählst du mit New connection Apps und Werkzeuge aus. Mit All apps könnten Agenten nach deinem Ja auch die Apps bei Executor ändern."
+					"en": "Under Access, choose All apps, so you can add apps and sign in to them from Pi. Agents may change apps there only after your yes. New connection limits it to some apps.",
+					"de": "Wähl unter Access All apps, um Apps auch von Pi aus hinzuzufügen. Agenten ändern dort nur nach deinem Ja etwas. New connection begrenzt es auf einzelne Apps."
 				},
 				{
 					"en": "Pi takes up to 300 tools. If your apps have more, pick the ones you need.",

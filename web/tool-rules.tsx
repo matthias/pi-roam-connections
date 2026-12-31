@@ -3,7 +3,7 @@
 import { Button, Collapsible, SegmentedControl } from "@earendil-works/elanor-react";
 import { ErrorLine, ExpandMoreIcon, OpenInNewIcon, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useId, useState } from "react";
-import type { Connection, ServiceTool } from "../contract.ts";
+import type { AppBehind, Connection, ServiceTool } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { decideTool, RULES, type Rule, rulesFor, type WorkingKind } from "../rules.ts";
 import { type BuiltInId, kindsOf, PROVIDER_TITLES, SERVICES } from "../services.ts";
@@ -151,19 +151,22 @@ export function BuiltInRules({
 }
 
 export function AddedRules({
+	app,
 	manage,
 	one,
-	onSending,
+	onSending = () => {},
 }: {
+	/** Only the rules for this app behind the account. */
+	readonly app?: AppBehind;
 	readonly manage: Manage | undefined;
 	readonly one: Connection;
 	/** Goes to the service's page for the permission to send. */
-	readonly onSending: () => void;
+	readonly onSending?: () => void;
 }) {
 	const [wanted, setWanted] = useState(false);
 	const { t } = useMessages(messages);
 	const { account, added, apps, service, toolRules, tools } = one;
-	const shown = tools.filter(({ group }) => group !== "delete");
+	const shown = tools.filter(({ group, name }) => group !== "delete" && (!app || app.tools.includes(name)));
 	if (tools.length === 0) return <p className={styles.quiet}>{t("noTools")}</p>;
 	const decided = (tool: ServiceTool) => decideTool({ [service]: toolRules }, service, tool);
 	const row = (name: string, line: string | undefined, about: readonly ServiceTool[]) => {
@@ -219,16 +222,8 @@ export function AddedRules({
 	};
 	return (
 		<>
-			{apps ? (
-				<AppsBehind
-					apps={apps}
-					asks={toolRules.call?.rule !== "never"}
-					by={added?.title ?? ""}
-					manage={manage}
-					onRefresh={async (ctx) => manage?.reconnect({ account }, ctx)}
-					rules={groups}
-					tools={shown}
-				/>
+			{apps && !app ? (
+				<AppsBehind apps={apps} manage={manage} one={one} rules={groups} tools={shown} />
 			) : (
 				groups(shown)
 			)}
