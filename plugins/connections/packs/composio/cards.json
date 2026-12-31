@@ -1,0 +1,378 @@
+{
+	"version": 1,
+	"actions": {
+		"COMPOSIO_MULTI_EXECUTE_TOOL": {
+			"rule": "ask",
+			"title": {
+				"en": "Use your apps at Composio",
+				"de": "Deine Apps bei Composio benutzen"
+			},
+			"names": ["tools.tool_slug", "tool_slug"],
+			"fields": [
+				{
+					"path": "tools",
+					"label": {
+						"en": "Actions",
+						"de": "Aktionen"
+					}
+				},
+				{
+					"path": "tools.tool_slug",
+					"label": {
+						"en": "Action",
+						"de": "Aktion"
+					}
+				},
+				{
+					"path": "tools.arguments",
+					"label": {
+						"en": "It gets",
+						"de": "Sie bekommt"
+					}
+				},
+				{
+					"path": "tools.account",
+					"label": {
+						"en": "Account",
+						"de": "Konto"
+					}
+				},
+				{
+					"path": "thought",
+					"label": {
+						"en": "What the agent says about it",
+						"de": "Was der Agent dazu sagt"
+					}
+				},
+				{
+					"path": "sync_response_to_workbench",
+					"label": {
+						"en": "Keep the answer in Composio's workbench",
+						"de": "Antwort in Composios Werkstatt ablegen"
+					},
+					"minor": true
+				},
+				{
+					"path": "current_step",
+					"label": {
+						"en": "Step",
+						"de": "Schritt"
+					},
+					"minor": true
+				},
+				{
+					"path": "current_step_metric",
+					"label": {
+						"en": "Progress",
+						"de": "Fortschritt"
+					},
+					"minor": true
+				},
+				{
+					"path": "session_id",
+					"label": {
+						"en": "Session",
+						"de": "Sitzung"
+					},
+					"minor": true
+				}
+			],
+			"facts": [
+				{
+					"path": "tools.tool_slug",
+					"words": {
+						"en": "This reaches every app you connected at Composio.",
+						"de": "Das erreicht jede App, die du bei Composio verbunden hast."
+					}
+				}
+			]
+		},
+		"COMPOSIO_MANAGE_CONNECTIONS": {
+			"rule": "ask",
+			"title": {
+				"en": "Look at or change your apps at Composio",
+				"de": "Deine Apps bei Composio ansehen oder ändern"
+			},
+			"names": ["toolkits"],
+			"fields": [
+				{
+					"path": "toolkits",
+					"label": {
+						"en": "Apps",
+						"de": "Apps"
+					}
+				},
+				{
+					"path": "reinitiate_all",
+					"label": {
+						"en": "Sign in to all of them again",
+						"de": "Bei allen neu anmelden"
+					}
+				},
+				{
+					"path": "session_id",
+					"label": {
+						"en": "Session",
+						"de": "Sitzung"
+					},
+					"minor": true
+				}
+			]
+		},
+		"COMPOSIO_REMOTE_WORKBENCH": {
+			"rule": "ask",
+			"title": {
+				"en": "Run code at Composio",
+				"de": "Code bei Composio ausführen"
+			},
+			"fields": [
+				{
+					"path": "code_to_execute",
+					"label": {
+						"en": "This code runs",
+						"de": "Dieser Code läuft"
+					},
+					"as": "code"
+				},
+				{
+					"path": "thought",
+					"label": {
+						"en": "What the agent says about it",
+						"de": "Was der Agent dazu sagt"
+					}
+				},
+				{
+					"path": "current_step",
+					"label": {
+						"en": "Step",
+						"de": "Schritt"
+					},
+					"minor": true
+				},
+				{
+					"path": "current_step_metric",
+					"label": {
+						"en": "Progress",
+						"de": "Fortschritt"
+					},
+					"minor": true
+				},
+				{
+					"path": "session_id",
+					"label": {
+						"en": "Session",
+						"de": "Sitzung"
+					},
+					"minor": true
+				}
+			],
+			"facts": [
+				{
+					"path": "code_to_execute",
+					"words": {
+						"en": "It can use every app you connected at Composio. If you don't understand it, don't allow it.",
+						"de": "Er kann jede App benutzen, die du bei Composio verbunden hast. Verstehst du ihn nicht, erlaub ihn nicht."
+					}
+				},
+				{
+					"path": "code_to_execute",
+					"count": "characters"
+				}
+			]
+		},
+		"COMPOSIO_REMOTE_BASH_TOOL": {
+			"rule": "ask",
+			"title": {
+				"en": "Run a command at Composio",
+				"de": "Einen Befehl bei Composio ausführen"
+			},
+			"fields": [
+				{
+					"path": "command",
+					"label": {
+						"en": "This command runs",
+						"de": "Dieser Befehl läuft"
+					},
+					"as": "code"
+				},
+				{
+					"path": "session_id",
+					"label": {
+						"en": "Session",
+						"de": "Sitzung"
+					},
+					"minor": true
+				}
+			],
+			"facts": [
+				{
+					"path": "command",
+					"words": {
+						"en": "It runs on a computer of Composio's, with the files agents kept there.",
+						"de": "Er läuft auf einem Rechner von Composio, mit den Dateien, die Agenten dort abgelegt haben."
+					}
+				},
+				{
+					"path": "command",
+					"count": "characters"
+				}
+			]
+		},
+		"COMPOSIO_PROXY_EXECUTE": {
+			"rule": "ask",
+			"title": {
+				"en": "Send a request to one of your apps",
+				"de": "Eine Anfrage an eine deiner Apps schicken"
+			},
+			"names": ["toolkit_slug"],
+			"fields": [
+				{
+					"path": "toolkit_slug",
+					"label": {
+						"en": "App",
+						"de": "App"
+					}
+				},
+				{
+					"path": "method",
+					"label": {
+						"en": "Method",
+						"de": "Methode"
+					}
+				},
+				{
+					"path": "endpoint",
+					"label": {
+						"en": "Address",
+						"de": "Adresse"
+					}
+				},
+				{
+					"path": "body",
+					"label": {
+						"en": "It sends",
+						"de": "Sie schickt"
+					}
+				},
+				{
+					"path": "session_id",
+					"label": {
+						"en": "Session",
+						"de": "Sitzung"
+					},
+					"minor": true
+				}
+			]
+		},
+		"COMPOSIO_SEARCH_TOOLS": {
+			"title": {
+				"en": "Look for actions at Composio",
+				"de": "Aktionen bei Composio suchen"
+			},
+			"names": ["queries.use_case", "use_case"],
+			"fields": [
+				{
+					"path": "queries",
+					"label": {
+						"en": "Searches",
+						"de": "Suchen"
+					}
+				},
+				{
+					"path": "queries.use_case",
+					"label": {
+						"en": "Search for",
+						"de": "Suche nach"
+					}
+				},
+				{
+					"path": "queries.known_fields",
+					"label": {
+						"en": "Known already",
+						"de": "Schon bekannt"
+					}
+				},
+				{
+					"path": "search_strategy",
+					"label": {
+						"en": "Way of searching",
+						"de": "Art der Suche"
+					},
+					"minor": true
+				},
+				{
+					"path": "model",
+					"label": {
+						"en": "Model",
+						"de": "Modell"
+					},
+					"minor": true
+				},
+				{
+					"path": "session",
+					"label": {
+						"en": "Session",
+						"de": "Sitzung"
+					},
+					"minor": true
+				}
+			]
+		},
+		"COMPOSIO_GET_TOOL_SCHEMAS": {
+			"title": {
+				"en": "Read what an action at Composio needs",
+				"de": "Nachlesen, was eine Aktion bei Composio braucht"
+			},
+			"names": ["tool_slugs"],
+			"fields": [
+				{
+					"path": "tool_slugs",
+					"label": {
+						"en": "Actions",
+						"de": "Aktionen"
+					}
+				},
+				{
+					"path": "include",
+					"label": {
+						"en": "With",
+						"de": "Mit"
+					},
+					"minor": true
+				},
+				{
+					"path": "session_id",
+					"label": {
+						"en": "Session",
+						"de": "Sitzung"
+					},
+					"minor": true
+				}
+			]
+		},
+		"COMPOSIO_WAIT_FOR_CONNECTIONS": {
+			"title": {
+				"en": "Wait until you signed in to an app",
+				"de": "Warten, bis du bei einer App angemeldet bist"
+			},
+			"names": ["toolkits"],
+			"fields": [
+				{
+					"path": "toolkits",
+					"label": {
+						"en": "Apps",
+						"de": "Apps"
+					}
+				},
+				{
+					"path": "session_id",
+					"label": {
+						"en": "Session",
+						"de": "Sitzung"
+					},
+					"minor": true
+				}
+			]
+		}
+	}
+}

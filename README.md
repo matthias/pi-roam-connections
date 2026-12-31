@@ -1,6 +1,6 @@
 # Connections Plugin for Pi Roam
 
-Gmail, Google Drive, Outlook, OneDrive, Notion, Slack, Executor and other services for Pi's agents. Each account belongs to you alone unless you share it, and you decide what agents may do with it.
+Gmail, Google Drive, Outlook, OneDrive, Notion, Slack, Executor, Composio and other services for Pi's agents. Each account belongs to you alone unless you share it, and you decide what agents may do with it.
 
 <img src=".github/readme/connections.png" width="720" alt="The Connections page in Pi, with accounts only for you, accounts shared with the team, and services to add">
 
@@ -67,6 +67,7 @@ This is an early version. Tell us what works and what doesn't: [open an issue](h
 | <img src=".github/readme/logos/github.svg" width="36" height="36" alt="GitHub logo"> | **GitHub** | Read code, issues and pull requests, write issues, comments, files and pull requests, merge | Asks first |
 | <img src=".github/readme/logos/gitlab.svg" width="36" height="36" alt="GitLab logo"> | **GitLab** | Read projects, issues, merge requests and pipelines, write and change them | Asks first |
 | <img src=".github/readme/logos/cloudflare.svg" width="36" height="36" alt="Cloudflare logo"> | **Cloudflare** | Look at domains, DNS, Workers, Pages and storage, and change them if you allow that at Cloudflare | Asks first, each time for code |
+| <img src=".github/readme/logos/composio.svg" width="36" height="36" alt="Composio logo"> | **Composio** | Use the apps you connected at Composio | Asks first, each time an app is used |
 | <img src=".github/readme/logos/executor.svg" width="36" height="36" alt="Executor logo"> | **Executor** | Use the apps you connected at Executor, such as an issue tracker or a database | Asks first, each time for code and general tools |
 | <img src=".github/readme/logos/figma.svg" width="36" height="36" alt="Figma logo"> | **Figma** | Read files, comments and versions, make pictures of frames, write comments | Asks first |
 | <img src=".github/readme/logos/gsales.svg" width="36" height="36" alt=""> | **gSales** | Read customers, offers, invoices, contracts and articles | Asks first |
@@ -273,6 +274,12 @@ A pack makes a service better to work with. It gives the approval card its words
 - To give agents less, choose only some apps and tools under **Access**. Pi takes up to 300 tools.
 - The general tools `call` and `execute` reach everything your sign-in allows, also what you set to **Never** in Pi. They always ask and can't be set to **Allow**.
 - An Executor on a server of your own can be added by its public https address, `https://…/mcp`, without the pack's words and skills. One that runs only on your computer can't be reached.
+
+**[Composio](https://composio.dev)** also holds your apps and their accounts and passes calls on to them. Pi signs in at its MCP server, Composio Connect.
+
+- Composio gives agents general tools, not one for each action of an app. So every use of an app asks, and the question shows each action and all it gets. This can't be set to **Allow**. Only looking for actions can.
+- When an app is missing, the agent asks Composio for a sign-in link and shows it to you. The sign-in opens on Composio's page.
+- Your accounts stay at Composio. You see and remove them on its dashboard, under **Apps**.
 
 Packs are data, without scripts or HTML. They can make rules stricter, never looser, and can't hide a field. How to write one: [docs/connector-packs.md](docs/connector-packs.md).
 

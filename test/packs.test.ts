@@ -138,6 +138,7 @@ describe("a pack", () => {
 			[
 				["mcp.asana.com", "asana"],
 				["mcp.cloudflare.com", "cloudflare"],
+				["connect.composio.dev", "composio"],
 				["service entra", "entra"],
 				["mcp.executor.sh", "executor"],
 				["api.figma.com", "figma"],
@@ -462,6 +463,37 @@ describe("Services that only take an app of one's own", () => {
 				["Asana", "needed", true],
 			],
 		);
+	});
+});
+
+describe("Composio", () => {
+	const composio = PACKS.map(readPack).find(({ name }) => name === "composio")!;
+	const at = { title: "Composio", url: composio.mcp };
+
+	it("lets only looking for actions have a rule, never what reaches the apps", () => {
+		const names = ["SEARCH_TOOLS", "GET_TOOL_SCHEMAS", "MULTI_EXECUTE_TOOL", "MANAGE_CONNECTIONS"];
+		const code = ["REMOTE_WORKBENCH", "REMOTE_BASH_TOOL", "PROXY_EXECUTE"];
+		const tools = [...names, ...code].map((name) => service(`COMPOSIO_${name}`));
+		assert.deepEqual(
+			under(composio, tools).map(({ reads }) => reads),
+			[true, true, false, false, false, false, false],
+		);
+	});
+
+	it("shows each action with what it gets, and code as code", () => {
+		const tools = [
+			{ tool_slug: "GMAIL_FETCH_EMAILS", arguments: { max_results: 5 } },
+			{ tool_slug: "GMAIL_SEND_EMAIL", arguments: { to: "ada@example.com" } },
+		];
+		const card = cardOf(at, composio, service("COMPOSIO_MULTI_EXECUTE_TOOL"), { tools });
+		assert.ok(card.names.includes("tool_slug"), "each one's line says which action it is");
+		assert.deepEqual(
+			card.fields.slice(0, 3).map(({ path }) => path),
+			["tools", "tools.tool_slug", "tools.arguments"],
+		);
+		assert.match(card.facts![0]!.en, /every app you connected/);
+		const run = cardOf(at, composio, service("COMPOSIO_REMOTE_WORKBENCH"), { code_to_execute: "print(1)" });
+		assert.equal(run.fields[0]!.as, "code");
 	});
 });
 

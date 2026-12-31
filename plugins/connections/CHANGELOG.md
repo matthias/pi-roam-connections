@@ -4,6 +4,7 @@
 
 ### New
 
+- **Composio** is a ready service: agents use the apps you connected there. Each use asks first, and the question shows every action with all it gets.
 - **Add app** on the page of your **Executor** account searches Executor's catalog and adds an app from there.
 - You sign in to an app at Executor from Pi, for the first time or again: its page opens in a tab, and Pi notices when you are done.
 - An app at Executor can be a thing in a project: with **Put in a project** or **+ New**. It shows whether your account works, what agents may do, and a field to start a chat about it, and opens the app's own page if it has one. `@` and its name in a message means the app. Others there use accounts of their own or shared ones.

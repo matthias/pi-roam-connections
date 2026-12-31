@@ -1,6 +1,6 @@
 # Connections
 
-Gmail, Google Drive, Outlook, OneDrive, Notion, Slack, Executor and other services for Pi's agents. Each account belongs to you alone unless you share it, and you decide what agents may do with it.
+Gmail, Google Drive, Outlook, OneDrive, Notion, Slack, Executor, Composio and other services for Pi's agents. Each account belongs to you alone unless you share it, and you decide what agents may do with it.
 
 ![The Connections page in Pi, with accounts only for you and accounts shared with the team](https://raw.githubusercontent.com/matthias/pi-roam-connections/main/.github/readme/connections.png)
 
@@ -73,6 +73,7 @@ While nothing is connected, press **Connect Accounts & Services** under a new ch
 | **GitHub** | Read code, issues and pull requests, write issues, comments, files and pull requests, merge | Asks first |
 | **GitLab** | Read projects, issues, merge requests and pipelines, write and change them | Asks first |
 | **Cloudflare** | Look at domains, DNS, Workers, Pages and storage, and change them if you allow that at Cloudflare | Asks first, each time for code |
+| **Composio** | Use the apps you connected at Composio | Asks first, each time an app is used |
 | **Executor** | Use the apps you connected at Executor, such as an issue tracker or a database | Asks first, each time for code and general tools |
 | **Figma** | Read files, comments and versions, make pictures of frames, write comments | Asks first |
 | **gSales** | Read customers, offers, invoices, contracts and articles | Asks first |

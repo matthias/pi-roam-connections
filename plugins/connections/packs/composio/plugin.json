@@ -1,0 +1,42 @@
+{
+	"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+	"name": "composio",
+	"version": "1.0.0",
+	"description": "Uses the apps connected at Composio through its own MCP server. Every action in an app asks first and is shown with all it gets.",
+	"license": "MIT",
+	"keywords": ["composio", "apps", "integrations", "mcp"],
+	"extensions": {
+		"tech.wizards.connections": {
+			"title": "Composio",
+			"line": {
+				"en": "All the apps you connected there",
+				"de": "Alle Apps, die du dort verbunden hast"
+			},
+			"links": ["composio.dev", "connect.composio.dev", "dashboard.composio.dev"],
+			"scopes": ["openid", "profile", "email", "offline_access"],
+			"signUp": {
+				"page": "https://dashboard.composio.dev",
+				"line": {
+					"en": "Make an account there, then come back here. You can connect your apps later, when an agent needs one.",
+					"de": "Leg dort ein Konto an, dann komm hierher zurück. Deine Apps kannst du später verbinden, wenn ein Agent eine braucht."
+				}
+			},
+			"notes": [
+				{
+					"en": "Every use of an app asks you, reading too: Composio has no tool of its own for each action, so Pi can't keep rules for them. The question shows each action and all it gets.",
+					"de": "Jede Nutzung einer App fragt dich, auch Lesen: Composio hat kein eigenes Werkzeug je Aktion, also gibt es dafür keine Regeln. Die Frage zeigt jede Aktion und was sie bekommt."
+				},
+				{
+					"en": "Your apps' sign-ins stay at Composio. You see and remove them on its dashboard, under Apps.",
+					"de": "Die Anmeldungen deiner Apps bleiben bei Composio. Du siehst und entfernst sie dort im Dashboard unter Apps."
+				}
+			],
+			"prompts": [
+				{
+					"en": "Look at which apps I have at Composio and suggest three pieces of work you could take off me with them. Change nothing.",
+					"de": "Schau nach, welche Apps ich bei Composio habe, und schlag drei Arbeiten vor, die du mir damit abnehmen könntest. Ändere nichts."
+				}
+			]
+		}
+	}
+}

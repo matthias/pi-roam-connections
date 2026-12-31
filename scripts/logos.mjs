@@ -43,6 +43,13 @@ const ALSO = {
 };
 /** Traced by hand from a project's own picture, where no collection has one: the file stays as it is. */
 const OWN = {
+	"composio.dev": {
+		file: "composio",
+		kind: "outline",
+		license: "MIT",
+		url: "https://github.com/ComposioHQ/composio",
+		from: "the mark of its own logo",
+	},
 	"executor.sh": {
 		file: "executor",
 		kind: "mixed",
