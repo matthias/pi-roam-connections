@@ -379,6 +379,7 @@ export const messages = connectionsPlugin.messages({
 		appsNone: "No apps yet.",
 		appsReading: "Looking up your apps …",
 		appsUnread: (by: string) => `Pi can't see your apps at ${by}`,
+		appsUnreadAccounts: (by: string) => `Pi can't see which accounts your apps use at ${by}`,
 		appsUnreadHelp: (by: string) =>
 			`Open the app called ${by} there. If its account needs a sign-in, sign in and press Refresh here. If not, connect again here and choose All tools on ${by}'s page.`,
 		appsManage: (by: string) => `Manage at ${by}`,
@@ -958,6 +959,7 @@ export const messages = connectionsPlugin.messages({
 		appsNone: "Noch keine Apps.",
 		appsReading: "Pi sucht deine Apps …",
 		appsUnread: (by: string) => `Pi sieht deine Apps bei ${by} nicht`,
+		appsUnreadAccounts: (by: string) => `Pi sieht nicht, welche Konten deine Apps bei ${by} nutzen`,
 		appsUnreadHelp: (by: string) =>
 			`Öffne dort die App namens ${by}. Braucht ihr Konto eine Anmeldung, melde dich an und drück hier auf Aktualisieren. Wenn nicht, verbinde dich hier neu und wähl auf der Seite von ${by} All tools.`,
 		appsManage: (by: string) => `Bei ${by} verwalten`,

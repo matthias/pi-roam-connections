@@ -11,6 +11,7 @@ import styles from "./styles.module.css";
 
 export function AppsBehind({
 	apps: { all, page, state },
+	asks,
 	by,
 	manage,
 	onRefresh,
@@ -18,6 +19,8 @@ export function AppsBehind({
 	tools,
 }: {
 	readonly apps: NonNullable<Connection["apps"]>;
+	/** Whether Pi may ask there: it does so through a tool that a person can set to Never. */
+	readonly asks: boolean;
 	/** The service they are at. */
 	readonly by: string;
 	readonly manage: Manage | undefined;
@@ -30,6 +33,7 @@ export function AppsBehind({
 	const action = useAction(manage);
 	const own = new Set(all.flatMap((app) => app.tools));
 	const general = tools.filter(({ name }) => !own.has(name));
+	const unread = state === "unread" && (all.length === 0 || asks);
 	return (
 		<>
 			<div className={styles.behind}>
@@ -46,11 +50,11 @@ export function AppsBehind({
 				) : null}
 			</div>
 			{action.error ? <ErrorLine text={action.error} /> : null}
-			{all.length === 0 && state === "unread" ? (
+			{unread ? (
 				<Notice.Root live={false} semantic="warning">
 					<Notice.Icon />
 					<Notice.Title>
-						{t("appsUnread", by)}
+						{t(all.length === 0 ? "appsUnread" : "appsUnreadAccounts", by)}
 						<Text>{t("appsUnreadHelp", by)}</Text>
 					</Notice.Title>
 				</Notice.Root>
