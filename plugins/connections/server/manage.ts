@@ -3,6 +3,7 @@ import {
 	type Ctx,
 	forbidden,
 	invalid,
+	type JsonValue,
 	type PersonId,
 	type PiRoamPrincipal,
 	type Self,
@@ -265,6 +266,29 @@ export function managing(
 		appSignedIn: async (args: { account: AccountId; id: string }, ctx: Context) => {
 			await theirs(args.account, ctx);
 			return accounts.appSignedIn(args, ctx);
+		},
+		flows: async (args: { account: AccountId; app?: string }, ctx: Context) => {
+			await active(args.account, ctx);
+			return accounts.flows(args, ctx);
+		},
+		startFlow: async (
+			args: { account: AccountId; app: string; workflow: string; input: Record<string, JsonValue> },
+			ctx: Context,
+		) => {
+			await theirs(args.account, ctx);
+			return accounts.startFlow(args, ctx);
+		},
+		stopFlow: async (args: { account: AccountId; app: string; run: string }, ctx: Context) => {
+			await theirs(args.account, ctx);
+			return accounts.stopFlow(args, ctx);
+		},
+		timeFlow: async (args: { account: AccountId; app: string; schedule: string; on: boolean }, ctx: Context) => {
+			await theirs(args.account, ctx);
+			return accounts.timeFlow(args, ctx);
+		},
+		removeFlow: async (args: { account: AccountId; app: string }, ctx: Context) => {
+			await theirs(args.account, ctx);
+			return accounts.removeFlow(args, ctx);
 		},
 		startSignIn: async (
 			{

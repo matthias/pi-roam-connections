@@ -6,6 +6,8 @@ import type { AppBehind, Connection, ServiceTool } from "../contract.ts";
 import { isFlowTool } from "../flows.ts";
 import { messages } from "../messages.ts";
 import { AddAppSheet, AppActions, AppSignIn, AppWords, useTheirs } from "./app-parts.tsx";
+import { FlowForm } from "./build.tsx";
+import { Flows } from "./flows.tsx";
 import type { Manage } from "./places.ts";
 import styles from "./styles.module.css";
 
@@ -28,6 +30,7 @@ export function AppsBehind({
 	const action = useAction(manage);
 	const theirs = useTheirs();
 	const [adding, setAdding] = useState(false);
+	const [writing, setWriting] = useState(false);
 	const { account } = one;
 	const by = one.added?.title ?? "";
 	const changes = theirs(one) && state === "read" ? manage : undefined;
@@ -78,7 +81,14 @@ export function AppsBehind({
 			{all.length > 0 ? (
 				<ul aria-label={t("appsTitle", by)} className={styles.box}>
 					{all.map((app) => (
-						<App account={account} app={app} by={by} key={app.id} manage={changes}>
+						<App
+							account={account}
+							app={app}
+							by={by}
+							key={app.id}
+							look={state === "read" ? manage : undefined}
+							manage={changes}
+						>
 							{app.tools.length > 0 ? rules(tools.filter(({ name }) => app.tools.includes(name))) : null}
 						</App>
 					))}
@@ -86,7 +96,16 @@ export function AppsBehind({
 			) : null}
 			{flows.length > 0 ? (
 				<section aria-label={t("flowsRules")} className={styles.section}>
-					<strong>{t("flowsRules")}</strong>
+					<div className={styles.behind}>
+						<strong>{t("flowsRules")}</strong>
+						{/* Agents use a person's own account in a chat of their own. */}
+						{changes && one.owner !== "" && !writing ? (
+							<Button hierarchy="secondary" onClick={() => setWriting(true)}>
+								{t("flowNew")}
+							</Button>
+						) : null}
+					</div>
+					{writing ? <FlowForm onClose={() => setWriting(false)} /> : null}
 					<p className={styles.quiet}>{t("flowsRulesLine", by)}</p>
 					{rules(flows)}
 				</section>
@@ -107,6 +126,7 @@ function App({
 	app,
 	by,
 	children,
+	look,
 	manage,
 }: {
 	readonly account: Connection["account"];
@@ -114,6 +134,8 @@ function App({
 	readonly by: string;
 	/** Its rules, nothing for one without tools of its own. */
 	readonly children: ReactNode;
+	/** For whoever may see what runs there. */
+	readonly look: Manage | undefined;
 	/** `undefined` for someone who can't change the apps there. */
 	readonly manage: Manage | undefined;
 }) {
@@ -129,6 +151,7 @@ function App({
 			{manage ? <AppSignIn account={account} app={app} by={by} manage={manage} /> : null}
 			<Collapsible.Panel>
 				<div className={styles.rules}>
+					<Flows account={account} app={app} changes={manage !== undefined} manage={look} />
 					{children}
 					<AppActions app={app} />
 				</div>

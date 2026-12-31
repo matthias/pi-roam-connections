@@ -27,7 +27,12 @@ type Managing =
 	| "findApps"
 	| "addApp"
 	| "signInApp"
-	| "appSignedIn";
+	| "appSignedIn"
+	| "flows"
+	| "startFlow"
+	| "stopFlow"
+	| "timeFlow"
+	| "removeFlow";
 /** What a person does with accounts, their own and a place's alike. */
 export type Manage = Pick<Edit, Managing> & Owned;
 

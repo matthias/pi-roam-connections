@@ -9,7 +9,7 @@ import type { FlowTool } from "../flows.ts";
 import { isRecord } from "../json.ts";
 import type { Opens, OwnTools } from "./added.ts";
 import { plain } from "./directory.ts";
-import { ACT_MS, type Answer, type AskThere, inTeamAt, list, MANAGER, SLUG } from "./executor.ts";
+import { ACT_MS, type Answer, type AskThere, type FlowPath, inTeamAt, list, MANAGER, SLUG } from "./executor.ts";
 
 const MOST_APPS = 50;
 const MOST_RUNS = 20;
@@ -19,10 +19,16 @@ const MOST_SOURCE = 200_000;
 const SOURCE = "index.ts";
 const PACKAGE = "package.json";
 
-/** What went wrong, for whoever asked: an agent reads it as the tool's answer, a person on the page. */
-export class NotDone extends Error {}
-const refuse = (words: string): never => {
-	throw new NotDone(words);
+/** What went wrong: an agent reads it as the tool's answer, a person on the page. `next` is for the agent alone. */
+export class NotDone extends Error {
+	readonly next: string;
+	constructor(words: string, next = "") {
+		super(words.endsWith(".") ? words : `${words}.`);
+		this.next = next;
+	}
+}
+const refuse = (words: string, next?: string): never => {
+	throw new NotDone(words, next);
 };
 
 interface AppThere {
@@ -44,11 +50,11 @@ async function appsThere(ask: AskThere): Promise<AppThere[]> {
 }
 async function appCalled(ask: AskThere, slug: unknown): Promise<AppThere> {
 	const found = (await appsThere(ask)).find((app) => app.slug === slug);
-	return found ?? refuse(`There is no app "${plain(slug, 63)}" at Executor. workflow_list has the names`);
+	return found ?? refuse(`There is no app "${plain(slug, 63)}" at Executor`, "workflow_list has the names.");
 }
 const answerOf = (answer: Answer | undefined): unknown => (answer && "value" in answer ? answer.value : undefined);
 /** The one answer that has to be there. */
-async function must(ask: AskThere, path: string, input: object, timeoutMs?: number): Promise<unknown> {
+async function must(ask: AskThere, path: FlowPath, input: object, timeoutMs?: number): Promise<unknown> {
 	const [answer] = await ask([{ path, input }], timeoutMs);
 	if (answer && "value" in answer) return answer.value;
 	return refuse(answer?.problem || "Executor gave no usable answer");
@@ -232,7 +238,8 @@ async function save(ask: AskThere, { app: slug, code, name, revision }: Save): P
 	const old = await sourceOf(ask, app);
 	if (revision !== old.revision)
 		return refuse(
-			`"${slug}" is another version now than the one you read. Read it again with workflow_read and change that one`,
+			`"${slug}" is another version now than the one you read`,
+			"Read it again with workflow_read and change that one.",
 		);
 	const files = [...old.files.filter(({ path }) => path !== SOURCE), { path: SOURCE, content: code }];
 	let problem: string;
@@ -256,8 +263,16 @@ async function save(ask: AskThere, { app: slug, code, name, revision }: Save): P
 }
 
 /** What a person does from a page, and what an agent's tools do after the rules and the person's yes. */
-export const flowsAt = (added: Added, opens: Opens, signal?: AbortSignal): Promise<Flow[]> =>
-	inTeamAt(added, opens, async (ask) => flowsOf(ask, await appsThere(ask), MOST_RUNS), signal);
+export const flowsAt = (added: Added, opens: Opens, app?: string, signal?: AbortSignal): Promise<Flow[]> =>
+	inTeamAt(
+		added,
+		opens,
+		async (ask) => {
+			const all = await appsThere(ask);
+			return flowsOf(ask, app === undefined ? all : all.filter(({ slug }) => slug === app), MOST_RUNS);
+		},
+		signal,
+	);
 
 export const startFlow = (
 	added: Added,
@@ -485,7 +500,7 @@ async function run(
 	const app = text("app");
 	switch (name) {
 		case "workflow_list": {
-			const apps = await flowsAt(added, opens, signal);
+			const apps = await flowsAt(added, opens, undefined, signal);
 			// The results are for whoever reads one.
 			return {
 				apps: apps.map((one) => ({ ...one, runs: one.runs.slice(0, 5).map(({ result: _, ...run }) => run) })),
@@ -556,7 +571,7 @@ export const FLOW_TOOLS: OwnTools = {
 		try {
 			return said(await run(added, opens, name, args, signal));
 		} catch (error) {
-			if (error instanceof NotDone) return failed(`${error.message}.`.replace(/\.\.$/, "."));
+			if (error instanceof NotDone) return failed(`${error.message} ${error.next}`.trim());
 			throw error;
 		}
 	},

@@ -13,9 +13,11 @@ export interface App {
 	account?: { id: string; label: string; again: boolean };
 	page?: string;
 	/** Made here: every version of its files, and the one that runs. */
-	commits?: { commit: string; files: File[] }[];
-	runs?: File[];
+	commits?: { commit: string; files: readonly File[] }[];
+	runs?: readonly File[];
 	on?: boolean;
+	/** Left out for an app that needs an account. */
+	needs?: false;
 	workflowRuns?: Record<string, unknown>[];
 }
 /** What runs in an app whose code declares a workflow, as the real one answers for `daily-digest`. */
@@ -120,12 +122,15 @@ export class FakeExecutor {
 			const signIn = account.again ? { state: "reconnect" } : { state: "saved", reconnectAt: null };
 			return [{ requirement: slug, account: { id: account.id, label: account.label }, createdAt: "", signIn }];
 		};
-		const described = ({ id, name, scope, slug }: App) => ({
+		const described = ({ id, name, needs, scope, slug }: App) => ({
 			id,
 			name,
 			slug,
 			requirements: {
-				accounts: { [slug]: { scope, definition: { name, hosts: [HOSTS[slug] ?? "api.example.com"] } } },
+				accounts:
+					needs === false
+						? {}
+						: { [slug]: { scope, definition: { name, hosts: [HOSTS[slug] ?? "api.example.com"] } } },
 			},
 		});
 		const connect = (scope: App["scope"]) => {

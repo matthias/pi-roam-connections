@@ -47,7 +47,14 @@ export function AppTile({
 	readonly large?: boolean;
 }) {
 	const logo = fileOf(host) ? { service: "added-behind", host } : appLogo(id);
-	return <Tile large={large} name={title} service={logo.service} url={logo.host ? `https://${logo.host}/` : ""} />;
+	// One of the person's own making has no logo.
+	if (!logo.host && logo.service === "added-behind")
+		return (
+			<span aria-hidden="true" className={large ? `${styles.tile} ${styles.large}` : styles.tile}>
+				<CableIcon />
+			</span>
+		);
+	return <Tile large={large} name={title} service={logo.service} url={`https://${logo.host}/`} />;
 }
 
 /** Whether the person signed in to the account: what is changed behind it, is changed in the name of whoever did. */

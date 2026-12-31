@@ -359,11 +359,14 @@ describe("the one way", () => {
 		assert.equal(executor.match(/callTool\b/g)?.length, 1);
 		assert.match(executor, /\.callTool\("call", \{ calls: asked \}/);
 		assert.match(executor, /!calls\.every\(\(\{ path \}\) => READS\.includes\(path\)\)\) return \[\]/);
+		assert.match(executor, /!calls\.every\(\(\{ path \}\) => FLOWS\.includes\(path\)\)\)\s*throw/);
+		assert.deepEqual(using(/\binTeamAt\b/), ["server/executor.ts", "server/workflows.ts"]);
+		assert.deepEqual(using(/from "\.\/workflows\.ts"/), ["server/account.ts"]);
 		assert.match(executor, /if \(!ACTS\.includes\(path\)\) throw/);
 		assert.equal(
 			executor.match(/await reach\(client/g)?.length,
-			4,
-			"looking up and acting, each with whose team it is",
+			5,
+			"looking up, acting and workflows, the first two with whose team it is",
 		);
 		const paths = (name: string) =>
 			new RegExp(`const ${name} = \\[([^\\]]*)\\]`).exec(executor)?.[1]?.match(/[\w.]+/g);
@@ -385,6 +388,22 @@ describe("the one way", () => {
 		assert.deepEqual(using(/\.(?:addApp|findApps|signInApp|appSignedIn)\(/), [
 			"server/manage.ts",
 			"web/app-parts.tsx",
+		]);
+		assert.deepEqual(using(/\.(?:startFlow|stopFlow|timeFlow|removeFlow)\(/), ["server/manage.ts", "web/flows.tsx"]);
+		assert.deepEqual(paths("FLOWS"), [
+			"appManagement.list",
+			"appManagement.source",
+			"appManagement.create",
+			"appManagement.deploy",
+			"appManagement.commit",
+			"apps.remove",
+			"framework.release",
+			"schedules.definitions",
+			"schedules.configure",
+			"workflows.definitions",
+			"workflows.list",
+			"workflows.start",
+			"workflows.terminate",
 		]);
 	});
 });

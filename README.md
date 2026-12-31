@@ -233,7 +233,7 @@ Search in **Connections**, or paste the address of an MCP server into the search
 - Pi connects over https to public addresses only. It refuses private networks, also when a public name points there, and redirects to another host.
 - Sign-in: none, on the service's own page where Pi can register itself or with an app you registered there, or with a key. Keys and sign-ins are kept in Pi's Vault and go to that server alone.
 - An added service doesn't tell Pi whose account it is. When it is connected already, Pi asks whether to renew that account or to add another one.
-- Logos come with the plugin, so nobody learns which services you use. A service gets one by its server's domain, never by its name alone; one without a logo here shows its first letter. Only the apps behind an Executor account go by the name they have there. The logos and names belong to their owners.
+- Logos come with the plugin, so nobody learns which services you use. A service gets one by its server's domain, never by its name alone; one without a logo here shows its first letter, and an app behind an Executor account a plug. Only the apps behind an Executor account go by the name they have there. The logos and names belong to their owners.
 - For an app of your own, the page shows the return address to enter at the service, always `http://127.0.0.1:21847/callback`. The browser comes back to it on the computer Pi runs on. If your browser is on another one, that page doesn't load; paste its address into Pi instead.
 - Not supported yet: services with only an API (OpenAPI, GraphQL) or a command line tool.
 - Names, descriptions and answers of an added service are text by others. Agents are told to treat them as data.
@@ -268,6 +268,7 @@ A pack makes a service better to work with. It gives the approval card its words
 - No account yet? The connect page links to it. Create your team and add an app there first, then come back to Pi.
 - On Executor's page, set **Tools** to **All tools**. Then each action of your apps gets its own rule in Pi, and reading can be allowed. Otherwise agents get general tools only, and Pi asks each time.
 - Leave **Approvals** on **In your client**, so that Executor's own questions come up in Pi.
+- **Workflows** are work in several steps that goes on at Executor without a chat, once or on a schedule. Your agent writes one from your words and shows you all of its code before anything happens. Then it runs with the accounts you connect to it there, and Pi doesn't ask for its single steps. Start it, read its results, switch its schedule or delete it on the app's page, on its card in the chat or in a project. This needs **All apps** too.
 - For **Add app** and signing in to an app from Pi, choose **All apps** under **Access**. **Add app** searches Executor's catalog. The sign-in itself opens on Executor's page, and Pi notices when you are done. Only whoever connected the account at Executor can do this.
 - In a chat, agents show your apps on a card, or wait on one for an app they need. Nothing on a card happens before you press.
 - **Put in a project** makes an app a thing in Pi, with its rules and a field to start a chat about it. `@` and its name in a message means the app. Others there see its name, and use accounts of their own or shared ones.

@@ -29,6 +29,23 @@ const ACTS = [
 	"appAccounts.userConnect",
 	"accounts.connection",
 ] as const;
+/** What workflows there need (`workflows.ts`): after a yes to an agent's tool, or for a person's press. */
+const FLOWS = [
+	"appManagement.list",
+	"appManagement.source",
+	"appManagement.create",
+	"appManagement.deploy",
+	"appManagement.commit",
+	"apps.remove",
+	"framework.release",
+	"schedules.definitions",
+	"schedules.configure",
+	"workflows.definitions",
+	"workflows.list",
+	"workflows.start",
+	"workflows.terminate",
+] as const;
+export type FlowPath = (typeof FLOWS)[number];
 /** `path`: what stands in the path of its address there. */
 export type Input = { readonly path?: object; readonly query?: object; readonly body?: object };
 type Ask<Path> = { readonly path: Path; readonly input: Input };
@@ -78,11 +95,8 @@ const TEAM = { path: "context.get", input: {} } as const;
 const within = (ms: number, context?: AbortSignal) =>
 	context ? AbortSignal.any([context, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms);
 
-/** Several calls in a row at one sign-in, in the person's team. Only for paths the caller names itself. */
-export type AskThere = (
-	calls: readonly { readonly path: string; readonly input: Input }[],
-	timeoutMs?: number,
-) => Promise<Answer[]>;
+/** Several calls in a row at one sign-in, in the person's team, for workflows alone. */
+export type AskThere = (calls: readonly Ask<FlowPath>[], timeoutMs?: number) => Promise<Answer[]>;
 export async function inTeamAt<T>(
 	added: Added,
 	opens: Opens,
@@ -92,14 +106,16 @@ export async function inTeamAt<T>(
 	return connected(added, opens, async (client) => {
 		const [found] = await reach(client, [TEAM], within(READ_MS, signal), READ_MS);
 		const team = teamOf(found);
-		return work((calls, timeoutMs = READ_MS) =>
-			reach(
+		return work(async (calls, timeoutMs = READ_MS) => {
+			if (!calls.every(({ path }) => FLOWS.includes(path)))
+				throw invalid("args", "connections: not about workflows");
+			return reach(
 				client,
 				calls.map(({ input, path }) => ({ path, input: inTeam(input, team) })),
 				within(timeoutMs, signal),
 				timeoutMs,
-			),
-		);
+			);
+		});
 	});
 }
 

@@ -20,6 +20,7 @@ import {
 	useManage,
 	useTheirs,
 } from "./app-parts.tsx";
+import { Flows } from "./flows.tsx";
 import { openMine } from "./settings.tsx";
 import styles from "./styles.module.css";
 
@@ -78,7 +79,8 @@ function Card({ at, names }: { readonly at: AppsAccount; readonly names: readonl
 						app ? (
 							<AppRow account={one.account} app={app} by={by} key={app.id} manage={changes}>
 								{names.length > 0 && isReady(app) ? (
-									<div className={styles.progress}>
+									<div className={styles.rules}>
+										<Flows account={one.account} app={app} changes={theirs(one)} manage={manage} />
 										<AppActions app={app} />
 									</div>
 								) : null}

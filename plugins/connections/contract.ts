@@ -40,7 +40,7 @@ import { SIGN_IN_PROBLEMS } from "./problems.ts";
 import { Rule, ToolGroup, ToolRule, WorkingKind } from "./rules.ts";
 import { ProviderId, ServiceId } from "./services.ts";
 
-const Json = unknown() as Schema<JsonValue>;
+export const Json = unknown() as Schema<JsonValue>;
 
 export const ServiceTool = obj({
 	name: str(),
@@ -261,6 +261,8 @@ export const fromSession = (session: string) => `${SESSION}${session}`;
 export const sessionIn = (author: string): SessionId | undefined =>
 	author.startsWith(SESSION) ? (author.slice(SESSION.length) as SessionId) : undefined;
 
+const APP = str({ min: 1, max: 63 });
+const NAME = str({ min: 1, max: 200 });
 /** What someone who manages accounts can do, their own and a place's alike. */
 const MANAGE = {
 	/** Allow is for tools the server says only read, as they are now. */
@@ -312,6 +314,15 @@ const MANAGE = {
 	),
 	/** How far that sign-in is. */
 	appSignedIn: method(obj({ account: AccountId, id: str({ min: 1, max: 200 }) }), oneOf("waiting", "done", "over")),
+	// Workflows in an app there. Whoever may manage the account sees them; only whoever signed in to it changes them.
+	/** `app`: the one by this `AppBehind.id`, left out for all. */
+	flows: method(obj({ account: AccountId, app: opt(APP) }), arr(Flow)),
+	/** Starts one with the input its form asks for. */
+	startFlow: method(obj({ account: AccountId, app: APP, workflow: NAME, input: map(Json) }), FlowRun),
+	stopFlow: method(obj({ account: AccountId, app: APP, run: NAME }), FlowRun),
+	timeFlow: method(obj({ account: AccountId, app: APP, schedule: NAME, on: bool() }), FlowSchedule),
+	/** Deletes the app with everything in it. It can't be undone. */
+	removeFlow: method(obj({ account: AccountId, app: APP }), nul()),
 };
 /** What agents hold: the accounts they may use here, a place's and a person's own. */
 export const Accounts = connectionsPlugin.interface("accounts", {
@@ -379,6 +390,11 @@ export const ConnectionsKind = connectionsPlugin.thing("list", {
 				"addApp",
 				"signInApp",
 				"appSignedIn",
+				"flows",
+				"startFlow",
+				"stopFlow",
+				"timeFlow",
+				"removeFlow",
 				"takeBack",
 			],
 			atLeast: editor,

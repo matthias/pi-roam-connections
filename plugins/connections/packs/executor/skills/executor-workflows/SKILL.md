@@ -31,7 +31,8 @@ Say that in a sentence before you write one the person didn't ask for.
 4. Save it. If Executor can't load it, you read why, and nothing changed. Correct it and save again.
 5. If it needs an account, call `mcp__pi_connections__connect_app` with the app's title: the person signs in on a card.
 6. Try it once with `workflow_start` and an input that does no harm, then look with `workflow_read`. A run takes a moment: if it still goes on, tell the person instead of looking over and over.
-7. Only when that went well, offer to switch the schedule on. Say when it runs, in the person's own time.
+7. Show it with `mcp__pi_connections__show_apps` and its title: on that card the person starts it, reads its results, switches its schedule and puts it in a project.
+8. Only when that went well, offer to switch the schedule on. Say when it runs, in the person's own time.
 
 ## The form
 

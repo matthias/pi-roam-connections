@@ -2,10 +2,12 @@
 import {
 	arr,
 	BACKGROUND_CONTEXT,
+	bool,
 	type Context,
 	type Ctx,
 	type contribute,
 	invalid,
+	map,
 	method,
 	nul,
 	obj,
@@ -28,6 +30,10 @@ import {
 	Calls,
 	Connection,
 	type ConnectionsId,
+	Flow,
+	FlowRun,
+	FlowSchedule,
+	Json,
 	PersonalKind,
 	type ServiceTool,
 	sessionIn,
@@ -35,6 +41,7 @@ import {
 import { isFlowTool } from "../flows.ts";
 import { readingWith } from "../lasting.ts";
 import { mailIn } from "../mail.ts";
+import { messages } from "../messages.ts";
 import type { Card } from "../pack.ts";
 import { connectionsPlugin } from "../plugin.ts";
 import { Rule } from "../rules.ts";
@@ -55,7 +62,7 @@ import { OpenCalls } from "./open-calls.ts";
 import { renewWithApp, runsOut } from "./own-app.ts";
 import { cardOf, infoOf, type Pack, packFor, packForBuiltIn, under, viewOf } from "./packs.ts";
 import { type Credential, isFresh, PROVIDERS } from "./providers.ts";
-import { FLOW_TOOLS } from "./workflows.ts";
+import { FLOW_TOOLS, flowsAt, NotDone, removeFlow, startFlow, stopFlow, timeFlow } from "./workflows.ts";
 import { packsFor, Written } from "./written.ts";
 
 type FacetHost = Parameters<typeof contribute>[0];
@@ -78,6 +85,11 @@ export const Accounts = connectionsPlugin.local("link", {
 		addApp: method(obj({ account: AccountId, entry: str(), name: str() }), str()),
 		signInApp: method(obj({ account: AccountId, app: str(), for: str(), again: opt(str()) }), AppSignIn),
 		appSignedIn: method(obj({ account: AccountId, id: str() }), oneOf("waiting", "done", "over")),
+		flows: method(obj({ account: AccountId, app: opt(str()) }), arr(Flow)),
+		startFlow: method(obj({ account: AccountId, app: str(), workflow: str(), input: map(Json) }), FlowRun),
+		stopFlow: method(obj({ account: AccountId, app: str(), run: str() }), FlowRun),
+		timeFlow: method(obj({ account: AccountId, app: str(), schedule: str(), on: bool() }), FlowSchedule),
+		removeFlow: method(obj({ account: AccountId, app: str() }), nul()),
 	},
 });
 
@@ -472,6 +484,10 @@ export function serveAccounts(host: FacetHost): void {
 			try {
 				return await work(row.added, await opensOf(row, wanted));
 			} catch (error) {
+				if (error instanceof NotDone)
+					throw invalid("args", `connections: ${error.message}`, {
+						message: messages.message("says", row.added.title, error.message),
+					});
 				if (!(error instanceof Closed)) throw error;
 				if (wantedOf(account) === wanted) set(account, AGAIN);
 				throw invalid("args", `connections: ${titleAt(row)} needs a person to sign in again`);
@@ -696,6 +712,19 @@ export function serveAccounts(host: FacetHost): void {
 				const how = await behindOf(account, (added, opens) => signedInAt(added, opens, id, ctx.abortSignal));
 				if (how === "done") await refreshApps(account);
 				return how;
+			},
+			flows: ({ account, app }, ctx) =>
+				behindOf(account, (added, opens) => flowsAt(added, opens, app, ctx.abortSignal)),
+			startFlow: ({ account, ...what }, ctx) =>
+				behindOf(account, (added, opens) => startFlow(added, opens, what, ctx.abortSignal)),
+			stopFlow: ({ account, ...what }, ctx) =>
+				behindOf(account, (added, opens) => stopFlow(added, opens, what, ctx.abortSignal)),
+			timeFlow: ({ account, ...what }, ctx) =>
+				behindOf(account, (added, opens) => timeFlow(added, opens, what, ctx.abortSignal)),
+			removeFlow: async ({ account, app }, ctx) => {
+				await behindOf(account, (added, opens) => removeFlow(added, opens, app, ctx.abortSignal));
+				await refreshApps(account);
+				return null;
 			},
 			reconnect: async ({ account }) => {
 				const row = rowOf(account);

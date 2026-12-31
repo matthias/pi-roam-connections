@@ -26,6 +26,7 @@ import {
 	useManage,
 	useTheirs,
 } from "./app-parts.tsx";
+import { Flows } from "./flows.tsx";
 import { Titled } from "./parts.tsx";
 import { openMine } from "./settings.tsx";
 import { MAKES_SESSION, StartSession } from "./start-session.tsx";
@@ -87,6 +88,7 @@ function Mine({ appRef, at }: { readonly appRef: AppRef; readonly at: AppsAccoun
 					</li>
 				</ul>
 			) : null}
+			<Flows account={one.account} app={app} changes={theirs(one)} manage={manage} />
 			<Titled title={t("appRules")}>
 				{app.tools.length > 0 ? (
 					<div className={styles.box}>
