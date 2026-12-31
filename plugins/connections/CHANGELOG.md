@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### New
+
+- **Workflows at Executor**: work in several steps that goes on there without a chat, once or on a schedule. Agents list and read them, write new ones and change them, start and stop them, switch their schedules and delete them. Before they write one, the question shows what it does and all of its code. If it doesn't load there, nothing changes.
+
 ## [0.1.9] - 2026-12-31
 
 ### New

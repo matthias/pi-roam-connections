@@ -3,6 +3,7 @@ import { Button, Collapsible, Notice, Text } from "@earendil-works/elanor-react"
 import { ErrorLine, ExpandMoreIcon, OpenInNewIcon, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
 import type { AppBehind, Connection, ServiceTool } from "../contract.ts";
+import { isFlowTool } from "../flows.ts";
 import { messages } from "../messages.ts";
 import { AddAppSheet, AppActions, AppSignIn, AppWords, useTheirs } from "./app-parts.tsx";
 import type { Manage } from "./places.ts";
@@ -31,7 +32,9 @@ export function AppsBehind({
 	const by = one.added?.title ?? "";
 	const changes = theirs(one) && state === "read" ? manage : undefined;
 	const own = new Set(all.flatMap((app) => app.tools));
-	const general = tools.filter(({ name }) => !own.has(name));
+	const rest = tools.filter(({ name }) => !own.has(name));
+	const flows = rest.filter(({ name }) => isFlowTool(name));
+	const general = rest.filter(({ name }) => !isFlowTool(name));
 	const unread = state === "unread" && (all.length === 0 || one.toolRules.call?.rule !== "never");
 	return (
 		<>
@@ -80,6 +83,13 @@ export function AppsBehind({
 						</App>
 					))}
 				</ul>
+			) : null}
+			{flows.length > 0 ? (
+				<section aria-label={t("flowsRules")} className={styles.section}>
+					<strong>{t("flowsRules")}</strong>
+					<p className={styles.quiet}>{t("flowsRulesLine", by)}</p>
+					{rules(flows)}
+				</section>
 			) : null}
 			{general.length > 0 ? (
 				<section aria-label={t("appsGeneral")} className={styles.section}>

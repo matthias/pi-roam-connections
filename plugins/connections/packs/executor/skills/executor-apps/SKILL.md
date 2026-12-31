@@ -38,7 +38,7 @@ An app can also be a thing in a project. The person makes one with **Put in a pr
 
 Never ask for a password, a key or a token in the chat, and never pass one on in a call.
 
-Don't create, change or deploy apps at Executor unless the person asked for exactly that.
+Work that should go on by itself, regularly or in the background, is a workflow: read the skill `executor-workflows`. Don't create, change or deploy apps at Executor in any other way.
 
 ## What comes back
 

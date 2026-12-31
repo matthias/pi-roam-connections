@@ -10,6 +10,7 @@ import {
 	map,
 	method,
 	nul,
+	num,
 	obj,
 	oneOf,
 	opt,
@@ -87,6 +88,44 @@ export type AppFound = Static<typeof AppFound>;
 /** Where a person signs in to an app at the service. */
 export const AppSignIn = obj({ id: str(), url: str() });
 export type AppSignIn = Static<typeof AppSignIn>;
+
+/** One time a workflow ran. `result` and `error` are the app's own words. */
+export const FlowRun = obj({
+	id: str(),
+	workflow: str(),
+	at: str(),
+	status: oneOf("waiting", "running", "done", "failed", "stopped"),
+	result: opt(str()),
+	/** The step it failed in, `""` when it wasn't one. */
+	step: opt(str()),
+	error: opt(str()),
+});
+export type FlowRun = Static<typeof FlowRun>;
+/** When an app starts something by itself. `mine`: each person switches on their own. */
+export const FlowSchedule = obj({
+	name: str(),
+	mine: bool(),
+	/** A cron line with its time zone, or `""` with `every`. */
+	cron: str(),
+	zone: str(),
+	/** Milliseconds between two times, 0 with `cron`. */
+	every: num(),
+	on: bool(),
+	/** The next time, `""` for none. */
+	next: str(),
+});
+export type FlowSchedule = Static<typeof FlowSchedule>;
+/** An app at Executor with workflows in it. */
+export const Flow = obj({
+	/** Its name there, as in `AppBehind.id`. */
+	id: str(),
+	title: str(),
+	workflows: arr(obj({ name: str(), about: str(), input: map(Json) })),
+	schedules: arr(FlowSchedule),
+	/** The latest first. */
+	runs: arr(FlowRun),
+});
+export type Flow = Static<typeof Flow>;
 
 /** Which app a thing stands for, by its name at the service. */
 export const AppRef = obj({ id: str({ min: 1, max: 63 }), title: str({ min: 1, max: 80 }), host: str({ max: 200 }) });

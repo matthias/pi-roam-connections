@@ -11,8 +11,8 @@ import { plain } from "./directory.ts";
 
 const HOST = "mcp.executor.sh";
 /** Executor's own app, with which one manages the others: it isn't one of them. */
-const MANAGER = "executor";
-const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+export const MANAGER = "executor";
+export const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 /** All that Pi asks there by itself. Each only reads. */
 const READS = [
 	"context.get",
@@ -30,14 +30,14 @@ const ACTS = [
 	"accounts.connection",
 ] as const;
 /** `path`: what stands in the path of its address there. */
-type Input = { readonly path?: object; readonly query?: object; readonly body?: object };
+export type Input = { readonly path?: object; readonly query?: object; readonly body?: object };
 type Ask<Path> = { readonly path: Path; readonly input: Input };
 type Read = Ask<(typeof READS)[number]>;
-type Answer = { readonly value: unknown } | { readonly problem: string };
+export type Answer = { readonly value: unknown } | { readonly problem: string };
 const MOST_APPS = 50;
 const READ_MS = 30_000;
 /** Executor builds an app before it is there. */
-const ACT_MS = 120_000;
+export const ACT_MS = 120_000;
 const MOST_FOUND = 20;
 
 export const isExecutor = ({ url }: Pick<Added, "url">): boolean => serverOf(url) === HOST;
@@ -49,7 +49,7 @@ type Client = Parameters<Parameters<typeof connected>[2]>[0];
 /** The one way there, for paths this file names. The answers come in the order of the questions. */
 async function reach(
 	client: Client,
-	calls: readonly Ask<(typeof READS)[number] | (typeof ACTS)[number]>[],
+	calls: readonly Ask<string>[],
 	signal: AbortSignal,
 	timeoutMs: number,
 ): Promise<Answer[]> {
@@ -61,7 +61,9 @@ async function reach(
 		const one = answers[at];
 		if (one?.ok === true) return { value: one.value };
 		const error = isRecord(one?.error) ? one.error : {};
-		return { problem: plain(typeof error.message === "string" ? error.message : "", 300) };
+		// What follows is advice for Executor's own tools, not for whoever asked here.
+		const said = typeof error.message === "string" ? error.message.split(" Recovery: ")[0] : "";
+		return { problem: plain(said, 1500) };
 	});
 }
 /** The team the sign-in is for. Executor fills it in by itself only for some sign-ins of its own app. */
@@ -75,6 +77,31 @@ const TEAM = { path: "context.get", input: {} } as const;
 
 const within = (ms: number, context?: AbortSignal) =>
 	context ? AbortSignal.any([context, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms);
+
+/** Several calls in a row at one sign-in, in the person's team. Only for paths the caller names itself. */
+export type AskThere = (
+	calls: readonly { readonly path: string; readonly input: Input }[],
+	timeoutMs?: number,
+) => Promise<Answer[]>;
+export async function inTeamAt<T>(
+	added: Added,
+	opens: Opens,
+	work: (ask: AskThere) => Promise<T>,
+	signal?: AbortSignal,
+): Promise<T> {
+	return connected(added, opens, async (client) => {
+		const [found] = await reach(client, [TEAM], within(READ_MS, signal), READ_MS);
+		const team = teamOf(found);
+		return work((calls, timeoutMs = READ_MS) =>
+			reach(
+				client,
+				calls.map(({ input, path }) => ({ path, input: inTeam(input, team) })),
+				within(timeoutMs, signal),
+				timeoutMs,
+			),
+		);
+	});
+}
 
 /** One thing a person asked for, on a page of Pi's. Executor asks nobody first: their press is the yes. */
 async function act(
@@ -92,7 +119,7 @@ async function act(
 		return one;
 	});
 	if (answer && "value" in answer) return answer.value;
-	const problem = answer?.problem ?? "";
+	const problem = (answer?.problem ?? "").slice(0, 300);
 	throw invalid("args", `connections: ${added.title} didn't do it: ${problem}`, {
 		message: problem ? messages.message("says", added.title, problem) : messages.message("appRefused", added.title),
 	});
@@ -182,7 +209,7 @@ export function appsOf(tools: readonly ServiceTool[], seen: readonly SeenApp[] =
 	return [...apps.values()].sort((a, b) => a.title.localeCompare(b.title));
 }
 
-const list = (value: unknown): readonly Record<string, unknown>[] =>
+export const list = (value: unknown): readonly Record<string, unknown>[] =>
 	Array.isArray(value) ? value.filter(isRecord) : [];
 
 const needsOf = (requirements: unknown): Record<string, unknown> =>

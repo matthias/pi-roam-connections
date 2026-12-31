@@ -3,6 +3,7 @@
 import { obj, oneOf, type Static, str, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { AccountId } from "./activity.ts";
 import type { Connection, ServiceTool } from "./contract.ts";
+import { isFlowTool } from "./flows.ts";
 import { decideTool } from "./rules.ts";
 import { builtIn } from "./services.ts";
 
@@ -21,7 +22,7 @@ export const Kept = obj({ how: oneOf("chat", "always"), title: str() });
 export type Kept = Static<typeof Kept>;
 
 /**
- * The reading a tool belongs to: its app's at a service such as Executor, else its service's. `general`: looking up what
+ * The reading a tool belongs to: its app's at a service such as Executor, that of workflows there, else its service's. `general`: looking up what
  * the apps there can do. The pack takes `reads` from the general tools that reach into them.
  */
 export function readingWith(
@@ -30,9 +31,10 @@ export function readingWith(
 ): { readonly general: boolean; readonly title: string; readonly tools: readonly ServiceTool[] } | undefined {
 	if (builtIn(service) || !added) return undefined;
 	const app = apps?.all.find((one) => one.tools.includes(name));
-	const general = apps !== undefined && !app;
+	const flow = !app && apps !== undefined && isFlowTool(name);
+	const general = apps !== undefined && !app && !flow;
 	const inside = ({ name }: ServiceTool) =>
-		app ? app.tools.includes(name) : !apps?.all.some((one) => one.tools.includes(name));
+		app ? app.tools.includes(name) : isFlowTool(name) === flow && !apps?.all.some((one) => one.tools.includes(name));
 	const reading = tools.filter(
 		(tool) =>
 			tool.reads &&
@@ -41,5 +43,5 @@ export function readingWith(
 			decideTool({ [service]: toolRules }, service, tool).rule !== "never",
 	);
 	if (!reading.some((tool) => tool.name === name)) return undefined;
-	return { general, title: app?.title ?? added.title, tools: reading };
+	return { general, title: app?.title ?? (flow ? "Workflows" : added.title), tools: reading };
 }

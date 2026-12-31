@@ -429,6 +429,9 @@ export const messages = connectionsPlugin.messages({
 		appCardNot: (name: string) => `${name} wasn't added.`,
 		tickReadApp: "See which app it is",
 		appGeneral: "Only through the general tools",
+		flowsRules: "Workflows",
+		flowsRulesLine: (by: string) =>
+			`What agents may do with work that goes on at ${by} by itself. Making, starting and deleting always ask.`,
 		appsGeneral: "General tools",
 		appsGeneralLine: (by: string) =>
 			`They reach every app your sign-in at ${by} allows, whatever the rules above say.`,
@@ -1061,6 +1064,9 @@ export const messages = connectionsPlugin.messages({
 		appCardNot: (name: string) => `${name} wurde nicht hinzugefügt.`,
 		tickReadApp: "Sehen, welche App es ist",
 		appGeneral: "Nur über die allgemeinen Werkzeuge",
+		flowsRules: "Workflows",
+		flowsRulesLine: (by: string) =>
+			`Was Agenten mit Arbeit tun dürfen, die bei ${by} von selbst läuft. Anlegen, Starten und Löschen fragen immer.`,
 		appsGeneral: "Allgemeine Werkzeuge",
 		appsGeneralLine: (by: string) =>
 			`Sie erreichen jede App, die deine Anmeldung bei ${by} erlaubt, egal was die Regeln oben sagen.`,

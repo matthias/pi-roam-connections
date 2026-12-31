@@ -32,13 +32,14 @@ import {
 	type ServiceTool,
 	sessionIn,
 } from "../contract.ts";
+import { isFlowTool } from "../flows.ts";
 import { readingWith } from "../lasting.ts";
 import { mailIn } from "../mail.ts";
 import type { Card } from "../pack.ts";
 import { connectionsPlugin } from "../plugin.ts";
 import { Rule } from "../rules.ts";
 import { type BuiltInId, builtIn, SERVICES, titleOf } from "../services.ts";
-import { AddedCalls, Closed, listAdded, NotGranted, type Opens, ToolChanged, wordsOf } from "./added.ts";
+import { AddedCalls, Closed, listAdded, NotGranted, type Opens, type OwnTools, ToolChanged, wordsOf } from "./added.ts";
 import { Alone } from "./alone.ts";
 import { type AccountRow, Book, PERSONAL, PlaceId, secretThing } from "./book.ts";
 import { callThrough } from "./calls.ts";
@@ -54,6 +55,7 @@ import { OpenCalls } from "./open-calls.ts";
 import { renewWithApp, runsOut } from "./own-app.ts";
 import { cardOf, infoOf, type Pack, packFor, packForBuiltIn, under, viewOf } from "./packs.ts";
 import { type Credential, isFresh, PROVIDERS } from "./providers.ts";
+import { FLOW_TOOLS } from "./workflows.ts";
 import { packsFor, Written } from "./written.ts";
 
 type FacetHost = Parameters<typeof contribute>[0];
@@ -87,6 +89,10 @@ const MOST = 5000;
 export const encode = (credential: Credential | AddedCredential) =>
 	new TextEncoder().encode(JSON.stringify(credential));
 export const decode = (bytes: Uint8Array) => JSON.parse(new TextDecoder().decode(bytes)) as Credential;
+
+/** Tools of Pi's own that a service gets. */
+const ownOf = (added: Added): OwnTools | undefined => (isExecutor(added) ? FLOW_TOOLS : undefined);
+const isFlow = (added: Added, tool: string): boolean => isExecutor(added) && isFlowTool(tool);
 
 type Status = Pick<Connection, "status" | "problem" | "tools" | "sends" | "apps">;
 const OFF: Status = { status: "off", problem: "", tools: [] };
@@ -377,7 +383,9 @@ export function serveAccounts(host: FacetHost): void {
 			try {
 				const opens = await opensOf(row, wanted);
 				const pack = packOf(row);
-				const tools = here(under(pack, await listAdded(row.added, opens, pack?.rest, context.abortSignal)));
+				const tools = here(
+					under(pack, await listAdded(row.added, opens, pack?.rest, context.abortSignal, ownOf(row.added))),
+				);
 				const sends = pack?.app?.sendScopes && opens && "sends" in opens ? { sends: opens.sends === true } : {};
 				if (!current()) return;
 				set(account, { status: "connected", problem: "", tools, ...sends, ...behind(row, tools) });
@@ -410,7 +418,8 @@ export function serveAccounts(host: FacetHost): void {
 			const listed = (found: ServiceTool[]) => {
 				const tools = here(under(packOf(row), found));
 				// A pack's own action asks no server for its list.
-				if (one.pack === undefined && packOf(row)?.rest?.actions[call.tool]) return tools;
+				if (one.pack === undefined && (packOf(row)?.rest?.actions[call.tool] || isFlow(one, call.tool)))
+					return tools;
 				const now = statusOf(account);
 				const marks = (all: readonly ServiceTool[]) => all.map((tool) => tool.mark).join();
 				if (wantedOf(account) === wanted && now?.status === "connected" && marks(now.tools) !== marks(tools))
@@ -418,14 +427,18 @@ export function serveAccounts(host: FacetHost): void {
 				return tools;
 			};
 			try {
-				return await addedCalls.send(
+				const done = await addedCalls.send(
 					line,
 					one,
 					await opensOf(row, wanted),
 					call,
-					{ mark, listed, rest: packOf(row)?.rest },
+					{ mark, listed, extra: ownOf(one), rest: packOf(row)?.rest },
 					signal,
 				);
+				// An app came, went or needs other accounts now.
+				if (isExecutor(one) && isFlowTool(call.tool) && /_(?:save|delete)$/.test(call.tool))
+					void refreshApps(account).catch(() => {});
+				return done;
 			} catch (error) {
 				if (error instanceof ToolChanged)
 					throw invalid("args", "connections: the service changed this tool, so nothing was done. Call it again.");
