@@ -21,6 +21,7 @@ import { Accounts, decode } from "./account.ts";
 import { entryOf, idOf, lookAt, lookAtRest } from "./added.ts";
 import { type AccountRow, Book, PERSONAL, type PlaceId, secretThing } from "./book.ts";
 import { isBuiltIn, plain, search } from "./directory.ts";
+import { Granted } from "./granted.ts";
 import { Log } from "./log.ts";
 import { publicUrl } from "./net.ts";
 import type { AddedCredential, OfApp } from "./oauth.ts";
@@ -274,6 +275,7 @@ export function managing(
 			await own(account, ctx);
 			await dropSecrets(await book.remove({ account }, ctx), ctx);
 			await (await ctx.get(Log, {})).forgetAccount({ account }, ctx);
+			await (await ctx.get(Granted, {})).forgetAccount({ account }, ctx);
 			await sweep(ctx);
 			return null;
 		},

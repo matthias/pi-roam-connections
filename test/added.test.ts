@@ -14,6 +14,7 @@ import {
 	until,
 	type WorkspaceId,
 	withAbortSignal,
+	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { CredentialSignIn } from "@earendil-works/pi-roam/v1/auth";
 import { FileVaultKind } from "@earendil-works/pi-roam/v1/secrets";
@@ -229,6 +230,11 @@ describe("added, on its own", () => {
 		assert.deepEqual(decideTool(rules("allow"), "s", { ...find, reads: false }), { rule: "ask", by: "changed" });
 		assert.deepEqual(decideTool(rules("never"), "s", { ...find, mark: "m2" }), { rule: "never", by: "connection" });
 		assert.deepEqual(decideTool(rules("odd" as Rule), "s", find), { rule: "never", by: "connection" });
+		const chat = (rule: Rule, tool = find) => decideTool(rules(rule), "s", tool, undefined, "m1").rule;
+		assert.deepEqual(decideTool({}, "s", find, undefined, "m1"), { rule: "allow", by: "chat" });
+		assert.equal(chat("never"), "never");
+		assert.equal(chat("ask", { ...find, mark: "m2" }), "ask", "it changed since");
+		assert.equal(chat("ask", { ...find, reads: false }), "ask");
 		assert.deepEqual(decideTool(rules("allow"), "s", find, { read: "allow" }), { rule: "never", by: "none" });
 		assert.deepEqual(decideTool(rules("allow"), "s", find, { tool: "ask" }), { rule: "ask", by: "caller" });
 	});
@@ -273,7 +279,7 @@ describe("added, on a real server", () => {
 	let place: WorkspaceId;
 	let thing: ConnectionsId;
 	const { as, edit, statusIs } = connecting(() => ({ google, owner, place, t, thing }));
-	const { asked, reading, told } = sessions(() => ({ owner, place, t }));
+	const { asked, chat, reading, says, told } = sessions(() => ({ owner, place, t }));
 
 	beforeEach(async () => {
 		google = new FakeGoogle();
@@ -622,6 +628,97 @@ describe("added, on a real server", () => {
 			["complete", "ask", "ask"],
 		);
 		for (const name of ["notes_add", "call"]) await assert.rejects(setRule(service, [name], "allow"), /just reads/);
+	});
+
+	it("allows an app's reading for one chat, and asks again for everything else", async () => {
+		web.scopes = ["mcp"];
+		const own = (name: string, app: string, readOnlyHint: boolean) =>
+			tool(name, { description: `Live ${app}. Does it`, annotations: { readOnlyHint } });
+		web.tools = [
+			own("mail_list", "Mail (mail)", true),
+			own("mail_get", "Mail (mail)", true),
+			own("mail_send", "Mail (mail)", false),
+			own("notes_list", "Notes (notes)", true),
+			tool("execute", { annotations: { readOnlyHint: true } }),
+		];
+		const added = await look("https://mcp.executor.sh/mcp");
+		assert.equal(await signIn(added, "page"), undefined);
+		const { service } = added;
+		await statusIs(service, "connected");
+		const run = (name: string) =>
+			`return await tools.mcp__executor_${service.slice(-4)}__${name}({ account: "Executor" });`;
+		const sent = () => web.calls.map(({ name }) => name).filter((name) => name !== "call");
+		const before: RequestId[] = [];
+		const next = async (given: (input: Record<string, JsonValue>) => JsonValue) => {
+			const request = await asked(...before);
+			before.push(request);
+			return answer(request, given);
+		};
+		const no = async () => {
+			const request = await asked(...before);
+			before.push(request);
+			return as(owner, async (ctx) => {
+				const held = await ctx.get(Request, { request });
+				await held.decline!({}, ctx);
+			});
+		};
+		const inChat = (input: Record<string, JsonValue>) => ({ ...yes(input), kept: { how: "chat", title: "Mail" } });
+
+		const names = ["mail_list", "mail_get", "mail_send", "notes_list", "execute", "mail_get"];
+		const session = await chat(owner, true, ...names.map(run));
+		await says(owner, session);
+		const first = await asked();
+		await assert.rejects(
+			answer(first, (input) => ({ ...yes(input), kept: { how: "chat", title: "Notes" } })),
+			"a yes to other words than the card's",
+		);
+		const shown = await next(inChat);
+		const { workspace, ...lasting } = shown.lasting as Record<string, string>;
+		assert.deepEqual(lasting, { account: await accountOf(service), title: "Mail", thing });
+		// Where it is reached from the chat: the card reads and sets the rules there.
+		const there = { workspace: workspace as WorkspaceId, thing };
+		await as(owner, async (ctx) => {
+			const held = withTicks(await ctx.get(ConnectionsKind.contract, there), "edit");
+			assert.ok(held);
+		});
+		await told(session);
+		await says(owner, session);
+		await told(session, owner, 2);
+		assert.deepEqual(sent(), ["mail_list", "mail_get"], "the app's other reading goes without a question");
+		assert.equal((await activity((lines) => lines[0]?.outcome === "done"))[0]!.by, "chat");
+		// Sending, another app's reading and Executor's general tools still ask.
+		for (const [at, lasts] of [
+			[3, undefined],
+			[4, "Notes"],
+			[5, undefined],
+		] as const) {
+			await says(owner, session);
+			const input = await next(yes);
+			assert.equal((input.lasting as { title: string } | undefined)?.title, lasts);
+			await told(session, owner, at);
+		}
+		// Another chat asks as well.
+		const other = await chat(owner, true, run("mail_get"));
+		await says(owner, other);
+		await no();
+		await told(other);
+		// Set back to Ask: it no longer goes by itself.
+		await setRule(service, ["mail_get"], "ask");
+		await says(owner, session);
+		await no();
+		await told(session, owner, 6);
+		assert.deepEqual(sent(), ["mail_list", "mail_get", "mail_send", "notes_list", "execute"]);
+	});
+
+	it("takes a no as a no, also when the reading was allowed for good meanwhile", async () => {
+		const { service } = await add(OPEN, FOUND);
+		await statusIs(service, "connected");
+		const session = await reading(`return await tools.mcp__open_${service.slice(-4)}__find({ account: "Open" });`);
+		const request = await asked();
+		await setRule(service, ["find"], "allow");
+		await as(owner, async (ctx) => (await ctx.get(Request, { request })).decline!({}, ctx));
+		await told(session);
+		assert.deepEqual(web.calls, []);
 	});
 
 	it("says that it couldn't read the apps when Executor's own app needs a new sign-in", async () => {

@@ -183,7 +183,7 @@ describe("gSales, on a real server", () => {
 		await as(owner, async (ctx) => {
 			const { rows } = await (await ctx.get(RequestInbox, {})).actionablePage({ limit: 10 }, ctx);
 			const input = rows.find((row) => row.request === request)!.input as Record<string, JsonValue>;
-			const { host, title: _title, ...yes } = input;
+			const { host, lasting: _lasting, title: _title, ...yes } = input;
 			const card = yes.card as unknown as Card;
 			assert.deepEqual([host, card.heading.de], ["gsales.example.com", "Angebote in gSales suchen"]);
 			await (await ctx.get(Request, { request })).answer!({ answer: { yes } }, ctx);

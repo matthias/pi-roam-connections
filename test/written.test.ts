@@ -385,7 +385,12 @@ describe("on a real server", () => {
 		assert.doesNotMatch((await told(works, ada)) ?? "", /R-1/);
 		await says(ada, works);
 		await answer(ada, await askedOf(ada), (input) => {
-			const { host: _host, title: _title, ...yes } = input as unknown as Record<string, JsonValue>;
+			const {
+				host: _host,
+				lasting: _lasting,
+				title: _title,
+				...yes
+			} = input as unknown as Record<string, JsonValue>;
 			return { yes };
 		});
 		assert.match((await told(works, ada, 2)) ?? "", /R-1/);

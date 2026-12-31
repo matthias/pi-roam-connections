@@ -128,6 +128,7 @@ Where a rule says **Ask first**, the agent stops and Pi shows what it is about t
 - **Everything that goes out** is listed field by field. Several things, such as five pages, are a list to open one by one, and a long text opens in place.
 - **Show details** has the exact call.
 - **Allow once** lets this one call through. The next one asks again.
+- For what just reads, the menu beside it has **Allow in this chat** and **Always allow**, for that app or service.
 - **Don't allow** stops it, and the agent is told.
 
 For a personal account only you can answer, for a shared one the Editors and Admins of the place. Afterwards the dialog shrinks to one line with the answer, which you can open again. What the agent did there follows in the chat, with links:

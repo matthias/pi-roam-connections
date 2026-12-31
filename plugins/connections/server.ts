@@ -27,6 +27,7 @@ import { Accounts, serveAccounts } from "./server/account.ts";
 import { Alone, serveAlone } from "./server/alone.ts";
 import { type AccountRow, Book, PERSONAL, type PlaceId, serveBook } from "./server/book.ts";
 import { EARLIER, serveEarlier } from "./server/earlier.ts";
+import { Granted, serveGranted } from "./server/granted.ts";
 import { Log, serveLog } from "./server/log.ts";
 import { appOf, clientOf, managing } from "./server/manage.ts";
 import { byHost, type Pack, packFor, servicesOf } from "./server/packs.ts";
@@ -59,16 +60,19 @@ export default defineFacet((host, facet) => {
 	serveWritten(host);
 	serveSecrets(host);
 	serveAlone(host);
+	serveGranted(host);
 	serveEarlier(host);
 	serveAccounts(host);
 	serveSignIns(host);
 	contribute(host, connectionsPlugin.id("forget"), (self) => {
 		const log = self.get(Log, {});
+		const granted = self.get(Granted, {});
 		const book = self.get(Book, {});
 		const loosened = self.get(Loosened, {});
 		const written = self.get(Written, {});
 		self.contribute(SessionRemoved, async (session, ctx) => {
 			await log.forgetSession({ session }, ctx);
+			await granted.forgetSession({ session }, ctx);
 			await written.forgetSession({ session }, ctx);
 		});
 		self.contribute(PersonsRemoved, async (persons, ctx) => {
@@ -118,6 +122,8 @@ export default defineFacet((host, facet) => {
 		const copy = token === "" ? "" : await copySecret({ place: from, token }, place, ctx);
 		try {
 			await dropSecrets(await book.move({ account, owner, place, token: copy }, ctx), ctx);
+			// Whoever answers for it there allows it themselves.
+			await (await ctx.get(Granted, {})).forgetAccount({ account }, ctx);
 		} catch (error) {
 			if (copy !== "") await dropSecrets([{ place, token: copy }], ctx);
 			throw error;
@@ -184,8 +190,8 @@ export default defineFacet((host, facet) => {
 						[self.liveQuery(log.lines.ofThing, { connections: thing }, { first: SHOWN })],
 						([{ rows }]) => [...rows],
 					),
-				call: (call, ctx) =>
-					accounts.call(
+				call: async (call, ctx) => {
+					const round = await accounts.call(
 						{
 							by: {
 								who: caller.kind,
@@ -195,7 +201,11 @@ export default defineFacet((host, facet) => {
 							call,
 						},
 						ctx,
-					),
+					);
+					return round.kind === "ask" && round.lasting
+						? { ...round, lasting: { ...round.lasting, thing, workspace } }
+						: round;
+				},
 				skill: (args, ctx) => accounts.skill(args, ctx),
 				takeBack: async ({ account }, ctx) => {
 					const row = await own(account, ctx);

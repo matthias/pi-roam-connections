@@ -128,7 +128,9 @@ function ActivityLine({
 					? t("toolChanged")
 					: by === "others"
 						? t("notAlone")
-						: t("because", t(RULE_TEXT[rule]));
+						: by === "chat"
+							? t("allowedInChat")
+							: t("because", t(RULE_TEXT[rule]));
 	const today = new Date(at).toDateString() === new Date().toDateString();
 	return (
 		<li data-outcome={outcome}>

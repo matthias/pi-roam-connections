@@ -27,6 +27,7 @@ import {
 	type ServiceTool,
 	sessionIn,
 } from "../contract.ts";
+import { readingWith } from "../lasting.ts";
 import { mailIn } from "../mail.ts";
 import type { Card } from "../pack.ts";
 import { connectionsPlugin } from "../plugin.ts";
@@ -40,6 +41,7 @@ import { changeCard } from "./change-card.ts";
 import { Earlier } from "./earlier.ts";
 import { appsOf, isExecutor, type SeenApp, seenAt } from "./executor.ts";
 import { ServiceError, SignInGone, Unauthorized } from "./failures.ts";
+import { Granted } from "./granted.ts";
 import { Known } from "./known.ts";
 import { Log } from "./log.ts";
 import type { AddedCredential } from "./oauth.ts";
@@ -91,6 +93,7 @@ export function serveAccounts(host: FacetHost): void {
 		const thing = () => secretThing(place, personal.value);
 		const secrets = self.get(Secrets, {});
 		const log = self.get(Log, {});
+		const granted = self.get(Granted, {});
 		const packs = self.registry(Packs);
 		/** The connectors agents wrote: each account has those of its own person or place. */
 		const written = self.liveQuery(self.get(Written, {}).connectors.all, {}, { first: MOST });
@@ -118,6 +121,17 @@ export function serveAccounts(host: FacetHost): void {
 		const tokenOf = (account: AccountId) => rowOf(account)?.token ?? "";
 		const statusOf = (account: AccountId) => statuses.value[account];
 		const set = (account: AccountId, next: Status) => statuses.set({ ...statuses.value, [account]: next });
+		/** The reading a tool belongs to, as the account is now. */
+		const readingAt = (account: AccountId, name: string) => {
+			const row = rowOf(account);
+			const now = statusOf(account);
+			if (!row?.added || !now) return undefined;
+			const { added, service, toolRules } = row;
+			return readingWith(
+				{ added, service, toolRules, tools: now.tools, ...(now.apps ? { apps: now.apps } : {}) },
+				name,
+			);
+		};
 		const titleAt = ({ added, service }: AccountRow) => titleOf(service, added?.title);
 
 		const renew = async (token: string, old: Credential): Promise<Credential> => {
@@ -508,6 +522,20 @@ export function serveAccounts(host: FacetHost): void {
 						toolRules: () => ({ [service]: rowOf(account)?.toolRules ?? {} }),
 						tool: async (_service, name, context) =>
 							(await toolsOf(row, context)).find((tool) => tool.name === name),
+						inChat: async (name, context) =>
+							by.session === ""
+								? undefined
+								: (await granted.read({ session: by.session, account }, context))[name],
+						lasting: (name) => {
+							const reading = by.who === "agent" && by.session !== "" ? readingAt(account, name) : undefined;
+							return reading && { account, title: reading.title, thing: "", workspace: "" };
+						},
+						keep: async (name, context) => {
+							const marks = Object.fromEntries(
+								(readingAt(account, name)?.tools ?? []).map((tool) => [tool.name, tool.mark]),
+							);
+							await granted.allow({ session: by.session, account, marks }, context);
+						},
 						log,
 						settled: async (request) => (await ctx.get(RequestOutcomeOf, { request })).outcome.value,
 						send: (out, signal) => {
@@ -586,6 +614,8 @@ export function serveAccounts(host: FacetHost): void {
 					throw invalid("args", "connections: only a tool that just reads can always be allowed");
 				const toolRules = Object.fromEntries(chosen.map(({ mark, name }) => [name, { rule, mark }]));
 				await book.setRules({ account, toolRules }, ctx);
+				// What somebody allowed in a chat doesn't outlast the choice to be asked again.
+				if (rule !== "allow") await granted.forget({ account, tools }, ctx);
 				return null;
 			},
 			reconnect: async ({ account }) => {

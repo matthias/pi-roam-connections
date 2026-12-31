@@ -15,6 +15,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { About } from "./about.ts";
 import { AccountId, CallId } from "./activity.ts";
+import { Kept, Lasting } from "./lasting.ts";
 import { Mail } from "./mail.ts";
 import { Card } from "./pack.ts";
 import { connectionsPlugin } from "./plugin.ts";
@@ -86,15 +87,16 @@ const CALL = {
 	/** Which mail or file it is about, as the server named it. */
 	about: opt(About),
 };
-const ConsentInput = obj({ ...CALL, ...SHOWN });
+/** `lasting`: what a yes for longer would be about, where there can be one. */
+const ConsentInput = obj({ ...CALL, ...SHOWN, lasting: opt(Lasting) });
 export type ConsentInput = Static<typeof ConsentInput>;
 /** A yes names the whole call: what the server compares with the one that then goes out. */
-const ConsentAnswer = obj({ yes: obj(CALL) });
+const ConsentAnswer = obj({ yes: obj(CALL), kept: opt(Kept) });
 export type ConsentAnswer = Static<typeof ConsentAnswer>;
 
 /** The same people answer it: with a yes to one call, or a decline. */
 export const ConsentRequest = connectionsPlugin.request("consent", {
-	version: 9,
+	version: 10,
 	migrate: OLDER,
 	input: ConsentInput,
 	answer: ConsentAnswer,
@@ -105,11 +107,12 @@ export const ConsentRequest = connectionsPlugin.request("consent", {
 	title: "Connections",
 	describe: ({ account, service, title }) => `Your agent wants to use ${named(titleOf(service, title), account)}`,
 	waiting: "Waiting for an answer",
-	validateAnswer: ({ about, account, arguments: args, card, line, mail, service, tool }, { yes }) => {
+	validateAnswer: ({ about, account, arguments: args, card, lasting, line, mail, service, tool }, { kept, yes }) => {
 		const shown = { ...(mail ? { mail } : {}), ...(card ? { card } : {}), ...(about ? { about } : {}) };
 		const more = { ...(account === undefined ? {} : { account }), ...shown };
 		if (same(yes) !== same({ service, tool, arguments: args, line, ...more }))
 			throw invalid("args", "connections: this answer belongs to another call");
+		if (kept && kept.title !== lasting?.title) throw invalid("args", "connections: this can only be allowed once");
 	},
 });
 

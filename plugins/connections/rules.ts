@@ -51,9 +51,9 @@ export const offWhenShared = (service: string, rules: Rules[string]): Rules[stri
 
 /**
  * What decided: Pi itself, the connection's rule, the caller's own narrower one, that there was no rule, that the tool
- * changed, or that a personal account's owner isn't alone in the chat.
+ * changed, that a personal account's owner isn't alone in the chat, or what a person allowed for this chat.
  */
-export const DecidedBy = oneOf("pi", "connection", "caller", "none", "changed", "others");
+export const DecidedBy = oneOf("pi", "connection", "caller", "none", "changed", "others", "chat");
 export type DecidedBy = Static<typeof DecidedBy>;
 export interface Decision {
 	readonly rule: Rule;
@@ -102,9 +102,16 @@ export interface ToolNow {
 /**
  * An added service's tool: a person is asked before each call, unless they chose otherwise for this very tool. One that
  * sends, or changes something through a connector an agent wrote, is off until they switch it on. Allow counts only
- * while the server says the tool just reads, and only until anything about the tool changes.
+ * while the server says the tool just reads, and only until anything about the tool changes. `inChat`: the mark of the
+ * tool a person allowed for the rest of the chat, which is worth no more than that.
  */
-export function decideTool(rules: ToolRules, service: string, tool: ToolNow, caller?: Rules[string]): Decision {
+export function decideTool(
+	rules: ToolRules,
+	service: string,
+	tool: ToolNow,
+	caller?: Rules[string],
+	inChat?: string,
+): Decision {
 	if (tool.group === "delete") return { rule: "never", by: "pi" };
 	const all = Object.hasOwn(rules, service) ? rules[service] : undefined;
 	const own = all && Object.hasOwn(all, tool.name) ? all[tool.name] : undefined;
@@ -120,5 +127,6 @@ export function decideTool(rules: ToolRules, service: string, tool: ToolNow, cal
 		rule === "allow" && !(tool.reads && tool.mark !== "" && own?.mark === tool.mark)
 			? { rule: "ask", by: "changed" }
 			: { rule, by: "connection" };
-	return narrowed(decision, "tool", caller);
+	const lasts = decision.rule === "ask" && tool.reads && tool.mark !== "" && inChat === tool.mark;
+	return narrowed(lasts ? { rule: "allow", by: "chat" } : decision, "tool", caller);
 }

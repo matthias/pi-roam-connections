@@ -228,3 +228,47 @@ it("writes amounts, days and states in a table the way a person reads them", asy
 		["ang-1", "Nov 3, 2026", "Open", "18,450.50"],
 	);
 });
+
+it("offers an app's reading for the chat beside the one yes, in German on a phone too", async () => {
+	const lasting = { account: "a1", title: "Gmail", thing: "", workspace: "" };
+	const page = await componentPage({ as: "editor", language: "de" });
+	const given: { yes: unknown; kept?: unknown }[] = [];
+	const card = (line: string, title: string, session: string) => {
+		const input = { service: "added-1", title: "Executor", tool: "read", arguments: {}, line, account: "Executor" };
+		const props = {
+			input: { ...input, lasting: { ...lasting, title } },
+			session,
+			canAnswer: true,
+			pending: false,
+			failed: false,
+			status: "open",
+			answer: async (value: { yes: { line: string }; kept?: unknown }) =>
+				void given.push({ yes: value.yes.line, ...(value.kept ? { kept: value.kept } : {}) }),
+			decline: async () => {},
+		} as unknown as Parameters<typeof ConsentForm>[0];
+		return (
+			<section aria-label={line} style={{ inlineSize: 300 }}>
+				<ConsentForm {...props} />
+			</section>
+		);
+	};
+	page.render(
+		<>
+			{card("own", "Gmail", "s1")}
+			{card("same", "Gmail", "s1")}
+			{card("app", "Notes", "s1")}
+			{card("chat", "Gmail", "s2")}
+		</>,
+	);
+	const { screen, user } = page;
+	const own = await screen.findByRole("region", { name: "own" });
+	for (const button of within(own).getAllByRole("button"))
+		assert.ok(button.getBoundingClientRect().right <= own.getBoundingClientRect().right, button.textContent);
+	await user.click(within(own).getByRole("button", { name: "Länger erlauben" }));
+	const item = await screen.findByRole("menuitem", { name: /In diesem Chat erlauben/ });
+	assert.match(item.textContent, /Lesen in Gmail, bis der Chat endet/);
+	assert.equal(screen.queryByRole("menuitem", { name: /Immer/ }), null, "only for who may set the rule");
+	await user.click(item);
+	await waitFor(() => assert.equal(given.length, 2));
+	assert.deepEqual(given, [{ yes: "own", kept: { how: "chat", title: "Gmail" } }, { yes: "same" }]);
+});

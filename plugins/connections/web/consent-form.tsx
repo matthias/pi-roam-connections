@@ -2,6 +2,7 @@
 import { Button, Collapsible, Stack, Text } from "@earendil-works/elanor-react";
 import { ErrorLine, ExpandMoreIcon, type RequestFormProps, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { namedIn } from "../about.ts";
+import type { Kept } from "../lasting.ts";
 import type { Mail } from "../mail.ts";
 import { messages } from "../messages.ts";
 import { ownCard, toolWords } from "../own-cards.ts";
@@ -11,6 +12,7 @@ import { builtIn, kindOf, titleOf } from "../services.ts";
 import { Drawn, useWords } from "./drawn.tsx";
 import { Exact, Fields, nameOf, thingsIn } from "./given.tsx";
 import { Logo } from "./logos.tsx";
+import { Longer, useLonger } from "./longer.tsx";
 import styles from "./styles.module.css";
 
 const isLong = (text: string) => text.length > 600 || text.split("\n").length > 12;
@@ -32,11 +34,13 @@ export function ConsentDescription({ input }: Pick<Props, "input">) {
 	return what.toLowerCase().includes(title.toLowerCase()) ? what : `${title}: ${what}`;
 }
 
-export function ConsentForm({ answer, canAnswer, decline, failed, input, pending, status }: Props) {
+const CHOSEN = { chat: "allowInChat", always: "allowAlways" } as const;
+
+export function ConsentForm({ answer, canAnswer, decline, failed, input, mine, pending, session, status }: Props) {
 	const { t } = useMessages(messages);
-	const { about, account, arguments: given, card, line, mail, service, tool } = input;
-	const yes = mail ? "send" : "allowOnce";
-	const send = () =>
+	const { about, account, arguments: given, card, lasting, line, mail, service, tool } = input;
+	const yes = mail ? "send" : mine?.kept ? CHOSEN[mine.kept.how] : "allowOnce";
+	const send = (kept?: Kept) =>
 		void answer({
 			yes: {
 				service,
@@ -48,17 +52,29 @@ export function ConsentForm({ answer, canAnswer, decline, failed, input, pending
 				...(card ? { card } : {}),
 				...(about ? { about } : {}),
 			},
+			...(kept ? { kept } : {}),
 		});
+	const longer = useLonger({ line, lasting, session }, canAnswer && !pending && !failed, send);
 	// Over: one line, and all of it again on a press. A mail stays as it was.
-	if (status !== undefined && status !== "open" && !canAnswer && !mail) return <Over input={input} status={status} />;
+	if (status !== undefined && status !== "open" && !canAnswer && !mail)
+		return <Over input={input} status={status} yes={yes} />;
+	const allow = (
+		<Button hierarchy="primary" onClick={() => send()} pending={pending}>
+			{t(yes)}
+		</Button>
+	);
 	const buttons = canAnswer ? (
 		<>
 			<Button disabled={pending} hierarchy="secondary" onClick={() => void decline()}>
 				{t(mail ? "dontSend" : "deny")}
 			</Button>
-			<Button hierarchy="primary" onClick={send} pending={pending}>
-				{t(yes)}
-			</Button>
+			{lasting && !mail ? (
+				<Longer lasting={lasting} onYes={longer} pending={pending} tool={tool}>
+					{allow}
+				</Longer>
+			) : (
+				allow
+			)}
 		</>
 	) : null;
 	return (
@@ -157,7 +173,15 @@ function Subject({ input: { about, arguments: given, service } }: { readonly inp
 	);
 }
 
-function Over({ input, status }: { readonly input: ConsentInput; readonly status: Props["status"] }) {
+function Over({
+	input,
+	status,
+	yes,
+}: {
+	readonly input: ConsentInput;
+	readonly status: Props["status"];
+	readonly yes: "send" | "allowOnce" | "allowInChat" | "allowAlways";
+}) {
 	const { t } = useMessages(messages);
 	const words = useWords();
 	const { arguments: given, card, service, tool } = input;
@@ -173,9 +197,7 @@ function Over({ input, status }: { readonly input: ConsentInput; readonly status
 				</span>
 				<span className={styles.overWords}>
 					{things.length > 1 && about ? t("andMore", about, things.length - 1) : about || t("details")}
-					{status === "resolved" ? (
-						<span className={styles.quiet}>{` · ${t("answered", t("allowOnce"))}`}</span>
-					) : null}
+					{status === "resolved" ? <span className={styles.quiet}>{` · ${t("answered", t(yes))}`}</span> : null}
 				</span>
 				<ExpandMoreIcon />
 			</Collapsible.Trigger>

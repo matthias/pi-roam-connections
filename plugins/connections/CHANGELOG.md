@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### New
+
+- The card that asks before an agent reads has a menu beside **Allow once**. **Allow in this chat** lets the agent read in that app until the chat ends, without a card each time. **Always allow** sets the rule for it, which you change under **Connections**. Both cover only what the service says just reads: sending, changing and general tools keep asking. Other open cards for the same app are answered with it.
+
 ## [0.1.7] - 2026-12-30
 
 ### Fixed
