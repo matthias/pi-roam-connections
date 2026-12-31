@@ -640,6 +640,8 @@ describe("added, on a real server", () => {
 			own("mail_send", "Mail (mail)", false),
 			own("notes_list", "Notes (notes)", true),
 			tool("execute", { annotations: { readOnlyHint: true } }),
+			tool("search", { annotations: { readOnlyHint: true } }),
+			tool("describe", { annotations: { readOnlyHint: true } }),
 		];
 		const added = await look("https://mcp.executor.sh/mcp");
 		assert.equal(await signIn(added, "page"), undefined);
@@ -664,7 +666,17 @@ describe("added, on a real server", () => {
 		};
 		const inChat = (input: Record<string, JsonValue>) => ({ ...yes(input), kept: { how: "chat", title: "Mail" } });
 
-		const names = ["mail_list", "mail_get", "mail_send", "notes_list", "execute", "mail_get"];
+		const names = [
+			"mail_list",
+			"mail_get",
+			"mail_send",
+			"notes_list",
+			"execute",
+			"mail_get",
+			"search",
+			"describe",
+			"execute",
+		];
 		const session = await chat(owner, true, ...names.map(run));
 		await says(owner, session);
 		const first = await asked();
@@ -686,7 +698,7 @@ describe("added, on a real server", () => {
 		await told(session, owner, 2);
 		assert.deepEqual(sent(), ["mail_list", "mail_get"], "the app's other reading goes without a question");
 		assert.equal((await activity((lines) => lines[0]?.outcome === "done"))[0]!.by, "chat");
-		// Sending, another app's reading and Executor's general tools still ask.
+		// Sending, another app's reading and the general tools that reach into apps still ask.
 		for (const [at, lasts] of [
 			[3, undefined],
 			[4, "Notes"],
@@ -708,6 +720,17 @@ describe("added, on a real server", () => {
 		await no();
 		await told(session, owner, 6);
 		assert.deepEqual(sent(), ["mail_list", "mail_get", "mail_send", "notes_list", "execute"]);
+		// Looking up what the apps can do is one yes of its own, and lets nothing into them.
+		await says(owner, session);
+		const looked = await next((input) => ({ ...yes(input), kept: { how: "chat", title: "Executor" } }));
+		assert.equal((looked.lasting as { title: string }).title, "Executor");
+		await told(session, owner, 7);
+		await says(owner, session);
+		await told(session, owner, 8);
+		assert.deepEqual(sent().slice(5), ["search", "describe"]);
+		await says(owner, session);
+		assert.equal((await next(yes)).lasting, undefined);
+		await told(session, owner, 9);
 	});
 
 	it("takes a no as a no, also when the reading was allowed for good meanwhile", async () => {

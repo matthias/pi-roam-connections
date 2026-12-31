@@ -20,21 +20,26 @@ export type Lasting = Static<typeof Lasting>;
 export const Kept = obj({ how: oneOf("chat", "always"), title: str() });
 export type Kept = Static<typeof Kept>;
 
-/** The reading a tool belongs to: its app's at a service such as Executor, else its service's. */
+/**
+ * The reading a tool belongs to: its app's at a service such as Executor, else its service's. `general`: looking up what
+ * the apps there can do. The pack takes `reads` from the general tools that reach into them.
+ */
 export function readingWith(
 	{ added, apps, service, toolRules, tools }: Pick<Connection, "added" | "apps" | "service" | "toolRules" | "tools">,
 	name: string,
-): { readonly title: string; readonly tools: readonly ServiceTool[] } | undefined {
+): { readonly general: boolean; readonly title: string; readonly tools: readonly ServiceTool[] } | undefined {
 	if (builtIn(service) || !added) return undefined;
 	const app = apps?.all.find((one) => one.tools.includes(name));
-	// The service's general tools reach into every app.
-	if (apps && !app) return undefined;
+	const general = apps !== undefined && !app;
+	const inside = ({ name }: ServiceTool) =>
+		app ? app.tools.includes(name) : !apps?.all.some((one) => one.tools.includes(name));
 	const reading = tools.filter(
 		(tool) =>
 			tool.reads &&
 			tool.mark !== "" &&
-			(!app || app.tools.includes(tool.name)) &&
+			inside(tool) &&
 			decideTool({ [service]: toolRules }, service, tool).rule !== "never",
 	);
-	return reading.some((tool) => tool.name === name) ? { title: app?.title ?? added.title, tools: reading } : undefined;
+	if (!reading.some((tool) => tool.name === name)) return undefined;
+	return { general, title: app?.title ?? added.title, tools: reading };
 }

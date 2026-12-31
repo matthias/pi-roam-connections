@@ -10,8 +10,9 @@ Executor holds the person's apps and their accounts, and passes calls on to them
 ## Which tool to take
 
 1. An app's own tool first. They are called `<app>_<tool>`, such as `linear_issues_list`. Each has its own rule in Pi, so the person sees what really happens and doesn't have to answer for reading they allowed.
-2. If it isn't in the list: `search` with a few words, `describe` with the exact path it found, then `call` with that path and the input it asks for.
-3. `execute` only when one answer has to feed the next, or when many answers have to be put together. Otherwise the other two are easier to check.
+2. If the app has no tool in your list at all, it isn't there or its account is signed out: `mcp__pi_connections__connect_app` with its name, straight away. Don't look for it with `search` first.
+3. If the app has tools, but not the one you need: `search` with a few words, `describe` with the exact path it found, then `call` with that path and the input it asks for.
+4. `execute` only when one answer has to feed the next, or when many answers have to be put together. Otherwise the other two are easier to check.
 
 If `call` and `execute` are the only ways to the apps, tell the person once: every use asks, because Pi can't see the single actions. Signing in again under Connections and choosing **All tools** on Executor's page changes that.
 

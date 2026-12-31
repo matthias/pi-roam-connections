@@ -26,6 +26,8 @@ it("answers the other open cards for the same reading, for one chat or for good"
 		own("gmail_readThread", "Gmail (gmail)", true),
 		own("gmail_sendMessage", "Gmail (gmail)", false),
 		own("notes_list", "Notes (notes)", true),
+		tool("search", { annotations: { readOnlyHint: true } }),
+		tool("call", { annotations: { readOnlyHint: true } }),
 	];
 	const page = await openPage(
 		{
@@ -117,15 +119,35 @@ it("answers the other open cards for the same reading, for one chat or for good"
 		await told(second);
 		assert.equal(sent().length, 4);
 		await shot("always");
-		const rules = await as(async (ctx) => {
-			const { connections } = await ctx.get(Mine, {});
-			const [one] = await until(connections, (all) => all.length > 0, within("the account", ctx));
-			return Object.entries(one!.toolRules).map(([name, { rule }]) => [name, rule]);
-		});
-		assert.deepEqual(rules.sort(), [
+		const rules = () =>
+			as(async (ctx) => {
+				const { connections } = await ctx.get(Mine, {});
+				const [one] = await until(connections, (all) => all.length > 0, within("the account", ctx));
+				return Object.entries(one!.toolRules)
+					.map(([name, { rule }]) => [name, rule])
+					.sort();
+			});
+		const reading = [
 			["gmail_listThreads", "allow"],
 			["gmail_readThread", "allow"],
-		]);
+		];
+		assert.deepEqual(await rules(), reading);
+
+		// Looking up tools at Executor has an answer of its own, and says that it is only that.
+		const third = await chat(owner, false, run(["search", { query: "issues" }], ["call", {}], ["notes_list", {}]));
+		await says(owner, third);
+		await page.open(`/w/${place}/${third}`);
+		await browser.wait(`${shown("Allow once")}.length === 3`);
+		assert.equal(await count("Allow for longer"), 2, "using an app through a general tool has no longer answer");
+		await press("Allow for longer");
+		await browser.wait(`${shown("Always allow")}.length > 0`);
+		await wait(300);
+		await shot("menu-tools");
+		const words = String(await browser.evaluate(`${shown("Always allow")}[0].textContent`));
+		assert.match(words, /Looking up tools, change it/);
+		await press("Always allow");
+		await browser.wait(`${shown("Allow once")}.length === 2`);
+		assert.deepEqual(await rules(), [...reading, ["search", "allow"]]);
 	} finally {
 		await page.close(context);
 		web.uninstall();

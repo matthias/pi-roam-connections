@@ -9,6 +9,8 @@
 - You sign in to an app at Executor from Pi, for the first time or again: its page opens in a tab, and Pi notices when you are done.
 - An app at Executor can be a thing in a project: with **Put in a project** or **+ New**. It shows whether your account works, what agents may do, and a field to start a chat about it, and opens the app's own page if it has one. `@` and its name in a message means the app. Others there use accounts of their own or shared ones.
 - In the chat, agents show your apps at Executor on a card. When one is missing or signed out, a card waits for you to add it or sign in, and the agent goes on by itself.
+- **Allow in this chat** and **Always allow** are also there when an agent looks up tools at **Executor**. Using them asks as before.
+- When an app is missing at **Executor**, agents offer to add it right away and don't search for it first.
 
 ## [0.1.8] - 2026-12-31
 

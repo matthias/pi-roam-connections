@@ -115,7 +115,10 @@ export function Longer({
 						<Menu.Positioner align="end">
 							<Menu.Popup className={styles.longer}>
 								<Menu.Item onClick={() => onYes({ how: "chat", title })}>
-									{item(t("allowInChat"), t("allowInChatLine", title))}
+									{item(
+										t("allowInChat"),
+										reading?.general ? t("allowInChatTools") : t("allowInChatLine", title),
+									)}
 								</Menu.Item>
 								{always ? (
 									<Menu.Item
@@ -127,7 +130,10 @@ export function Longer({
 											})
 										}
 									>
-										{item(t("allowAlways"), t("allowAlwaysLine", title))}
+										{item(
+											t("allowAlways"),
+											reading?.general ? t("allowAlwaysTools") : t("allowAlwaysLine", title),
+										)}
 									</Menu.Item>
 								) : null}
 							</Menu.Popup>
