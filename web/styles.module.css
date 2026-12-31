@@ -529,6 +529,22 @@ img[data-logo] {
 	justify-content: flex-end;
 	gap: 8px;
 }
+/* One button with a second, small one that opens the longer answers. */
+.split {
+	display: inline-flex;
+	gap: 1px;
+}
+.split > :first-child {
+	border-start-end-radius: 0;
+	border-end-end-radius: 0;
+}
+.split > :last-child {
+	border-start-start-radius: 0;
+	border-end-start-radius: 0;
+}
+.longer {
+	max-inline-size: min(340px, calc(100vw - 24px));
+}
 .answers {
 	display: grid;
 	gap: 12px;

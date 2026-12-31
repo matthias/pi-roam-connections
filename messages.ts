@@ -399,6 +399,11 @@ export const messages = connectionsPlugin.messages({
 		questionTitle: "Connections",
 		questionFrom: (name: string) => `${name} asks before your agent goes on`,
 		allowOnce: "Allow once",
+		allowLonger: "Allow for longer",
+		allowInChat: "Allow in this chat",
+		allowInChatLine: (name: string) => `Reading in ${name}, until the chat ends`,
+		allowAlways: "Always allow",
+		allowAlwaysLine: (name: string) => `Reading in ${name}, change it in Connections`,
 		answered: (answer: string) => `Answer: ${answer}`,
 		showAll: "Show all",
 		showLess: "Show less",
@@ -512,6 +517,7 @@ export const messages = connectionsPlugin.messages({
 		outUnclearChange: "unclear, look there",
 		outChanged: "changed, not sent",
 		notAlone: "Someone else was in the chat",
+		allowedInChat: "Allowed in this chat",
 		unclaimedLine:
 			"Off. Pi doesn't know who connected this account. Whoever it was signs in with it again and gets it back, with its rules.",
 
@@ -979,6 +985,11 @@ export const messages = connectionsPlugin.messages({
 		questionTitle: "Verbindungen",
 		questionFrom: (name: string) => `${name} fragt, bevor dein Agent weitermacht`,
 		allowOnce: "Einmal erlauben",
+		allowLonger: "Länger erlauben",
+		allowInChat: "In diesem Chat erlauben",
+		allowInChatLine: (name: string) => `Lesen in ${name}, bis der Chat endet`,
+		allowAlways: "Immer erlauben",
+		allowAlwaysLine: (name: string) => `Lesen in ${name}, änderbar in Verbindungen`,
 		answered: (answer: string) => `Antwort: ${answer}`,
 		showAll: "Alles zeigen",
 		showLess: "Weniger zeigen",
@@ -1092,6 +1103,7 @@ export const messages = connectionsPlugin.messages({
 		outUnclearChange: "unklar, sieh dort nach",
 		outChanged: "geändert, nicht gesendet",
 		notAlone: "Jemand anderes war im Chat",
+		allowedInChat: "In diesem Chat erlaubt",
 		unclaimedLine:
 			"Aus. Pi weiß nicht, wer dieses Konto verbunden hat. Wer es war, meldet sich damit neu an und bekommt es samt Regeln zurück.",
 

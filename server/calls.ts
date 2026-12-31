@@ -14,6 +14,7 @@ import type { About } from "../about.ts";
 import type { AccountId, CallId, Line, Outcome } from "../activity.ts";
 import type { CallArgs, Caller, CallRound, ConnectionsId, ServiceRound } from "../contract.ts";
 import { isRecord } from "../json.ts";
+import type { Kept, Lasting } from "../lasting.ts";
 import type { Mail } from "../mail.ts";
 import type { Card } from "../pack.ts";
 import { same } from "../requests.ts";
@@ -44,6 +45,11 @@ export interface Way {
 	/** The rules for added services' tools, and such a tool as its service lists it now. */
 	toolRules(): ToolRules;
 	tool(service: ServiceId, name: string, context: Context): Promise<ToolNow | undefined>;
+	/** The mark of such a tool that a person allowed for the rest of the caller's chat. */
+	inChat(name: string, context: Context): Promise<string | undefined>;
+	/** What a yes for longer would be about, and keeping one for the chat. */
+	lasting(name: string): Lasting | undefined;
+	keep(name: string, context: Context): Promise<unknown>;
 	readonly log: {
 		read(args: { line: CallId }, context: Context): Promise<OpenLine | null>;
 		begin(row: OpenLine, context: Context): Promise<unknown>;
@@ -108,9 +114,8 @@ const isYes = (
 		...(mail ? { mail } : {}),
 		...(about ? { about } : {}),
 	};
-	return [{ yes: whole }, ...(card ? [{ yes: { ...whole, card } }] : [])].some(
-		(yes) => same(settled.result) === same(yes),
-	);
+	const given = isRecord(settled.result) ? settled.result.yes : undefined;
+	return [whole, ...(card ? [{ ...whole, card }] : [])].some((yes) => same(given) === same(yes));
 };
 
 /** What the answered question said the call is about: the fingerprint tells whether it came from here. */
@@ -118,6 +123,10 @@ const toldIn = (settled: Settled): About | undefined => {
 	const yes = settled.kind === "resolved" && isRecord(settled.result) ? settled.result.yes : undefined;
 	return isRecord(yes) ? (yes.about as About | undefined) : undefined;
 };
+
+/** Whether the person said yes for longer than this once. */
+const keptIn = (settled: Settled): Kept | undefined =>
+	settled.kind === "resolved" && isRecord(settled.result) ? (settled.result.kept as Kept | undefined) : undefined;
 
 const OTHERS: Decision = { rule: "never", by: "others" };
 
@@ -172,13 +181,19 @@ export async function callThrough(way: Way, by: Caller, call: CallArgs, context:
 	)
 		return { kind: "unclear" };
 
-	const ruled = (): Decision =>
+	const ruled = async (): Promise<Decision> =>
 		added
-			? decideTool(way.toolRules(), call.service, added, by.limits)
+			? decideTool(
+					way.toolRules(),
+					call.service,
+					added,
+					by.limits,
+					added.reads ? await way.inChat(call.tool, context) : undefined,
+				)
 			: kind
 				? decide(way.rules(), call.service, kind, by.limits)
 				: { rule: "never", by: "pi" };
-	let decision: Decision = mine ? ruled() : OTHERS;
+	let decision: Decision = mine ? await ruled() : OTHERS;
 	let mail: Mail | undefined;
 	let about: About | undefined;
 	/** Writes how far the call is. A line that isn't where it should be stops the call. */
@@ -264,7 +279,14 @@ export async function callThrough(way: Way, by: Caller, call: CallArgs, context:
 	const names = kind === "read" || kind === "draft";
 	const named = names ? way.about(call) : undefined;
 	if (!known || known.call === stamped(print, line, named)) about = named;
-	const shown = { ...(mail ? { mail } : {}), ...(card ? { card } : {}), ...(about ? { about } : {}) };
+	const lasting = added ? way.lasting(call.tool) : undefined;
+	const shown = {
+		...(mail ? { mail } : {}),
+		...(card ? { card } : {}),
+		...(about ? { about } : {}),
+		...(lasting ? { lasting } : {}),
+	};
+	let keeps = false;
 	if (decision.rule === "ask" && !approved) {
 		if (!call.approval) {
 			if (known?.outcome !== "asked") await mark("asked");
@@ -280,6 +302,15 @@ export async function callThrough(way: Way, by: Caller, call: CallArgs, context:
 			return { kind: "refused", why };
 		}
 		approved = true;
+		const kept = keptIn(settled);
+		keeps = kept?.how === "chat" && kept.title === lasting?.title;
+	} else if (known && call.approval && !approved) {
+		// Allowed for longer while this question was out: a no to it still counts.
+		const settled = await way.settled(call.approval, context);
+		if (settled.kind === "declined") {
+			await mark("declined");
+			return { kind: "refused", why: "declined" };
+		}
 	}
 	// Someone may have come in while this was read, or while the person was asked.
 	if (!(await way.may(context))) {
@@ -287,6 +318,7 @@ export async function callThrough(way: Way, by: Caller, call: CallArgs, context:
 		return alone();
 	}
 
+	if (keeps) await way.keep(call.tool, context);
 	await mark("running", approved);
 	const { answers, arguments: args, service, tool } = call;
 	const end = (to: Outcome) =>
@@ -301,7 +333,7 @@ export async function callThrough(way: Way, by: Caller, call: CallArgs, context:
 		return { kind: "refused", why: "others" };
 	}
 	// The last look before it goes out: someone may have set it to Never while a draft was read for the card.
-	const latest = ruled();
+	const latest = await ruled();
 	if (latest.rule === "never") {
 		way.drop(line);
 		await log.move({ line, from: "running", to: "refused", ...latest }, context);

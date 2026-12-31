@@ -90,7 +90,7 @@ Any other service with a public MCP server can be added by search or by its addr
 
 - **Only me**: agents use the account only in chats that are yours alone, and only you answer their questions.
 - **Share with the team**: agents use it in every chat of the place you share it with. Editors and Admins there answer.
-- Where a rule says **Ask first**, Pi shows what will go out, field by field, and waits. **Allow once** counts for that one call.
+- Where a rule says **Ask first**, Pi shows what will go out, field by field, and waits. **Allow once** counts for that one call. For what just reads, the menu beside it has **Allow in this chat** and **Always allow**, for that app or service.
 - Sending mail and writing in Chat are off until a person switches them on. Then a person sees every message whole before it goes out.
 - Changes in Calendar, Docs, Sheets, Slides and Tasks always ask first.
 

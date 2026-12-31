@@ -26,6 +26,7 @@ import type { AccountId, CallId } from "../activity.ts";
 import { hostOf } from "../added.ts";
 import type { CallArgs, CallRound, Connection, ServiceTool } from "../contract.ts";
 import { PrivateNote, ResultNote, UnclearNote, WithheldNote } from "../entries.ts";
+import type { Lasting } from "../lasting.ts";
 import { MAIL_MAX, type Mail, SEND_TOOL } from "../mail.ts";
 import type { Card, View } from "../pack.ts";
 import { readQuestion } from "../question.ts";
@@ -82,6 +83,8 @@ type Waiting = {
 	readonly card?: Card;
 	/** Which mail or file it is about, as far as Pi knows. */
 	readonly about?: About;
+	/** What they may allow for longer. */
+	readonly lasting?: Lasting;
 	/** The account the person was asked about. */
 	readonly account: AccountId;
 	/** The request the last answer came from. */
@@ -377,6 +380,7 @@ function serviceTool(
 						...(round.mail ? { mail: round.mail } : {}),
 						...(round.card ? { card: round.card } : {}),
 						...(round.about ? { about: round.about } : {}),
+						...(round.lasting ? { lasting: round.lasting } : {}),
 						rounds,
 						asked,
 						open: [],
@@ -429,6 +433,7 @@ function serviceTool(
 										...(fresh.mail ? { mail: fresh.mail } : {}),
 										...(fresh.card ? { card: fresh.card } : {}),
 										...(fresh.about ? { about: fresh.about } : {}),
+										...(fresh.lasting ? { lasting: fresh.lasting } : {}),
 									},
 									why: "",
 									...to,
