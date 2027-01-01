@@ -146,8 +146,10 @@ function Asking({ answer, decline, input, pending }: Props) {
 	const at = accounts?.find(({ one }) => one.account === input.account);
 	const manage = useManage(at);
 	const [added, setAdded] = useState("");
+	const apps = at?.one.apps?.all ?? [];
 	const wanted = input.app ?? added;
-	const app = at?.one.apps?.all.find(({ id }) => id === wanted);
+	// One of that name that came since is the one: an app the agent just wrote, for instance.
+	const app = apps.find(({ id }) => id === wanted) ?? (wanted === "" ? findApp(input.name, apps) : undefined);
 	const ready = app !== undefined && isReady(app);
 	/** Whether it wasn't there when the card came: then what the person did here is the answer. */
 	const missed = useRef(false);

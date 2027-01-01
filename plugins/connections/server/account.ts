@@ -106,6 +106,8 @@ export const Accounts = connectionsPlugin.local("link", {
 	},
 });
 
+/** How long an agent waits for Pi to see what it just changed at Executor. */
+const LOOK_MS = 20_000;
 const packed = (pack: Pack | undefined): Pick<Connection, "pack"> => (pack ? { pack: infoOf(pack) } : {});
 
 /** The most accounts one place, or all people together, are read with. */
@@ -460,9 +462,13 @@ export function serveAccounts(host: FacetHost): void {
 					{ mark, listed, extra: ownOf(one), rest: packOf(row)?.rest },
 					signal,
 				);
-				// An app came, went or needs other accounts now.
+				// An app came, went or needs other accounts now. The agent hears of it once Pi knows the app too: it asks for
+				// that app's account next. What was done stays done, so a slow look doesn't hold the answer back for long.
 				if (isExecutor(one) && isFlowTool(call.tool) && /_(?:save|delete)$/.test(call.tool))
-					void refreshApps(account).catch(() => {});
+					await Promise.race([
+						refreshApps(account).catch(() => {}),
+						new Promise((resolve) => setTimeout(resolve, LOOK_MS).unref()),
+					]);
 				return done;
 			} catch (error) {
 				if (error instanceof ToolChanged)

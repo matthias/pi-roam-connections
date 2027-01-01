@@ -159,6 +159,26 @@ describe("workflows at Executor", () => {
 		assert.match(loaded.told, /weekdays/);
 	});
 
+	it("asks for the account of an app it just wrote, and doesn't look for that app in the catalog", async () => {
+		const files = one(`${CODE} defineProvider`);
+		const code = `${call("save", { name: "Digest", does: "x", files }).replace("return ", "")}
+return await tools.mcp__pi_connections__connect_app({ app: "Digest" });`;
+		const session = await chat(owner, false, code);
+		await says(owner, session);
+		const first = await asked();
+		web.slow = 100;
+		const inputOf = (request: string) =>
+			as(async (ctx) => {
+				const { rows } = await (await ctx.get(RequestInbox, {})).actionablePage({ limit: 10 }, ctx);
+				return rows.find((row) => row.request === request)!.input as unknown as ConsentInput & { app?: string };
+			});
+		const { host: _host, lasting: _lasting, title: _title, ...yes } = await inputOf(first);
+		await as(async (ctx) =>
+			(await ctx.get(Request, { request: first as never })).answer!({ answer: { yes } as never }, ctx),
+		);
+		assert.equal((await inputOf(await asked(first))).app, "digest");
+	});
+
 	it("says what doesn't fit before anything starts, and deletes no app without workflows", async () => {
 		executor.add("Linear", { account: { id: "a", label: "ada", again: false } });
 		await does(call("save", { name: "Digest", does: "x", files: one(CODE) }));

@@ -14,7 +14,7 @@ import {
 import { FileVaultKind } from "@earendil-works/pi-roam/v1/secrets";
 import { OneThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { owner as machineOwner, openPage, TEST_MODEL_PROVIDER, within } from "@earendil-works/pi-roam/v1/testing";
-import { AppKind } from "../plugins/connections/contract.ts";
+import { AppKind, Mine } from "../plugins/connections/contract.ts";
 import { connectExecutor } from "./connect.ts";
 import { FakeExecutor } from "./fake-executor.ts";
 import { FakeWeb } from "./fake-web.ts";
@@ -102,7 +102,13 @@ it("adds an app, signs in, waits for one in the chat and shows one as a thing", 
 		);
 		await says(owner, session);
 		await page.open(`/at/w/${session}`);
-		await press("Add Notion");
+		await browser.wait(`Boolean(${button("Add Notion")})`);
+		// One that came meanwhile in another way takes the place of the search.
+		executor.add("Notion");
+		await as(async (ctx) => {
+			const { connections, refreshApps } = await ctx.get(Mine, {});
+			await refreshApps({ account: connections.value[0]!.account }, ctx);
+		});
 		await browser.wait(`Boolean(${button("Connect an account for Notion")})`);
 		await shot("ask");
 		await press("Connect an account for Notion");
