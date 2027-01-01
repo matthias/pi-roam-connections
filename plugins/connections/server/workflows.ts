@@ -18,6 +18,8 @@ const MOST_RESULT = 20_000;
 const MOST_SOURCE = 200_000;
 const SOURCE = "index.ts";
 const PACKAGE = "package.json";
+const MOST_FILES = 50;
+const MOST_PATH = 200;
 
 /** What went wrong: an agent reads it as the tool's answer, a person on the page. `next` is for the agent alone. */
 export class NotDone extends Error {
@@ -177,6 +179,12 @@ interface File {
 	readonly path: string;
 	readonly [key: string]: unknown;
 }
+/** Where a file may go: in the app, and not where Executor or Pi puts something of its own. */
+const misplaced = (path: string): boolean =>
+	path.length > MOST_PATH ||
+	!/^[\w-][\w.-]*(\/[\w-][\w.-]*)*$/.test(path) ||
+	path === PACKAGE ||
+	path.split("/").includes("node_modules");
 const filesOf = (value: unknown): File[] => list(value).filter((one): one is File => typeof one.path === "string");
 
 async function sourceOf(ask: AskThere, app: AppThere): Promise<{ readonly revision: string; readonly files: File[] }> {
@@ -189,6 +197,8 @@ async function sourceOf(ask: AskThere, app: AppThere): Promise<{ readonly revisi
 const deploy = (ask: AskThere, app: string, body: object) =>
 	must(ask, "appManagement.deploy", { path: { app }, body }, ACT_MS);
 
+/** Executor looks into an app only once each account it needs is there. It is built by then, so all is well so far. */
+const waitsForAccount = (problem: string): boolean => problem.startsWith("AccountRequired");
 /** An app counts only when Executor can load it: it also takes one that can't, and says nothing. */
 async function loads(ask: AskThere, app: string): Promise<string> {
 	const [flows, times] = await ask([
@@ -203,24 +213,42 @@ interface Save {
 	readonly app?: string;
 	readonly revision?: string;
 	readonly name?: string;
-	readonly code: string;
+	/** What is new or different. All other files of the app stay. */
+	readonly files: readonly File[];
+	readonly removed: readonly string[];
+}
+/** The files as they will be, `written` in place of the ones with the same path. */
+function together(old: readonly File[], { files: written, removed }: Save): File[] {
+	const paths = written.map(({ path }) => path);
+	const wrong = [...paths, ...removed].find(misplaced);
+	if (wrong !== undefined)
+		return refuse(
+			`"${plain(wrong, MOST_PATH)}" can't be written`,
+			`Paths go from the app's root, such as ${SOURCE} or workflows/digest.ts. Pi writes ${PACKAGE}.`,
+		);
+	const twice = paths.find((path, at) => paths.indexOf(path) !== at || removed.includes(path));
+	if (twice !== undefined) return refuse(`"${twice}" is in there twice`);
+	const missing = removed.find((path) => !old.some((file) => file.path === path));
+	if (missing !== undefined) return refuse(`There is no file "${missing}" to remove`);
+	const all = [...old.filter(({ path }) => !paths.includes(path) && !removed.includes(path)), ...written];
+	if (!all.some(({ path }) => path === SOURCE)) return refuse(`There has to be an ${SOURCE}`);
+	return all;
 }
 /** Writes a new app, or another version of one. When the new one doesn't work, all is as it was before. */
-async function save(ask: AskThere, { app: slug, code, name, revision }: Save): Promise<AppThere> {
+async function save(ask: AskThere, given: Save): Promise<AppThere> {
+	const { app: slug, name, revision } = given;
 	if (slug === undefined) {
+		const own = together([], given);
 		if (!name) return refuse("A new workflow needs a name");
 		const release = await must(ask, "framework.release", {});
 		const version = isRecord(release) ? release.version : undefined;
 		if (typeof version !== "string") return refuse("Executor didn't say which version of its framework it runs");
 		const about = { private: true, type: "module", dependencies: { apps: version } };
-		const files = [
-			{ path: SOURCE, content: code },
-			{ path: PACKAGE, content: `${JSON.stringify(about, null, "\t")}\n` },
-		];
+		const files = [...own, { path: PACKAGE, content: `${JSON.stringify(about, null, "\t")}\n` }];
 		const made = await must(ask, "appManagement.create", { body: { name, files } }, ACT_MS);
-		const { id, slug: own } = isRecord(made) ? made : {};
-		if (typeof id !== "string" || typeof own !== "string") return refuse("Executor gave no usable answer");
-		const app = { id, slug: own, title: name };
+		const { id, slug: called } = isRecord(made) ? made : {};
+		if (typeof id !== "string" || typeof called !== "string") return refuse("Executor gave no usable answer");
+		const app = { id, slug: called, title: name };
 		let problem: string;
 		try {
 			await deploy(ask, id, { commit: (await sourceOf(ask, app)).revision });
@@ -229,9 +257,9 @@ async function save(ask: AskThere, { app: slug, code, name, revision }: Save): P
 			if (!(error instanceof NotDone)) throw error;
 			problem = error.message;
 		}
-		if (problem === "") return app;
+		if (problem === "" || waitsForAccount(problem)) return app;
 		const [gone] = await ask([{ path: "apps.remove", input: { path: { app: id } } }]);
-		const left = gone && "value" in gone ? "" : ` The unfinished app "${own}" is still at Executor.`;
+		const left = gone && "value" in gone ? "" : ` The unfinished app "${called}" is still at Executor.`;
 		return refuse(`It didn't work, so nothing was made.${left} Executor says: ${problem}`);
 	}
 	const app = await appCalled(ask, slug);
@@ -241,12 +269,12 @@ async function save(ask: AskThere, { app: slug, code, name, revision }: Save): P
 			`"${slug}" is another version now than the one you read`,
 			"Read it again with workflow_read and change that one.",
 		);
-	const files = [...old.files.filter(({ path }) => path !== SOURCE), { path: SOURCE, content: code }];
+	const files = together(old.files, given);
 	let problem: string;
 	try {
 		await deploy(ask, app.id, { files });
 		problem = await loads(ask, app.id);
-		if (problem === "")
+		if (problem === "" || waitsForAccount(problem))
 			await must(ask, "appManagement.commit", {
 				path: { app: app.id },
 				body: { expected: old.revision, message: "Changed from Pi", files },
@@ -255,7 +283,7 @@ async function save(ask: AskThere, { app: slug, code, name, revision }: Save): P
 		if (!(error instanceof NotDone)) throw error;
 		problem = error.message;
 	}
-	if (problem !== "") {
+	if (problem !== "" && !waitsForAccount(problem)) {
 		await deploy(ask, app.id, { commit: old.revision });
 		return refuse(`It didn't work, so the version from before runs on. Executor says: ${problem}`);
 	}
@@ -402,7 +430,7 @@ const TOOLS: readonly ServiceTool[] = [
 	tool(
 		"workflow_read",
 		"Read a workflow",
-		"One app: its workflows, its code with the revision you need to change it, its schedules, and the latest runs with their results or what went wrong.",
+		"One app: its workflows, its files with the revision you need to change it, its schedules, and the latest runs with their results or what went wrong.",
 		true,
 		{ app: APP },
 		["app"],
@@ -410,7 +438,7 @@ const TOOLS: readonly ServiceTool[] = [
 	tool(
 		"workflow_save",
 		"Write a workflow",
-		"Makes a new workflow at Executor, or changes one. Read the skill on workflows first: it has the form the code needs. The person sees all of the code before anything happens. If it doesn't load there, nothing changes and you read why. Schedules in the code are off until workflow_schedule switches them on.",
+		"Makes a new workflow at Executor, or changes one. Read the skill on workflows first: it has the form the code needs. Put each workflow, the accounts and shared shapes into files of their own. The person sees all you write before anything happens. If it doesn't load there, nothing changes and you read why. Schedules in the code are off until workflow_schedule switches them on.",
 		false,
 		{
 			name: {
@@ -428,14 +456,35 @@ const TOOLS: readonly ServiceTool[] = [
 				description:
 					"For the person: what it does and with which apps, or what is different now. Two or three plain sentences without code.",
 			},
-			code: {
-				type: "string",
-				minLength: 1,
-				maxLength: MOST_SOURCE,
-				description: "The whole index.ts of the app, in TypeScript.",
+			files: {
+				type: "array",
+				minItems: 1,
+				maxItems: MOST_FILES,
+				description:
+					"The files that are new or different, each one whole. For a change, files you leave out stay as they are.",
+				items: {
+					type: "object",
+					properties: {
+						path: {
+							type: "string",
+							minLength: 1,
+							maxLength: MOST_PATH,
+							description: "From the app's root: index.ts, workflows/digest.ts.",
+						},
+						content: { type: "string", minLength: 1, maxLength: MOST_SOURCE, description: "All that is in it." },
+					},
+					required: ["path", "content"],
+					additionalProperties: false,
+				},
+			},
+			removed: {
+				type: "array",
+				maxItems: MOST_FILES,
+				items: { type: "string", minLength: 1, maxLength: MOST_PATH },
+				description: "For a change: paths of files that go.",
 			},
 		},
-		["does", "code"],
+		["does", "files"],
 	),
 	tool(
 		"workflow_start",
@@ -514,22 +563,26 @@ async function run(
 					const there = await appCalled(ask, app);
 					const [flow] = await flowsOf(ask, [there], MOST_RUNS);
 					const { files, revision } = await sourceOf(ask, there);
-					const code = files.find(({ path }) => path === SOURCE)?.content;
-					// Half a file would be saved as half a file.
-					if (typeof code !== "string" || code.length > MOST_SOURCE)
-						return refuse(
-							`The code of "${app}" can't be shown here. The person changes it on Executor's own page`,
-						);
+					let left = MOST_SOURCE;
 					return {
-						...(flow ?? { id: there.slug, title: there.title, workflows: [], schedules: [], runs: [] }),
+						...(flow ?? {
+							id: there.slug,
+							title: there.title,
+							problem: await loads(ask, there.id),
+							workflows: [],
+							schedules: [],
+							runs: [],
+						}),
 						revision,
-						code,
-						otherFiles: files
-							.filter(({ path }) => path !== SOURCE)
-							.map(({ content, path }) => ({
-								path,
-								...(typeof content === "string" && content.length <= MOST_RESULT ? { content } : {}),
-							})),
+						// A file comes whole or as its name alone: half of one would be saved as half.
+						files: files
+							.toSorted((a, b) => Number(b.path === SOURCE) - Number(a.path === SOURCE))
+							.map(({ content, encoding, path }) => {
+								if (typeof content !== "string" || encoding !== undefined || content.length > left)
+									return { path, note: "Too long or no text: it can't be shown here. Leave it as it is." };
+								left -= content.length;
+								return { path, content };
+							}),
 					};
 				},
 				signal,
@@ -540,15 +593,23 @@ async function run(
 				opens,
 				async (ask) => {
 					const at = await save(ask, {
-						code: text("code"),
+						files: filesOf(args.files).map(({ content, path }) => ({ path, content: String(content) })),
+						removed: Array.isArray(args.removed) ? args.removed.map(String) : [],
 						...(app ? { app, revision: text("revision") } : { name: text("name") }),
 					});
-					return (await flowsOf(ask, [at], 1))[0];
+					const [flow] = await flowsOf(ask, [at], 1);
+					return { at, flow };
 				},
 				signal,
 			);
+			if (!made.flow)
+				return {
+					id: made.at.slug,
+					title: made.at.title,
+					next: "It is saved and waits for an account. Call mcp__pi_connections__connect_app with the app's title. Then look with workflow_read: only now Executor says whether it loads.",
+				};
 			return {
-				...made,
+				...made.flow,
 				next: "Accounts it needs: mcp__pi_connections__connect_app with the app's title. Schedules are off until workflow_schedule switches them on.",
 			};
 		}

@@ -4,9 +4,10 @@
 
 ### New
 
-- **Workflows at Executor**: work in several steps that goes on there without a chat, once or on a schedule. Agents list and read them, write new ones and change them, start and stop them, switch their schedules and delete them. Before they write one, the question shows what it does and all of its code. If it doesn't load there, nothing changes.
+- **Workflows at Executor**: work in several steps that goes on there without a chat, once or on a schedule. Agents list and read them, write new ones and change them, start and stop them, switch their schedules and delete them. Each can have several files. Before they write one, the question shows what it does and all they write. If it doesn't load there, nothing changes.
 - The page of an app at Executor shows its workflows: start one with what it asks for, read its results or what went wrong, stop it, switch its schedule and delete it. The same is on the app as a thing in a project, and on its card in the chat.
 - **New workflow** on the page of your **Executor** account starts a chat in which your agent writes one.
+- **Code on cards** is colored by its language and says how many lines it has. A long one scrolls in its box, and a button opens it large. Several files open beside a tree of their folders. This is so for code that an agent runs, files it writes to GitHub, connectors it makes and the exact call under **Show details**.
 - An app without a logo shows an icon instead of its first letter.
 
 ## [0.1.9] - 2026-12-31

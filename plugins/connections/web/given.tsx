@@ -1,12 +1,13 @@
 // What a call passes on, as a person reads it: every field, in its pack's order and words, the ones nobody knows under
 // their own names. Several things of a kind stand as a list, each to be opened.
 import { Collapsible } from "@earendil-works/elanor-react";
-import { CodeText, ExpandMoreIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { codeLanguage, ExpandMoreIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useId, useState } from "react";
 import { isRecord } from "../json.ts";
 import { messages } from "../messages.ts";
 import { at, type Card, spoken, visible, type Words } from "../pack.ts";
 import type { ConsentInput } from "../requests.ts";
+import { Code, type CodeFile, CodeFiles } from "./code.tsx";
 import { Drawn, useWords } from "./drawn.tsx";
 import styles from "./styles.module.css";
 
@@ -77,7 +78,7 @@ export function Fields({
 					<div className={isShort(row.inner) ? undefined : styles.long} data-field={row.name} key={row.name}>
 						<dt>{row.said}</dt>
 						<dd className={row === main ? styles.main : undefined}>
-							<Value card={card} path={row.here} value={row.inner} />
+							<Value beside={value} card={card} path={row.here} value={row.inner} />
 						</dd>
 					</div>
 				))}
@@ -94,7 +95,27 @@ export function Fields({
 	);
 }
 
-function Value({ card, path, value }: Of & { readonly path: string; readonly value: unknown }) {
+/** The files a list is: each thing in it a name and code, and nothing else that would go unseen. */
+export function filesIn(value: readonly unknown[], card: Card | undefined, path: string): readonly CodeFile[] {
+	const code = card?.fields.find((one) => one.as === "code" && one.path.startsWith(`${path}.`));
+	const key = code?.path.slice(path.length + 1) ?? "";
+	const files = value.flatMap((one): CodeFile[] => {
+		if (!isRecord(one)) return [];
+		const { [key]: text, ...more } = one;
+		const [name, ...others] = Object.values(more);
+		if (typeof text !== "string" || typeof name !== "string" || name.trim() === "" || others.length > 0) return [];
+		return [{ path: name, text, language: code?.language }];
+	});
+	return files.length === value.length ? files : [];
+}
+
+/** `beside`: what the value is a field of. */
+function Value({
+	beside,
+	card,
+	path,
+	value,
+}: Of & { readonly beside?: Readonly<Record<string, unknown>>; readonly path: string; readonly value: unknown }) {
 	const { t } = useMessages(messages);
 	const words = useWords();
 	const field = card?.fields.find((one) => one.path === path);
@@ -103,8 +124,12 @@ function Value({ card, path, value }: Of & { readonly path: string; readonly val
 	if (typeof value === "string") {
 		const said = field?.values && Object.hasOwn(field.values, value) ? field.values[value] : undefined;
 		if (!said) {
+			const file = typeof beside?.path === "string" ? beside.path : "";
+			const language = field?.language ?? codeLanguage(file);
 			// Without a service's card, as for a mail's draft, nobody said that the text could be Markdown.
-			return <Drawn as={card?.host ? field?.as : (field?.as ?? "text")} text={value} />;
+			return (
+				<Drawn as={card?.host ? field?.as : (field?.as ?? "text")} of={{ path: file, language }} text={value} />
+			);
 		}
 		return (
 			<>
@@ -114,6 +139,8 @@ function Value({ card, path, value }: Of & { readonly path: string; readonly val
 	}
 	if (Array.isArray(value)) {
 		if (value.every(Array.isArray)) return <Cells rows={value} />;
+		const files = filesIn(value, card, path);
+		if (files.length > 0) return <CodeFiles files={files} />;
 		if (value.length === 1) return <Value card={card} path={path} value={value[0]} />;
 		return (
 			<ul className={value.some(isRecord) ? styles.things : styles.values}>
@@ -222,9 +249,7 @@ export function Exact({ call, children }: { readonly call: ConsentInput; readonl
 			{open ? (
 				<div className={styles.exactly} id={id}>
 					<p className={styles.quiet}>{[call.tool, call.card?.host ?? call.host].filter(Boolean).join(" · ")}</p>
-					<pre className={styles.exact}>
-						<CodeText code={code()} language="json" />
-					</pre>
+					<Code language="json" path="" text={code()} />
 				</div>
 			) : null}
 		</div>

@@ -50,7 +50,8 @@
 						"en": "This code runs",
 						"de": "Dieser Code läuft"
 					},
-					"as": "code"
+					"as": "code",
+					"language": "typescript"
 				}
 			],
 			"facts": [
@@ -229,12 +230,33 @@
 					}
 				},
 				{
-					"path": "code",
+					"path": "files",
 					"label": {
-						"en": "Its whole code",
-						"de": "Sein ganzer Code"
+						"en": "Files",
+						"de": "Dateien"
+					}
+				},
+				{
+					"path": "files.path",
+					"label": {
+						"en": "File",
+						"de": "Datei"
+					}
+				},
+				{
+					"path": "files.content",
+					"label": {
+						"en": "Content",
+						"de": "Inhalt"
 					},
 					"as": "code"
+				},
+				{
+					"path": "removed",
+					"label": {
+						"en": "Files that go",
+						"de": "Dateien, die wegfallen"
+					}
 				},
 				{
 					"path": "revision",
@@ -247,15 +269,18 @@
 			],
 			"facts": [
 				{
-					"path": "code",
+					"path": "files.path",
 					"words": {
 						"en": "It then runs at Executor by itself and may use the accounts you connect to it there. Pi doesn't ask for its single steps.",
 						"de": "Danach läuft er bei Executor von selbst und darf die Konten benutzen, die du dort mit ihm verbindest. Pi fragt nicht nach einzelnen Schritten."
 					}
 				},
 				{
-					"path": "code",
-					"count": "characters"
+					"path": "app",
+					"words": {
+						"en": "Files of it that aren't here stay as they are.",
+						"de": "Dateien, die hier nicht stehen, bleiben, wie sie sind."
+					}
 				}
 			]
 		},

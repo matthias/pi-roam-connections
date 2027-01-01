@@ -17,8 +17,8 @@ Say that in a sentence before you write one the person didn't ask for.
 ## The tools
 
 - `workflow_list`: what is there, with inputs, schedules and how the latest runs went.
-- `workflow_read`: one app with its code, its revision, its schedules and its runs with results.
-- `workflow_save`: a new one with `name`, `does` and `code`. A change with `app`, `revision`, `does` and `code`, always the whole file.
+- `workflow_read`: one app with its files, its revision, its schedules and its runs with results.
+- `workflow_save`: a new one with `name`, `does` and `files`. A change with `app`, `revision`, `does` and only the `files` that are new or different, each one whole. All others stay. `removed` takes files away.
 - `workflow_start`, `workflow_stop`: a run now, or its end.
 - `workflow_schedule`: a schedule on or off. New ones are off.
 - `workflow_delete`: the whole app with all in it. Only when the person asked for that, and never to clean up after yourself unasked.
@@ -26,34 +26,63 @@ Say that in a sentence before you write one the person didn't ask for.
 ## The way
 
 1. Look with `workflow_list` whether there is one already. Change that one rather than make a second.
-2. For a service it needs, read an app of the person's that uses the same service with `workflow_read`. Take over its `defineProvider` exactly as it is there.
-3. Write the code after the form below. Short, flat, one step per thing that happens. A comment on top says what it does.
-4. Save it. If Executor can't load it, you read why, and nothing changed. Correct it and save again.
-5. If it needs an account, call `mcp__pi_connections__connect_app` with the app's title: the person signs in on a card.
-6. Try it once with `workflow_start` and an input that does no harm, then look with `workflow_read`. A run takes a moment: if it still goes on, tell the person instead of looking over and over.
-7. Show it with `mcp__pi_connections__show_apps` and its title: on that card the person starts it, reads its results, switches its schedule and puts it in a project.
-8. Only when that went well, offer to switch the schedule on. Say when it runs, in the person's own time.
+2. Read Executor's own handbook before you write, every time: it fits the version that runs there, and this page is only the short form. Call `skills` with app `executor` and name `app-authoring`, then again with `file`: always `workflows.md`, with an account also `accounts.md`, with tools or a database `tools.md` and `storage.md`, to bring in another service `integrations.md`. Where it says how to create, save or deploy, take `workflow_save` instead.
+3. For a service it needs, read an app of the person's that uses the same service with `workflow_read`. Take over its `defineProvider` exactly as it is there.
+4. Write the code in files as below. Short, flat, one step per thing that happens. A comment on top of each workflow says what it does.
+5. Save it. If Executor can't load it, you read why, and nothing changed. Correct it and save again.
+6. If it needs an account, call `mcp__pi_connections__connect_app` with the app's title: the person signs in on a card. Until then it is saved but can't be loaded, so look with `workflow_read` afterwards: a `problem` there is yours to correct.
+7. Try it once with `workflow_start` and an input that does no harm, then look with `workflow_read`. A run takes a moment: if it still goes on, tell the person instead of looking over and over.
+8. Show it with `mcp__pi_connections__show_apps` and its title: on that card the person starts it, reads its results, switches its schedule and puts it in a project.
+9. Only when that went well, offer to switch the schedule on. Say when it runs, in the person's own time.
 
-## The form
+## The files
+
+The person reads them before they say yes, so each file is about one thing and has a name that says which. Never one long `index.ts`.
+
+| File | Holds |
+| --- | --- |
+| `index.ts` | Only `defineApp`: which tools, workflows and schedules there are |
+| `requirements.ts` | The accounts the app needs |
+| `shapes.ts` | Inputs and outputs that more than one file uses |
+| `workflows/<name>.ts` | One workflow each, with the tool that starts it |
+| `services/<name>.ts` | How to talk to one service, when more than one step does |
+
+Leave out the ones that would be empty. Import your own files with `.js` at the end, `./requirements.js` for `requirements.ts`. From outside, only `apps` can be imported. Leave `package.json` to Pi.
+
+`index.ts`:
 
 ```ts
-// Every weekday at 8: collects what is open for a client and keeps the summary as the run's result.
-import {
-	defineApp,
-	type MutationContext,
-	mutation,
-	object,
-	router,
-	string,
-	userCron,
-	workflow,
-	type WorkflowContext,
-} from "apps";
+import { defineApp, router, userCron } from "apps";
+import { requirements } from "./requirements.js";
+import { digest, start_digest } from "./workflows/digest.js";
 
-const requirements = {};
+export default defineApp(requirements, {
+	tools: router({ start_digest }),
+	workflows: { digest },
+	schedules: {
+		weekdays: userCron({ expression: "0 8 * * MON-FRI", timezone: "Europe/Vienna" }, start_digest, {
+			client: "Miller",
+		}),
+	},
+});
+```
+
+`requirements.ts`:
+
+```ts
+export const requirements = {};
+```
+
+`workflows/digest.ts`:
+
+```ts
+// Collects what is open for a client and keeps the summary as the run's result.
+import { type MutationContext, mutation, object, string, workflow, type WorkflowContext } from "apps";
+import type { requirements } from "../requirements.js";
+
 const Input = object({ client: string({ description: "The client's name" }) });
 
-const digest = workflow(
+export const digest = workflow(
 	{ description: "Collects what is open for a client", input: Input, output: object({ text: string() }) },
 	async (ctx: WorkflowContext<typeof requirements>, { client }) => {
 		const found = await ctx.step.do("collect", { retries: { limit: 3, delay: "10 seconds" } }, async (step) => {
@@ -68,32 +97,22 @@ const digest = workflow(
 );
 
 // A schedule starts a tool, and the tool starts the workflow.
-const start_digest = mutation(
+export const start_digest = mutation(
 	{ description: "Starts the digest", input: Input },
 	async (ctx: MutationContext<typeof requirements>, input) => ctx.workflows.start({ workflow: "digest", input }),
 );
-
-export default defineApp(requirements, {
-	tools: router({ start_digest }),
-	workflows: { digest },
-	schedules: {
-		weekdays: userCron({ expression: "0 8 * * MON-FRI", timezone: "Europe/Vienna" }, start_digest, {
-			client: "Miller",
-		}),
-	},
-});
 ```
 
-With an account of the person's:
+With an account of the person's, `requirements.ts` says which:
 
 ```ts
-import { defineProvider, secrets } from "apps";
+import { defineProvider, object, secrets, string } from "apps";
 
 const vercel = defineProvider({
 	name: "Vercel",
 	auth: { apiKey: secrets({ label: "API token", fields: object({ token: string({ minLength: 1 }) }) }) },
 });
-const requirements = { user: { accounts: { vercel } } };
+export const requirements = { user: { accounts: { vercel } } };
 // In a step: step.user.accounts.vercel.fields.token
 ```
 
@@ -108,9 +127,6 @@ const requirements = { user: { accounts: { vercel } } };
 - At least 60 seconds between two times. Always name the time zone.
 - One app can't call the tools of another. It needs an account of its own requirement.
 - Never put a key, a password or a token into the code. Accounts are the only way.
-- Only `apps` can be imported. Leave `package.json` to Pi.
-
-For more, Executor's own handbook is there with the tool `skills`: app `executor`, name `app-authoring`, files `workflows.md`, `accounts.md` and `tools.md`. Where it says how to save or deploy, take `workflow_save` instead.
 
 ## What comes back
 

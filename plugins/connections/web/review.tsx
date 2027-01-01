@@ -1,18 +1,13 @@
 // A connector an agent wrote, as a person decides on it: where calls and sign-ins go, everything it can do, and the whole
 // text agents would read. Its words are an agent's, so what Pi would really send stands beside them.
 import { Button, Collapsible, Notice, Stack, Text } from "@earendil-works/elanor-react";
-import {
-	CodeText,
-	ErrorLine,
-	ExpandMoreIcon,
-	type RequestFormProps,
-	useMessages,
-} from "@earendil-works/pi-roam/v1/web";
+import { ErrorLine, ExpandMoreIcon, type RequestFormProps, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { EntryRendererProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import type { ReactNode } from "react";
 import type { ConnectorAnswer, ConnectorFiles, ConnectorInput, Review, ReviewAction } from "../connector.ts";
 import { messages } from "../messages.ts";
 import { visible } from "../pack.ts";
+import { CodeFiles } from "./code.tsx";
 import { Drawn } from "./drawn.tsx";
 import { openMine } from "./settings.tsx";
 import styles from "./styles.module.css";
@@ -127,14 +122,7 @@ export function ReviewShown({ files, review }: { readonly files: ConnectorFiles;
 					{t("connectorFiles")} <ExpandMoreIcon />
 				</Collapsible.Trigger>
 				<Collapsible.Panel>
-					{Object.entries(files).map(([path, text]) => (
-						<section aria-label={path} key={path}>
-							<p className={styles.quiet}>{visible(path)}</p>
-							<pre className={styles.exact}>
-								<CodeText code={visible(text)} language={path.endsWith(".json") ? "json" : "markdown"} />
-							</pre>
-						</section>
-					))}
+					<CodeFiles files={Object.entries(files).map(([path, text]) => ({ path, text }))} />
 				</Collapsible.Panel>
 			</Collapsible.Root>
 		</>

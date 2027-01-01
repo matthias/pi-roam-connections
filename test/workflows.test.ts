@@ -33,6 +33,7 @@ import { sessions } from "./session.ts";
 
 const ROOT = fileURLToPath(new URL("../plugins/connections/", import.meta.url));
 const CODE = "const digest = workflow({});";
+const one = (content: string) => [{ path: "index.ts", content }];
 
 describe("workflows at Executor", () => {
 	let web: FakeWeb;
@@ -81,7 +82,7 @@ describe("workflows at Executor", () => {
 	});
 
 	it("writes one after a yes to all of its code, and starts, switches and deletes it the same way", async () => {
-		const made = await does(call("save", { name: "Client digest", does: "Collects what is open", code: CODE }));
+		const made = await does(call("save", { name: "Client digest", does: "Collects what is open", files: one(CODE) }));
 		assert.match(made.card, /Collects what is open/);
 		assert.match(made.card, /const digest = workflow/);
 		assert.match(made.card, /Pi doesn't ask for its single steps/);
@@ -102,27 +103,65 @@ describe("workflows at Executor", () => {
 	});
 
 	it("leaves everything as it was when the code doesn't load", async () => {
-		const none = await does(call("save", { name: "Broken", does: "x", code: `${CODE} broken` }));
+		const none = await does(call("save", { name: "Broken", does: "x", files: one(`${CODE} broken`) }));
 		assert.match(none.told, /nothing was made.*broken is not defined/);
 		assert.doesNotMatch(none.told, /Recovery/);
 		assert.equal(executor.apps.length, 0);
 
-		await does(call("save", { name: "Digest", does: "x", code: CODE }));
+		await does(call("save", { name: "Digest", does: "x", files: one(CODE) }));
 		const app = executor.apps[0] as App;
-		const change = { app: "digest", does: "x", code: `${CODE} broken` };
+		const change = { app: "digest", does: "x", files: one(`${CODE} broken`) };
 		assert.match((await does(call("save", { ...change, revision: "c0" }))).told, /another version now/);
 		assert.match((await does(call("save", { ...change, revision: "c1" }))).told, /version from before runs on/);
 		assert.equal(app.runs![0]!.content, CODE);
 		assert.equal(app.commits!.length, 1);
-		await does(call("save", { ...change, revision: "c1", code: `${CODE} // two` }));
+		await does(call("save", { ...change, revision: "c1", files: one(`${CODE} // two`) }));
 		const code = app.runs!.find(({ path }) => path === "index.ts")!.content;
 		assert.deepEqual([code, app.commits!.length], [`${CODE} // two`, 2]);
 		assert.equal(app.runs!.length, 2, "its other files stay");
 	});
 
+	it("writes several files, and a change touches only the ones it names", async () => {
+		const files = [...one(CODE), { path: "workflows/digest.ts", content: "one" }, { path: "old.ts", content: "old" }];
+		const made = await does(call("save", { name: "Digest", does: "x", files }));
+		assert.match(made.card, /workflows\/digest.ts/);
+		assert.doesNotMatch(made.card, /stay as they are/);
+		const now = () => Object.fromEntries(executor.apps[0]!.runs!.map(({ content, path }) => [path, content]));
+		const change = { app: "digest", does: "x", revision: "c1" };
+		const two = [{ path: "workflows/digest.ts", content: "two" }];
+		const changed = await does(call("save", { ...change, files: two, removed: ["old.ts"] }));
+		assert.match(changed.card, /stay as they are/);
+		const { "package.json": _, ...own } = now();
+		assert.deepEqual(own, { "index.ts": CODE, "workflows/digest.ts": "two" });
+
+		const again = { ...change, revision: "c2" };
+		for (const [more, said] of [
+			[{ files: [{ path: "../x.ts", content: "x" }] }, /can't be written/],
+			[{ files: [{ path: "package.json", content: "{}" }] }, /can't be written/],
+			[{ files: [...two, ...two] }, /in there twice/],
+			[{ files: two, removed: ["nothing.ts"] }, /no file/],
+			[{ files: two, removed: ["index.ts"] }, /has to be an index.ts/],
+		] as const)
+			assert.match((await does(call("save", { ...again, ...more }))).told, said);
+		assert.equal(executor.apps[0]!.commits!.length, 2);
+	});
+
+	it("keeps one that waits for an account, and says what is wrong with it once that is there", async () => {
+		const files = one(`${CODE} defineProvider`);
+		const made = await does(call("save", { name: "Digest", does: "x", files }));
+		assert.match(made.told, /waits for an account.*connect_app/);
+		const app = executor.apps[0]!;
+		const change = { app: "digest", does: "x", revision: "c1", files: one(`${CODE} defineProvider // two`) };
+		assert.match((await does(call("save", change))).told, /waits for an account/);
+		assert.equal(app.commits!.length, 2);
+		app.account = { id: "a", label: "ada", again: false };
+		const loaded = await does(call("save", { ...change, revision: "c2" }));
+		assert.match(loaded.told, /weekdays/);
+	});
+
 	it("says what doesn't fit before anything starts, and deletes no app without workflows", async () => {
 		executor.add("Linear", { account: { id: "a", label: "ada", again: false } });
-		await does(call("save", { name: "Digest", does: "x", code: CODE }));
+		await does(call("save", { name: "Digest", does: "x", files: one(CODE) }));
 		const start = await does(call("start", { app: "digest", workflow: "digest", input: {} }));
 		assert.match(start.told, /client is missing/);
 		assert.match((await does(call("delete", { app: "linear" }))).told, /has no workflows/);

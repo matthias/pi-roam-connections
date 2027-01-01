@@ -1,6 +1,7 @@
 // Workflows at Executor on the real page: the account's, and an app as a thing. A person starts one with what it asks
 // for, reads the result, switches its schedule, and deletes it.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
@@ -13,13 +14,18 @@ import {
 import { FileVaultKind } from "@earendil-works/pi-roam/v1/secrets";
 import { OneThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { owner as machineOwner, openPage, TEST_MODEL_PROVIDER, within } from "@earendil-works/pi-roam/v1/testing";
-import { AppKind } from "../plugins/connections/contract.ts";
+import { AppKind, Mine } from "../plugins/connections/contract.ts";
 import { connectExecutor } from "./connect.ts";
 import { FakeExecutor } from "./fake-executor.ts";
 import { FakeWeb } from "./fake-web.ts";
 import { sessions } from "./session.ts";
 
 const ROOT = fileURLToPath(new URL("../plugins/connections/", import.meta.url));
+const SKILL = readFileSync(`${ROOT}packs/executor/skills/executor-workflows/SKILL.md`, "utf8");
+/** A file as the agents' skill shows it. */
+const shown = (path: string) => SKILL.split(`\`${path}\`:\n\n\`\`\`ts\n`)[1]!.split("```")[0]!;
+const INDEX = shown("index.ts");
+const DIGEST = shown("workflows/digest.ts");
 const files = [{ path: "index.ts", content: "workflow({})" }];
 
 it(
@@ -132,6 +138,42 @@ it(
 			await page.open(`/at/w/${session}`);
 			await sees("Two invoices are open for Miller.");
 			await shot("card");
+
+			// Before one is written, its files are on the card, and large beside their tree.
+			const own = [
+				{ path: "index.ts", content: INDEX },
+				{ path: "requirements.ts", content: "export const requirements = {};\n" },
+				{ path: "workflows/digest.ts", content: DIGEST },
+			];
+			const service = await as(async (ctx) => {
+				const { connections } = await ctx.get(Mine, {});
+				return (await until(connections, (all) => all.length > 0, within("the account", ctx)))[0]!.service;
+			});
+			const save = { account: "Executor", name: "Client digest", does: "Collects what is open.", files: own };
+			const writes = await chat(
+				owner,
+				false,
+				`return await tools.mcp__executor_${service.slice(-4)}__workflow_save(${JSON.stringify(save)});`,
+			);
+			await says(owner, writes);
+			await page.open(`/at/w/${writes}`);
+			await sees("Allow once");
+			await sees("TypeScript");
+			await shot("files");
+			await press("Open all 3 files large");
+			await browser.wait(`document.querySelectorAll("[role=treeitem]").length === 4`);
+			await browser.evaluate(
+				`[...document.querySelectorAll("[role=treeitem]")].find((one) => one.textContent === "digest.ts").click()`,
+			);
+			await sees("Collects what is open for a client and keeps");
+			const box = `document.querySelector("[role=dialog] pre").getBoundingClientRect()`;
+			assert.ok(await browser.evaluate(`${box}.right <= innerWidth && ${box}.bottom <= innerHeight`));
+			// Colored, which takes a moment: more than one color of text.
+			await browser.wait(
+				`new Set([...document.querySelectorAll("[role=dialog] pre span")].map((one) => getComputedStyle(one).color)).size > 2`,
+			);
+			await shot("files-large");
+
 			await page.open(`/at/w/${place}/t/${thing}`);
 			await press("Delete at Executor");
 			await sees("This can't be undone");

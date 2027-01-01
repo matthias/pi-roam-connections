@@ -150,6 +150,8 @@ export class FakeExecutor {
 			const code = codeOf(app().runs);
 			if (code.includes("broken"))
 				throw new Error("AppEvaluationFailed (HTTP 422): broken is not defined. Recovery: x");
+			if (code.includes("defineProvider") && !app().account)
+				throw new Error("AccountRequired (HTTP 409): This app needs an account that is not linked to it yet.");
 			return code.includes("workflow(");
 		};
 		const runOf = () => {
