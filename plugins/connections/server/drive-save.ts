@@ -1,4 +1,4 @@
-// Saving a file to Google Drive: a new one each time, as it is. Google's upload for files of any size, in two steps:
+// Saving a file to Google Drive: a new one each time, as it is or made into a Google Doc, Sheet or Slides. Google's upload for files of any size, in two steps:
 // the first says what comes and answers where to, the second carries it.
 import { isRecord } from "../json.ts";
 import { refused, ServiceError, Unauthorized, Unclear } from "./failures.ts";
@@ -13,12 +13,25 @@ export interface FileToSave {
 	readonly name: string;
 	readonly mime: string;
 	readonly bytes: Uint8Array;
+	/** The Google type Drive makes of it (`googleType`); left out, the file stays what it is. */
+	readonly as?: string;
 }
 export interface SavedFile {
 	readonly name: string;
 	/** Where a person opens it. */
 	readonly url: string;
 }
+
+const OFFICE = "application/vnd.openxmlformats-officedocument";
+const GOOGLE = "application/vnd.google-apps";
+const MADE_INTO: Readonly<Record<string, string>> = {
+	[`${OFFICE}.wordprocessingml.document`]: `${GOOGLE}.document`,
+	[`${OFFICE}.spreadsheetml.sheet`]: `${GOOGLE}.spreadsheet`,
+	[`${OFFICE}.presentationml.presentation`]: `${GOOGLE}.presentation`,
+};
+/** What Google makes of a Word, Excel or PowerPoint file: a Doc, a Sheet or Slides. */
+export const googleType = (mime: string): string | undefined =>
+	Object.hasOwn(MADE_INTO, mime) ? MADE_INTO[mime] : undefined;
 
 const within = (ms: number, signal: AbortSignal | undefined) =>
 	signal ? AbortSignal.any([signal, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms);
@@ -41,7 +54,7 @@ function carriesTo(response: Response): string {
 /** Throws `Unauthorized` where the token no longer counts, and `Unclear` when nobody knows whether the file is there. */
 export async function saveToDrive(
 	token: string,
-	{ bytes, mime, name }: FileToSave,
+	{ as, bytes, mime, name }: FileToSave,
 	signal?: AbortSignal,
 ): Promise<SavedFile> {
 	const started = await fetch(UPLOAD, {
@@ -52,7 +65,7 @@ export async function saveToDrive(
 			"X-Upload-Content-Type": mime,
 			"X-Upload-Content-Length": String(bytes.byteLength),
 		},
-		body: JSON.stringify({ name, mimeType: mime }),
+		body: JSON.stringify({ name, mimeType: as ?? mime }),
 		redirect: "error",
 		signal: within(START_MS, signal),
 	});

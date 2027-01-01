@@ -4,7 +4,7 @@
 
 ### New
 
-- Save files from Pi to your **Google Drive**: press **Allow at Google** once on its page under **Connections**. Other plugins can then offer it, and it saves only when you press it. Agents can't.
+- Save files from Pi to your **Google Drive**: press **Allow at Google** once on its page under **Connections**. Other plugins can then offer it, and it saves only when you press it, as the file it is or as a Google Doc, Sheet or Slides. Agents can't.
 
 ## [0.1.9] - 2026-12-31
 

@@ -69,8 +69,8 @@ async function ask(who: PagePerson | undefined, path = "", init: RequestInit = {
 }
 const listed = async (who = owner) =>
 	((await (await ask(who)).json()) as { accounts: { account: string; name: string; state: string }[] }).accounts;
-const save = async (account: string, who: PagePerson | undefined = owner, name = "Offer/2027.pptx") => {
-	const path = `/${account}?${new URLSearchParams({ name })}`;
+const save = async (account: string, who: PagePerson | undefined = owner, name = "Offer/2027.pptx", more = {}) => {
+	const path = `/${account}?${new URLSearchParams({ name, ...more })}`;
 	return ask(who, path, { method: "POST", headers: { "content-type": DECK }, body: new Uint8Array([80, 75, 3, 4]) });
 };
 const mine = () =>
@@ -110,7 +110,18 @@ describe("saving a file to Google Drive", () => {
 		});
 		const [file] = google.saved;
 		assert.deepEqual([file!.name, file!.mime, file!.by], ["Offer 2027.pptx", DECK, "me@example.com"]);
+		assert.equal(file!.as, DECK, "it stays a PowerPoint file");
 		assert.deepEqual([...file!.bytes], [80, 75, 3, 4]);
+
+		assert.equal(
+			((await (await save(account, owner, "Offer.pptx", { as: "google" })).json()) as { name: string }).name,
+			"Offer",
+		);
+		const slides = google.saved[1]!;
+		assert.deepEqual([slides.mime, slides.as], [DECK, "application/vnd.google-apps.presentation"]);
+		const picture = { method: "POST", headers: { "content-type": "image/png" }, body: new Uint8Array([1]) };
+		assert.equal((await ask(owner, `/${account}?name=a.png&as=google`, picture)).status, 400);
+		assert.equal(google.saved.length, 2);
 		const [line] = await newest("done");
 		assert.deepEqual([line!.who, line!.tool, line!.kind, line!.account], ["person", "save_file", "write", account]);
 

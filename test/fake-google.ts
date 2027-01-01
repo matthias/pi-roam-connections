@@ -71,10 +71,16 @@ export class FakeGoogle {
 	/** What becomes of the next mail or change to go out: it never answers, the line breaks, or a status without an answer. */
 	breaks: "hangs" | "line" | number | undefined;
 	/** The files Pi saved to a Drive, whole. */
-	readonly saved: { readonly name: string; readonly mime: string; readonly by: string; readonly bytes: Buffer }[] = [];
+	readonly saved: {
+		readonly name: string;
+		readonly mime: string;
+		readonly as: string;
+		readonly by: string;
+		readonly bytes: Buffer;
+	}[] = [];
 	/** What becomes of the next file: the line breaks while it goes up, or Google refuses it. */
 	saving: "breaks" | "refused" | undefined;
-	#upload: { name: string; mime: string; size: number; by: string } | undefined;
+	#upload: { name: string; mime: string; as: string; size: number; by: string } | undefined;
 	refreshFails = false;
 	expiresIn = 3600;
 	/** Who is signed in at Google in the browser. */
@@ -184,9 +190,9 @@ export class FakeGoogle {
 				{ error: { message: "The user's Drive storage quota has been exceeded." } },
 				{ status: 403 },
 			);
-		const { name } = JSON.parse(String(init?.body)) as { name: string };
+		const { mimeType: as, name } = JSON.parse(String(init?.body)) as { mimeType: string; name: string };
 		const size = Number(headers.get("x-upload-content-length"));
-		this.#upload = { name, mime: headers.get("x-upload-content-type") ?? "", size, by };
+		this.#upload = { name, as, mime: headers.get("x-upload-content-type") ?? "", size, by };
 		return new Response(null, {
 			headers: { Location: "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=u1" },
 		});

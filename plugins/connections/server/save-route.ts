@@ -2,6 +2,7 @@
 // address answers. It takes the signed-in person's own request, so no agent gets here, and only accounts that are theirs.
 //   GET  /x/wizards.connections/drive            {accounts: [{account, name, state}]}
 //   POST /x/wizards.connections/drive/<account>?name=<file name>   the file itself, its type in Content-Type
+//     `&as=google`: a Word, Excel or PowerPoint file becomes a Google Doc, Sheet or Slides; any other answers 400.
 //     {state: "saved", name, url} | {state: "allow" | "again" | "unclear"} | {state: "failed", says}
 // `allow`: the person hasn't let Pi save there yet, `again`: they have to sign in again. Both are done on the service's
 // page in their settings (section `connections`, then `service/drive`). Without an account, `connect/drive/save` connects one and asks for both at once.
@@ -12,6 +13,7 @@ import type { Connection } from "../contract.ts";
 import { connectionsPlugin } from "../plugin.ts";
 import { Accounts } from "./account.ts";
 import { PERSONAL } from "./book.ts";
+import { googleType } from "./drive-save.ts";
 
 /** The largest file it takes. */
 const MOST_BYTES = 200 * 1024 * 1024;
@@ -73,9 +75,14 @@ async function save(request: HttpRequest, ctx: Ctx): Promise<HttpResponse> {
 	if (name === "") return { kind: "error", status: 400 };
 	const said = (request.headers.get("content-type") ?? "").split(";")[0]!.trim();
 	const mime = MIME.test(said) ? said : "application/octet-stream";
+	const google = request.query.get("as") === "google";
+	const as = google ? googleType(mime) : undefined;
+	if (google && as === undefined) return { kind: "error", status: 400 };
 	const chunks: Uint8Array[] = [];
 	for await (const chunk of request.body(MOST_BYTES)) chunks.push(chunk);
-	const file = { name, mime, bytes: new Uint8Array(Buffer.concat(chunks)) };
+	const bytes = new Uint8Array(Buffer.concat(chunks));
+	// Google's own files carry no ending.
+	const file = as ? { name: name.replace(/(?<=.)\.(docx|xlsx|pptx)$/i, ""), mime, bytes, as } : { name, mime, bytes };
 	const account = request.params.account as AccountId;
 	return json(await (await ctx.get(Accounts, { place: PERSONAL })).saveFile({ person, account, file }, ctx));
 }
