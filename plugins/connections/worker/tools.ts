@@ -26,11 +26,13 @@ import type { AccountId, CallId } from "../activity.ts";
 import { hostOf } from "../added.ts";
 import type { CallArgs, CallRound, Connection, ServiceTool } from "../contract.ts";
 import { PrivateNote, ResultNote, UnclearNote, WithheldNote } from "../entries.ts";
+import { isFlowTool, SOURCE_MAX } from "../flows.ts";
 import type { Lasting } from "../lasting.ts";
 import { MAIL_MAX, type Mail, SEND_TOOL } from "../mail.ts";
 import { NEW_FILE, NEW_FILE_TOOL } from "../new-file.ts";
 import type { Card, View } from "../pack.ts";
 import { readQuestion } from "../question.ts";
+import { withExample } from "../ready.ts";
 import { type ApprovalAnswer, ApprovalRequest, ConsentRequest } from "../requests.ts";
 import { decide, decideTool, isSeen } from "../rules.ts";
 import {
@@ -293,7 +295,8 @@ function serviceTool(
 		...(once ? { replay: "safe" as const } : {}),
 		execute: async (given, api, context) => {
 			// The very call the person or the service was asked about, every time it goes out.
-			const { [key]: named, ...args } = given as JsonObject;
+			const { [key]: named, ...said } = given as JsonObject;
+			const args = isFlowTool(tool.name) ? withExample(tool.name, said) : said;
 			const waiting = api.checkpoint as unknown as Waiting | undefined;
 			const chosen =
 				waiting?.account === undefined
@@ -373,7 +376,7 @@ function serviceTool(
 				}
 				const { asked, rounds } = before;
 				if (round.kind === "ask") {
-					if (JSON.stringify(call.arguments).length > MAIL_MAX)
+					if (JSON.stringify(call.arguments).length > (tool.name === "app_save" ? SOURCE_MAX : MAIL_MAX))
 						return failed("This is too long to show the person before they say yes, so nothing was done.");
 					const { answeredIn, answers = {}, requestState } = before;
 					return ask({

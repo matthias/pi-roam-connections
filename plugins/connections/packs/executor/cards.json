@@ -1,14 +1,31 @@
 {
 	"version": 1,
 	"actions": {
-		"executor_*": { "rule": "ask" },
+		"executor_*": {
+			"rule": "ask"
+		},
 		"call": {
 			"rule": "ask",
-			"title": { "en": "Use tools of your apps at Executor", "de": "Werkzeuge deiner Apps bei Executor benutzen" },
+			"title": {
+				"en": "Use tools of your apps at Executor",
+				"de": "Werkzeuge deiner Apps bei Executor benutzen"
+			},
 			"names": ["calls.path", "path"],
 			"fields": [
-				{ "path": "calls.path", "label": { "en": "Tool", "de": "Werkzeug" } },
-				{ "path": "calls.input", "label": { "en": "It gets", "de": "Es bekommt" } }
+				{
+					"path": "calls.path",
+					"label": {
+						"en": "Tool",
+						"de": "Werkzeug"
+					}
+				},
+				{
+					"path": "calls.input",
+					"label": {
+						"en": "It gets",
+						"de": "Es bekommt"
+					}
+				}
 			],
 			"facts": [
 				{
@@ -22,8 +39,21 @@
 		},
 		"execute": {
 			"rule": "ask",
-			"title": { "en": "Run code on your apps at Executor", "de": "Code mit deinen Apps bei Executor ausführen" },
-			"fields": [{ "path": "code", "label": { "en": "This code runs", "de": "Dieser Code läuft" }, "as": "code" }],
+			"title": {
+				"en": "Run code on your apps at Executor",
+				"de": "Code mit deinen Apps bei Executor ausführen"
+			},
+			"fields": [
+				{
+					"path": "code",
+					"label": {
+						"en": "This code runs",
+						"de": "Dieser Code läuft"
+					},
+					"as": "code",
+					"language": "typescript"
+				}
+			],
 			"facts": [
 				{
 					"path": "code",
@@ -32,13 +62,27 @@
 						"de": "Er kann jedes Werkzeug benutzen, das deine Anmeldung bei Executor erlaubt, auch die auf Nie. Verstehst du ihn nicht, erlaub ihn nicht."
 					}
 				},
-				{ "path": "code", "count": "characters" }
+				{
+					"path": "code",
+					"count": "characters"
+				}
 			]
 		},
 		"resume": {
 			"rule": "ask",
-			"title": { "en": "Go on with what waits at Executor", "de": "Bei Executor weitermachen, was dort wartet" },
-			"fields": [{ "path": "requestId", "label": { "en": "What waits", "de": "Was wartet" } }],
+			"title": {
+				"en": "Go on with what waits at Executor",
+				"de": "Bei Executor weitermachen, was dort wartet"
+			},
+			"fields": [
+				{
+					"path": "requestId",
+					"label": {
+						"en": "What waits",
+						"de": "Was wartet"
+					}
+				}
+			],
 			"facts": [
 				{
 					"path": "requestId",
@@ -50,13 +94,42 @@
 			]
 		},
 		"search": {
-			"title": { "en": "Look for tools at Executor", "de": "Werkzeuge bei Executor suchen" },
+			"title": {
+				"en": "Look for tools at Executor",
+				"de": "Werkzeuge bei Executor suchen"
+			},
 			"names": ["query", "namespace"],
 			"fields": [
-				{ "path": "query", "label": { "en": "Search for", "de": "Suche nach" } },
-				{ "path": "namespace", "label": { "en": "In the app", "de": "In der App" } },
-				{ "path": "limit", "label": { "en": "At most", "de": "Höchstens" }, "minor": true },
-				{ "path": "offset", "label": { "en": "Starting after", "de": "Beginnt nach" }, "minor": true }
+				{
+					"path": "query",
+					"label": {
+						"en": "Search for",
+						"de": "Suche nach"
+					}
+				},
+				{
+					"path": "namespace",
+					"label": {
+						"en": "In the app",
+						"de": "In der App"
+					}
+				},
+				{
+					"path": "limit",
+					"label": {
+						"en": "At most",
+						"de": "Höchstens"
+					},
+					"minor": true
+				},
+				{
+					"path": "offset",
+					"label": {
+						"en": "Starting after",
+						"de": "Beginnt nach"
+					},
+					"minor": true
+				}
 			]
 		},
 		"describe": {
@@ -65,15 +138,290 @@
 				"de": "Nachlesen, was ein Werkzeug bei Executor braucht"
 			},
 			"names": ["paths"],
-			"fields": [{ "path": "paths", "label": { "en": "Tools", "de": "Werkzeuge" } }]
+			"fields": [
+				{
+					"path": "paths",
+					"label": {
+						"en": "Tools",
+						"de": "Werkzeuge"
+					}
+				}
+			]
 		},
 		"skills": {
-			"title": { "en": "Read instructions from Executor", "de": "Anleitungen von Executor lesen" },
+			"title": {
+				"en": "Read instructions from Executor",
+				"de": "Anleitungen von Executor lesen"
+			},
 			"names": ["name", "app"],
 			"fields": [
-				{ "path": "app", "label": { "en": "App", "de": "App" } },
-				{ "path": "name", "label": { "en": "Instructions", "de": "Anleitung" } },
-				{ "path": "file", "label": { "en": "File", "de": "Datei" } }
+				{
+					"path": "app",
+					"label": {
+						"en": "App",
+						"de": "App"
+					}
+				},
+				{
+					"path": "name",
+					"label": {
+						"en": "Instructions",
+						"de": "Anleitung"
+					}
+				},
+				{
+					"path": "file",
+					"label": {
+						"en": "File",
+						"de": "Datei"
+					}
+				}
+			]
+		},
+		"app_list": {
+			"title": {
+				"en": "List your apps and workflows at Executor",
+				"de": "Deine Apps und Workflows bei Executor auflisten"
+			}
+		},
+		"app_read": {
+			"title": {
+				"en": "Read an app at Executor",
+				"de": "Eine App bei Executor lesen"
+			},
+			"names": ["app"],
+			"fields": [
+				{
+					"path": "app",
+					"label": {
+						"en": "App",
+						"de": "App"
+					}
+				}
+			]
+		},
+		"app_save": {
+			"rule": "ask",
+			"title": {
+				"en": "Write an app at Executor",
+				"de": "Eine App bei Executor schreiben"
+			},
+			"names": ["name", "app"],
+			"fields": [
+				{
+					"path": "name",
+					"label": {
+						"en": "New app",
+						"de": "Neue App"
+					}
+				},
+				{
+					"path": "app",
+					"label": {
+						"en": "Changes",
+						"de": "Ändert"
+					}
+				},
+				{
+					"path": "does",
+					"label": {
+						"en": "What it does",
+						"de": "Was sie tut"
+					}
+				},
+				{
+					"path": "files",
+					"label": {
+						"en": "Files",
+						"de": "Dateien"
+					}
+				},
+				{
+					"path": "files.path",
+					"label": {
+						"en": "File",
+						"de": "Datei"
+					}
+				},
+				{
+					"path": "files.content",
+					"label": {
+						"en": "Content",
+						"de": "Inhalt"
+					},
+					"as": "code"
+				},
+				{
+					"path": "removed",
+					"label": {
+						"en": "Files that go",
+						"de": "Dateien, die wegfallen"
+					}
+				},
+				{
+					"path": "revision",
+					"label": {
+						"en": "Version it changes",
+						"de": "Version, die sie ändert"
+					},
+					"minor": true
+				}
+			],
+			"facts": [
+				{
+					"path": "files.path",
+					"words": {
+						"en": "It then runs at Executor and may use the accounts you connect to it there. Pi doesn't ask for the single steps of its workflows.",
+						"de": "Danach läuft sie bei Executor und darf die Konten benutzen, die du dort mit ihr verbindest. Nach einzelnen Schritten ihrer Workflows fragt Pi nicht."
+					}
+				},
+				{
+					"path": "app",
+					"words": {
+						"en": "Files of it that aren't here stay as they are.",
+						"de": "Dateien, die hier nicht stehen, bleiben, wie sie sind."
+					}
+				}
+			]
+		},
+		"workflow_start": {
+			"rule": "ask",
+			"title": {
+				"en": "Start a workflow at Executor",
+				"de": "Einen Workflow bei Executor starten"
+			},
+			"names": ["workflow", "app"],
+			"fields": [
+				{
+					"path": "workflow",
+					"label": {
+						"en": "Workflow",
+						"de": "Workflow"
+					}
+				},
+				{
+					"path": "app",
+					"label": {
+						"en": "App",
+						"de": "App"
+					}
+				},
+				{
+					"path": "input",
+					"label": {
+						"en": "It gets",
+						"de": "Er bekommt"
+					}
+				}
+			],
+			"facts": [
+				{
+					"path": "workflow",
+					"words": {
+						"en": "It runs through at Executor without asking again.",
+						"de": "Er läuft bei Executor durch, ohne noch einmal zu fragen."
+					}
+				}
+			]
+		},
+		"workflow_stop": {
+			"rule": "ask",
+			"title": {
+				"en": "Stop a workflow at Executor",
+				"de": "Einen Workflow bei Executor anhalten"
+			},
+			"names": ["app"],
+			"fields": [
+				{
+					"path": "app",
+					"label": {
+						"en": "App",
+						"de": "App"
+					}
+				},
+				{
+					"path": "run",
+					"label": {
+						"en": "Run",
+						"de": "Lauf"
+					}
+				}
+			],
+			"facts": [
+				{
+					"path": "run",
+					"words": {
+						"en": "What it did until now stays done.",
+						"de": "Was er bis jetzt getan hat, bleibt."
+					}
+				}
+			]
+		},
+		"workflow_schedule": {
+			"rule": "ask",
+			"title": {
+				"en": "Switch a schedule at Executor",
+				"de": "Einen Zeitplan bei Executor schalten"
+			},
+			"names": ["schedule", "app"],
+			"fields": [
+				{
+					"path": "schedule",
+					"label": {
+						"en": "Schedule",
+						"de": "Zeitplan"
+					}
+				},
+				{
+					"path": "app",
+					"label": {
+						"en": "App",
+						"de": "App"
+					}
+				},
+				{
+					"path": "on",
+					"label": {
+						"en": "Runs by itself from now on",
+						"de": "Läuft ab jetzt von selbst"
+					},
+					"values": {
+						"true": {
+							"en": "Yes",
+							"de": "Ja"
+						},
+						"false": {
+							"en": "No",
+							"de": "Nein"
+						}
+					}
+				}
+			]
+		},
+		"app_delete": {
+			"rule": "ask",
+			"title": {
+				"en": "Delete an app at Executor",
+				"de": "Eine App bei Executor löschen"
+			},
+			"names": ["app"],
+			"fields": [
+				{
+					"path": "app",
+					"label": {
+						"en": "App",
+						"de": "App"
+					}
+				}
+			],
+			"facts": [
+				{
+					"path": "app",
+					"words": {
+						"en": "This can't be undone. Its page, workflows, schedules, runs and data all go.",
+						"de": "Das lässt sich nicht rückgängig machen. Ihre Seite, Workflows, Zeitpläne, Läufe und Daten sind weg."
+					}
+				}
 			]
 		}
 	}

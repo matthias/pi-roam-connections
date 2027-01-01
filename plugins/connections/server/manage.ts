@@ -3,6 +3,7 @@ import {
 	type Ctx,
 	forbidden,
 	invalid,
+	type JsonValue,
 	type PersonId,
 	type PiRoamPrincipal,
 	type Self,
@@ -35,6 +36,7 @@ import { Log } from "./log.ts";
 import { publicUrl } from "./net.ts";
 import type { AddedCredential, OfApp } from "./oauth.ts";
 import { type Pack, packFor } from "./packs.ts";
+import { addressFor } from "./pages.ts";
 import { restUrl } from "./rest.ts";
 import { dropSecrets, personalThing } from "./secret.ts";
 import { problem, SignIns } from "./sign-ins.ts";
@@ -283,6 +285,47 @@ export function managing(
 		appSignedIn: async (args: { account: AccountId; id: string }, ctx: Context) => {
 			await theirs(args.account, ctx);
 			return accounts.appSignedIn(args, ctx);
+		},
+		flows: async (args: { account: AccountId; app?: string }, ctx: Context) => {
+			await active(args.account, ctx);
+			return accounts.flows(args, ctx);
+		},
+		startFlow: async (
+			args: { account: AccountId; app: string; workflow: string; input: Record<string, JsonValue> },
+			ctx: Context,
+		) => {
+			await theirs(args.account, ctx);
+			return accounts.startFlow(args, ctx);
+		},
+		stopFlow: async (args: { account: AccountId; app: string; run: string }, ctx: Context) => {
+			await theirs(args.account, ctx);
+			return accounts.stopFlow(args, ctx);
+		},
+		timeFlow: async (args: { account: AccountId; app: string; schedule: string; on: boolean }, ctx: Context) => {
+			await theirs(args.account, ctx);
+			return accounts.timeFlow(args, ctx);
+		},
+		removeFlow: async (args: { account: AccountId; app: string }, ctx: Context) => {
+			await theirs(args.account, ctx);
+			return accounts.removeFlow(args, ctx);
+		},
+		openPage: async (args: { account: AccountId; app: string }, ctx: Context) => {
+			await theirs(args.account, ctx);
+			const { html, version } = await accounts.pageOf(args, ctx);
+			return { url: await addressFor(html, ctx), version };
+		},
+		askPage: async (
+			args: {
+				account: AccountId;
+				app: string;
+				tool: string;
+				input: Record<string, JsonValue>;
+				sure: boolean;
+			},
+			ctx: Context,
+		) => {
+			await theirs(args.account, ctx);
+			return accounts.askPage(args, ctx);
 		},
 		startSignIn: async (
 			{

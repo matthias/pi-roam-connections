@@ -2,12 +2,14 @@
 import {
 	arr,
 	BACKGROUND_CONTEXT,
+	bool,
 	type Context,
 	type Ctx,
 	type contribute,
 	epochNow,
 	invalid,
 	lit,
+	map,
 	method,
 	nul,
 	obj,
@@ -34,18 +36,25 @@ import {
 	Calls,
 	Connection,
 	type ConnectionsId,
+	Flow,
+	FlowRun,
+	FlowSchedule,
+	Json,
+	PageAnswer,
 	PersonalKind,
 	type ServiceTool,
 	sessionIn,
 } from "../contract.ts";
+import { isFlowTool } from "../flows.ts";
 import { readingWith } from "../lasting.ts";
 import { mailIn } from "../mail.ts";
+import { messages } from "../messages.ts";
 import { forGoogle, NEW_FILE } from "../new-file.ts";
 import type { Card } from "../pack.ts";
 import { connectionsPlugin } from "../plugin.ts";
 import { Rule } from "../rules.ts";
 import { type BuiltInId, builtIn, moreScope, SERVICES, titleOf } from "../services.ts";
-import { AddedCalls, Closed, listAdded, NotGranted, type Opens, ToolChanged, wordsOf } from "./added.ts";
+import { AddedCalls, Closed, listAdded, NotGranted, type Opens, type OwnTools, ToolChanged, wordsOf } from "./added.ts";
 import { Alone } from "./alone.ts";
 import { type AccountRow, Book, PERSONAL, PlaceId, secretThing } from "./book.ts";
 import { callThrough } from "./calls.ts";
@@ -62,6 +71,17 @@ import { OpenCalls } from "./open-calls.ts";
 import { renewWithApp, runsOut } from "./own-app.ts";
 import { cardOf, infoOf, type Pack, packFor, packForBuiltIn, under, viewOf } from "./packs.ts";
 import { type Credential, isFresh, PROVIDERS } from "./providers.ts";
+import {
+	FLOW_TOOLS,
+	flowsAt,
+	NotDone,
+	pageAt,
+	pageCall,
+	removeFlow,
+	startFlow,
+	stopFlow,
+	timeFlow,
+} from "./workflows.ts";
 import { packsFor, Written } from "./written.ts";
 
 type FacetHost = Parameters<typeof contribute>[0];
@@ -96,9 +116,18 @@ export const Accounts = connectionsPlugin.local("link", {
 		addApp: method(obj({ account: AccountId, entry: str(), name: str() }), str()),
 		signInApp: method(obj({ account: AccountId, app: str(), for: str(), again: opt(str()) }), AppSignIn),
 		appSignedIn: method(obj({ account: AccountId, id: str() }), oneOf("waiting", "done", "over")),
+		flows: method(obj({ account: AccountId, app: opt(str()) }), arr(Flow)),
+		startFlow: method(obj({ account: AccountId, app: str(), workflow: str(), input: map(Json) }), FlowRun),
+		stopFlow: method(obj({ account: AccountId, app: str(), run: str() }), FlowRun),
+		timeFlow: method(obj({ account: AccountId, app: str(), schedule: str(), on: bool() }), FlowSchedule),
+		removeFlow: method(obj({ account: AccountId, app: str() }), nul()),
+		pageOf: method(obj({ account: AccountId, app: str() }), obj({ html: str(), version: str() })),
+		askPage: method(obj({ account: AccountId, app: str(), tool: str(), input: map(Json), sure: bool() }), PageAnswer),
 	},
 });
 
+/** How long an agent waits for Pi to see what it just changed at Executor. */
+const LOOK_MS = 20_000;
 const packed = (pack: Pack | undefined): Pick<Connection, "pack"> => (pack ? { pack: infoOf(pack) } : {});
 
 /** The most accounts one place, or all people together, are read with. */
@@ -107,6 +136,10 @@ const MOST = 5000;
 export const encode = (credential: Credential | AddedCredential) =>
 	new TextEncoder().encode(JSON.stringify(credential));
 export const decode = (bytes: Uint8Array) => JSON.parse(new TextDecoder().decode(bytes)) as Credential;
+
+/** Tools of Pi's own that a service gets. */
+const ownOf = (added: Added): OwnTools | undefined => (isExecutor(added) ? FLOW_TOOLS : undefined);
+const isFlow = (added: Added, tool: string): boolean => isExecutor(added) && isFlowTool(tool);
 
 type Status = Pick<Connection, "status" | "problem" | "tools" | "sends" | "apps">;
 const OFF: Status = { status: "off", problem: "", tools: [] };
@@ -397,7 +430,9 @@ export function serveAccounts(host: FacetHost): void {
 			try {
 				const opens = await opensOf(row, wanted);
 				const pack = packOf(row);
-				const tools = here(under(pack, await listAdded(row.added, opens, pack?.rest, context.abortSignal)));
+				const tools = here(
+					under(pack, await listAdded(row.added, opens, pack?.rest, context.abortSignal, ownOf(row.added))),
+				);
 				const sends = pack?.app?.sendScopes && opens && "sends" in opens ? { sends: opens.sends === true } : {};
 				if (!current()) return;
 				set(account, { status: "connected", problem: "", tools, ...sends, ...behind(row, tools) });
@@ -430,7 +465,8 @@ export function serveAccounts(host: FacetHost): void {
 			const listed = (found: ServiceTool[]) => {
 				const tools = here(under(packOf(row), found));
 				// A pack's own action asks no server for its list.
-				if (one.pack === undefined && packOf(row)?.rest?.actions[call.tool]) return tools;
+				if (one.pack === undefined && (packOf(row)?.rest?.actions[call.tool] || isFlow(one, call.tool)))
+					return tools;
 				const now = statusOf(account);
 				const marks = (all: readonly ServiceTool[]) => all.map((tool) => tool.mark).join();
 				if (wantedOf(account) === wanted && now?.status === "connected" && marks(now.tools) !== marks(tools))
@@ -438,14 +474,22 @@ export function serveAccounts(host: FacetHost): void {
 				return tools;
 			};
 			try {
-				return await addedCalls.send(
+				const done = await addedCalls.send(
 					line,
 					one,
 					await opensOf(row, wanted),
 					call,
-					{ mark, listed, rest: packOf(row)?.rest },
+					{ mark, listed, extra: ownOf(one), rest: packOf(row)?.rest },
 					signal,
 				);
+				// An app came, went or needs other accounts now. The agent hears of it once Pi knows the app too: it asks for
+				// that app's account next. What was done stays done, so a slow look doesn't hold the answer back for long.
+				if (isExecutor(one) && isFlowTool(call.tool) && /_(?:save|delete)$/.test(call.tool))
+					await Promise.race([
+						refreshApps(account).catch(() => {}),
+						new Promise((resolve) => setTimeout(resolve, LOOK_MS).unref()),
+					]);
+				return done;
 			} catch (error) {
 				if (error instanceof ToolChanged)
 					throw invalid("args", "connections: the service changed this tool, so nothing was done. Call it again.");
@@ -465,6 +509,9 @@ export function serveAccounts(host: FacetHost): void {
 			}
 		};
 
+		/** Which tools of an app only read, since its page was last opened. */
+		const readsOf = new Map<string, ReadonlySet<string>>();
+		const pageKey = (account: AccountId, app: string) => `${account} ${app}`;
 		const refreshApps = async (account: AccountId) => {
 			// Goes on when whoever asked is gone.
 			const now = statusOf(account)?.status;
@@ -479,6 +526,10 @@ export function serveAccounts(host: FacetHost): void {
 			try {
 				return await work(row.added, await opensOf(row, wanted));
 			} catch (error) {
+				if (error instanceof NotDone)
+					throw invalid("args", `connections: ${error.message}`, {
+						message: messages.message("says", row.added.title, error.message),
+					});
 				if (!(error instanceof Closed)) throw error;
 				if (wantedOf(account) === wanted) set(account, AGAIN);
 				throw invalid("args", `connections: ${titleAt(row)} needs a person to sign in again`);
@@ -761,6 +812,33 @@ export function serveAccounts(host: FacetHost): void {
 				const how = await behindOf(account, (added, opens) => signedInAt(added, opens, id, ctx.abortSignal));
 				if (how === "done") await refreshApps(account);
 				return how;
+			},
+			flows: ({ account, app }, ctx) =>
+				behindOf(account, (added, opens) => flowsAt(added, opens, app, ctx.abortSignal)),
+			startFlow: ({ account, ...what }, ctx) =>
+				behindOf(account, (added, opens) => startFlow(added, opens, what, ctx.abortSignal)),
+			stopFlow: ({ account, ...what }, ctx) =>
+				behindOf(account, (added, opens) => stopFlow(added, opens, what, ctx.abortSignal)),
+			timeFlow: ({ account, ...what }, ctx) =>
+				behindOf(account, (added, opens) => timeFlow(added, opens, what, ctx.abortSignal)),
+			removeFlow: async ({ account, app }, ctx) => {
+				await behindOf(account, (added, opens) => removeFlow(added, opens, app, ctx.abortSignal));
+				await refreshApps(account);
+				return null;
+			},
+			pageOf: async ({ account, app }, ctx) => {
+				const { html, reads, version } = await behindOf(account, (added, opens) =>
+					pageAt(added, opens, app, ctx.abortSignal),
+				);
+				readsOf.set(pageKey(account, app), reads);
+				return { html, version };
+			},
+			askPage: async ({ account, sure, ...what }, ctx) => {
+				// As Executor names it among an agent's tools, and so as a person's rule does.
+				const name = `${what.app}_${what.tool}`.replace(/[^A-Za-z0-9]/g, "_");
+				if (rowOf(account)?.toolRules[name]?.rule === "never") return { kind: "never" } as const;
+				if (!sure && !readsOf.get(pageKey(account, what.app))?.has(what.tool)) return { kind: "ask" } as const;
+				return behindOf(account, (added, opens) => pageCall(added, opens, what, ctx.abortSignal));
 			},
 			reconnect: async ({ account }) => {
 				const row = rowOf(account);

@@ -1,7 +1,8 @@
 // What a person does with the apps behind an account at Executor, wherever one is shown: on its page, on a card in the
 // chat, or as a thing. The press is the person's yes, and signing in happens on Executor's own page, in a tab of its own.
 import { Button, ButtonLink } from "@earendil-works/elanor-react";
-import { PI_WORKSPACE, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { PI_WORKSPACE, ThingsList, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	ConfirmSheet,
 	ErrorLine,
@@ -11,6 +12,7 @@ import {
 	SearchField,
 	useAction,
 	useHeld,
+	useHeldEach,
 	useHost,
 	useLinks,
 	useMakeIn,
@@ -20,7 +22,15 @@ import {
 	useRolePlaces,
 } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
-import { type AppBehind, type AppFound, AppKind, type Connection, ConnectionsKind, Mine } from "../contract.ts";
+import {
+	type AppBehind,
+	type AppFound,
+	AppKind,
+	type AppKindId,
+	type Connection,
+	ConnectionsKind,
+	Mine,
+} from "../contract.ts";
 import { messages } from "../messages.ts";
 import { CableIcon } from "./cable-icon.tsx";
 import { appLogo, fileOf } from "./logos.tsx";
@@ -47,7 +57,14 @@ export function AppTile({
 	readonly large?: boolean;
 }) {
 	const logo = fileOf(host) ? { service: "added-behind", host } : appLogo(id);
-	return <Tile large={large} name={title} service={logo.service} url={logo.host ? `https://${logo.host}/` : ""} />;
+	// One of the person's own making has no logo.
+	if (!logo.host && logo.service === "added-behind")
+		return (
+			<span aria-hidden="true" className={large ? `${styles.tile} ${styles.large}` : styles.tile}>
+				<CableIcon />
+			</span>
+		);
+	return <Tile large={large} name={title} service={logo.service} url={`https://${logo.host}/`} />;
 }
 
 /** Whether the person signed in to the account: what is changed behind it, is changed in the name of whoever did. */
@@ -174,17 +191,72 @@ export function OpenPage({ app: { page } }: { readonly app: AppBehind }) {
 	) : null;
 }
 
-/** Its own page, and a place in Pi. */
-export function AppActions({ app }: { readonly app: AppBehind }) {
+type Kept = { readonly workspace: WorkspaceId; readonly thing: AppKindId };
+const PLACES = { containers: true } as const;
+const LIST = ["list"] as const;
+const REF = ["ref"] as const;
+/** Where an app stands as a thing, by its `AppBehind.id`: Pi itself before a project. `undefined` while Pi looks. */
+export function useKept(): ReadonlyMap<string, Kept> | undefined {
+	const seen = useRolePlaces(PI_WORKSPACE, PLACES);
+	const rows = seen.kind === "ready" ? [...seen.rows].sort((a, b) => a.path.length - b.path.length) : [];
+	const lists = useHeldEach(
+		ThingsList,
+		rows.map(({ workspace }) => ({ workspace, kind: AppKind.name, from: "here" as const })),
+		LIST,
+	);
+	const things = rows.flatMap(({ workspace }, at): Kept[] => {
+		const hold = lists[at];
+		return (hold?.kind === "ready" ? hold.held.data.list.rows : [])
+			.filter(({ letIn }) => letIn)
+			.map(({ thing }) => ({ workspace, thing: thing as AppKindId }));
+	});
+	const holds = useHeldEach(AppKind.contract, things, REF);
+	if (seen.kind === "loading" || [...lists, ...holds].some(({ kind }) => kind === "loading")) return undefined;
+	const kept = new Map<string, Kept>();
+	for (const [at, one] of things.entries()) {
+		const hold = holds[at];
+		if (hold?.kind === "ready" && !kept.has(hold.held.data.ref.id)) kept.set(hold.held.data.ref.id, one);
+	}
+	return kept;
+}
+
+/** Opens it where it stands, or puts it in a place first. */
+export function AppOpen({
+	app,
+	kept,
+}: {
+	readonly app: AppBehind;
+	readonly kept: ReadonlyMap<string, Kept> | undefined;
+}) {
 	const { t } = useMessages(messages);
+	const links = useLinks();
 	const [keeping, setKeeping] = useState(false);
-	return (
-		<div className={styles.inline}>
-			<OpenPage app={app} />
-			<Button hierarchy="secondary" onClick={() => setKeeping(true)}>
+	const there = kept?.get(app.id);
+	if (!kept) return null;
+	return there ? (
+		<Button
+			aria-label={t("appOpenName", app.title)}
+			hierarchy="secondary"
+			onClick={() => links.open({ kind: "thing", ...there })}
+		>
+			{t("pageShow")}
+		</Button>
+	) : (
+		<>
+			<Button aria-label={t("appKeepTitle", app.title)} hierarchy="secondary" onClick={() => setKeeping(true)}>
 				{t("appKeep")}
 			</Button>
 			{keeping ? <Keep app={app} onClose={() => setKeeping(false)} /> : null}
+		</>
+	);
+}
+
+/** Its own page, and its place in Pi. */
+export function AppActions({ app }: { readonly app: AppBehind }) {
+	return (
+		<div className={styles.inline}>
+			<OpenPage app={app} />
+			<AppOpen app={app} kept={useKept()} />
 		</div>
 	);
 }
@@ -201,7 +273,10 @@ function Keep({ app, onClose }: { readonly app: AppBehind; readonly onClose: () 
 	const seen = useRolePlaces(PI_WORKSPACE, MAKES_APP);
 	const [chosen, setChosen] = useState<WorkspaceId>();
 	if (seen.kind === "loading") return null;
-	const places = seen.kind === "ready" ? [...seen.rows].sort((a, b) => a.path.length - b.path.length) : [];
+	// Chats hold things too, but nobody looks for an app in one later.
+	const places = (seen.kind === "ready" ? [...seen.rows] : [])
+		.filter(({ kind }) => kind !== SessionWorkspace.name)
+		.sort((a, b) => a.path.length - b.path.length);
 	// A project before Pi itself: that is where people work together.
 	const place = chosen ?? (places[1] ?? places[0])?.workspace;
 	return (
@@ -211,11 +286,11 @@ function Keep({ app, onClose }: { readonly app: AppBehind; readonly onClose: () 
 			onClose={onClose}
 			onConfirm={async (context) => {
 				if (!place) return;
-				const thing = await host.root(
-					(ctx) => makeIn(place, AppKind, { name: app.title, input: refOf(app) }, ctx as never),
+				const { thing } = await host.root(
+					(ctx) => makeIn(place, AppKind, { name: app.title, input: refOf(app) }, ctx),
 					context,
 				);
-				links.open({ kind: "thing", workspace: place, thing: thing as never });
+				links.open({ kind: "thing", workspace: place, thing });
 			}}
 			text={t(place ? "appKeepText" : "appKeepNone")}
 			title={t("appKeepTitle", app.title)}

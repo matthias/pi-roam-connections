@@ -359,14 +359,21 @@ describe("the one way", () => {
 		assert.equal(added.match(/\.callTool\(/g)?.length, 1);
 		// What Pi looks up at Executor by itself only reads. The rest needs a person's press, and there is no other way.
 		const executor = readFileSync(new URL("server/executor.ts", root), "utf8");
-		assert.equal(executor.match(/callTool\b/g)?.length, 1);
+		assert.equal(executor.match(/callTool\b/g)?.length, 2);
 		assert.match(executor, /\.callTool\("call", \{ calls: asked \}/);
 		assert.match(executor, /!calls\.every\(\(\{ path \}\) => READS\.includes\(path\)\)\) return \[\]/);
+		assert.match(executor, /!calls\.every\(\(\{ path \}\) => FLOWS\.includes\(path\)\)\)\s*throw/);
+		// The page of an app reaches that app, never Executor's own.
+		assert.match(executor, /app === MANAGER \|\| !TOOL\.test\(tool\)\) throw/);
+		assert.match(executor, /tools\[\$\{JSON\.stringify\(app\)\}\]\.\$\{tool\}`, input \}\] \}/);
+		assert.deepEqual(using(/\baskApp\b/), ["server/executor.ts", "server/workflows.ts"]);
+		assert.deepEqual(using(/\binTeamAt\b/), ["server/executor.ts", "server/workflows.ts"]);
+		assert.deepEqual(using(/from "\.\/workflows\.ts"/), ["server/account.ts"]);
 		assert.match(executor, /if \(!ACTS\.includes\(path\)\) throw/);
 		assert.equal(
 			executor.match(/await reach\(client/g)?.length,
-			4,
-			"looking up and acting, each with whose team it is",
+			5,
+			"looking up, acting and workflows, the first two with whose team it is",
 		);
 		const paths = (name: string) =>
 			new RegExp(`const ${name} = \\[([^\\]]*)\\]`).exec(executor)?.[1]?.match(/[\w.]+/g);
@@ -388,6 +395,23 @@ describe("the one way", () => {
 		assert.deepEqual(using(/\.(?:addApp|findApps|signInApp|appSignedIn)\(/), [
 			"server/manage.ts",
 			"web/app-parts.tsx",
+		]);
+		assert.deepEqual(using(/\.(?:startFlow|stopFlow|timeFlow|removeFlow)\(/), ["server/manage.ts", "web/flows.tsx"]);
+		assert.deepEqual(paths("FLOWS"), [
+			"appManagement.list",
+			"appManagement.source",
+			"appManagement.create",
+			"appManagement.deploy",
+			"appManagement.commit",
+			"apps.remove",
+			"framework.release",
+			"schedules.definitions",
+			"schedules.configure",
+			"tools.index",
+			"workflows.definitions",
+			"workflows.list",
+			"workflows.start",
+			"workflows.terminate",
 		]);
 	});
 });

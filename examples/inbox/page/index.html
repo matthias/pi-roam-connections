@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width">
+		<title>Inbox</title>
+		<link rel="stylesheet" href="style.css">
+	</head>
+	<body>
+		<header>
+			<h1 id="title">Inbox</h1>
+			<input id="search" type="search" placeholder="Search" aria-label="Search" hidden>
+			<span id="count" aria-live="polite"></span>
+		</header>
+		<main id="list" role="listbox" aria-label="Inbox" tabindex="-1"></main>
+		<article id="reader" hidden></article>
+		<form id="writer" hidden>
+			<input id="to" aria-label="To" placeholder="To" autocomplete="off">
+			<input id="subject" aria-label="Subject" placeholder="Subject" autocomplete="off">
+			<textarea id="text" aria-label="Text" rows="6"></textarea>
+			<footer><button type="submit"><kbd id="done">⌘ Enter</kbd> <span id="act">send</span></button><button type="button" id="leave"><kbd>Esc</kbd> close</button></footer>
+		</form>
+		<p id="said" role="status" hidden></p>
+		<footer id="keys"></footer>
+		<script src="mail.js"></script>
+		<script src="views.js"></script>
+		<script src="keys.js"></script>
+	</body>
+</html>

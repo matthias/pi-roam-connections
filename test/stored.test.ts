@@ -146,7 +146,7 @@ it("changes no stored shape without a new version", () => {
 		"rule, version 1": "b379813b40de",
 		"tool rule, version 1": "340ac69ed836",
 		"approval, version 3": "a2cae52f47b1",
-		"consent, version 10": "cda2b0673913",
+		"consent, version 11": "8e840dff87a4",
 		"connect, version 1": "e2c6bc9af63b",
 		"connector, version 1": "4a2e4e045f27",
 	});

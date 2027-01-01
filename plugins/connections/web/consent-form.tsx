@@ -188,7 +188,9 @@ function Over({
 	const things = thingsIn(given);
 	const [first] = things;
 	const names = card ?? ownCard(service, tool);
-	const about = visible(input.about?.title ?? "") || nameOf(given, names, words) || nameOf(first, names, words);
+	// A name for all of it stands alone: what is in it, such as the files of an app, isn't counted.
+	const whole = visible(input.about?.title ?? "") || nameOf(given, names, words);
+	const one = nameOf(first, names, words);
 	return (
 		<Collapsible.Root>
 			<Collapsible.Trigger className={styles.overRow}>
@@ -196,7 +198,7 @@ function Over({
 					<Logo host={card?.host ?? input.host} service={service} />
 				</span>
 				<span className={styles.overWords}>
-					{things.length > 1 && about ? t("andMore", about, things.length - 1) : about || t("details")}
+					{whole || (things.length > 1 && one ? t("andMore", one, things.length - 1) : one || t("details"))}
 					{status === "resolved" ? <span className={styles.quiet}>{` · ${t("answered", t(yes))}`}</span> : null}
 				</span>
 				<ExpandMoreIcon />

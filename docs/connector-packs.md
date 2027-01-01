@@ -128,6 +128,7 @@ The key is the tool's name as the service lists it. For each:
 | `names` | Where a thing's own name is, the first that is there. Used for lists and the answered card |
 | `fields` | Labels and order. `path` goes through lists without numbers: `pages.content` is the content of every page |
 | `fields[].as` | `markdown`, `date`, `link` and the others in `As` in `plugins/connections/pack.ts` |
+| `fields[].language` | For `code`: what it is written in, such as `python` or `typescript`, so that it is colored. Without it, a field `path` beside it says so by the file's ending. A list whose things are only a name and `code` shows as files |
 | `fields[].values` | Words for fixed values; the value itself stays beside them |
 | `fields[].minor` | `true` for a field nobody decides by, such as a sort order: it stands in one small line under the others |
 | `facts` | Up to 5 short lines under the fields. Each reads the text at `path`: `count` (`characters`, or `x` as X counts them) with `max` says how long it is; `words` stand as they are, `withLink` instead of them when the text has a link in it |

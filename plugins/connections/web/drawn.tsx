@@ -7,10 +7,11 @@ import {
 	type MarkdownImageProps,
 	type MarkdownLinkProps,
 } from "@earendil-works/elanor-markdown/react";
-import { useMessages } from "@earendil-works/pi-roam/v1/web";
+import { CodeText, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useMemo, useState } from "react";
 import { messages } from "../messages.ts";
 import { type As, visible, type Words } from "../pack.ts";
+import { Code, type CodeFile } from "./code.tsx";
 import styles from "./styles.module.css";
 
 /** Words in the reader's language, else as they are. */
@@ -91,13 +92,16 @@ export const COMPONENTS: Partial<MarkdownComponents> = {
 const MOST_CHARACTERS = 600;
 const MOST_LINES = 10;
 
-/** One text, whole. A long one is folded, says how long it is, and opens in place; code never is. `row`: in a table, a day is enough. */
+/** One text, whole. A long one is folded, says how long it is, and opens in place; code has its own box. `row`: in a table, a day is enough.
+ *  `of`: the file or the language of code. */
 export function Drawn({
 	as,
+	of,
 	row = false,
 	text: raw,
 }: {
 	readonly as?: As | undefined;
+	readonly of?: Omit<CodeFile, "text"> | undefined;
 	readonly row?: boolean;
 	readonly text: string;
 }) {
@@ -121,6 +125,14 @@ export function Drawn({
 			minimumFractionDigits: as === "amount" ? 2 : 0,
 			maximumFractionDigits: Math.max(as === "amount" ? 2 : 0, text.split(".")[1]?.replace(/0+$/, "").length ?? 0),
 		}).format(Number(text));
+	if (as === "code")
+		return row || (text.length <= 200 && !text.trim().includes("\n")) ? (
+			<code className={styles.code}>
+				<CodeText code={text} language={of?.language} />
+			</code>
+		) : (
+			<Code path="" {...of} text={raw} />
+		);
 	if (/^https:\/\/\S+$/.test(text))
 		return (
 			<a className={styles.inText} href={text} rel="noopener noreferrer" target="_blank">
@@ -132,10 +144,9 @@ export function Drawn({
 			<Markdown breaks components={COMPONENTS} text={text} />
 		</div>
 	) : (
-		<div className={as === "code" ? styles.code : styles.plainText}>{text}</div>
+		<div className={styles.plainText}>{text}</div>
 	);
-	// Code does something once it is allowed: none of it hides behind a button.
-	if (as === "code" || (text.length <= MOST_CHARACTERS && text.split("\n").length <= MOST_LINES)) return whole;
+	if (text.length <= MOST_CHARACTERS && text.split("\n").length <= MOST_LINES) return whole;
 	return (
 		<div>
 			<div className={open ? undefined : styles.folded}>{whole}</div>

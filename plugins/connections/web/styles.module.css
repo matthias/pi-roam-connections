@@ -145,7 +145,9 @@ img[data-logo] {
 	font: var(--semantic-typography-ui-secondary);
 }
 .count {
-	flex: none;
+	flex: 0 1 auto;
+	max-inline-size: 45%;
+	text-align: end;
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
 }
@@ -192,7 +194,7 @@ img[data-logo] {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 8px;
-	padding: 0 16px 14px 60px;
+	padding: 0 16px 14px 64px;
 }
 /* An app at Executor as a page of its own. */
 .screen {
@@ -240,7 +242,10 @@ img[data-logo] {
 	gap: 10px;
 }
 .item .progress {
-	padding: 0 16px 14px 60px;
+	padding: 0 16px 14px 64px;
+}
+.asking {
+	padding: 0 16px 14px;
 }
 .notes {
 	display: grid;
@@ -323,6 +328,10 @@ img[data-logo] {
 	padding: 0;
 	list-style: none;
 }
+/* Pi's row cuts off what stands out of its end, so the ring of the focus goes inside. */
+.place button:focus-visible {
+	outline-offset: -3px;
+}
 .choices {
 	display: grid;
 	gap: 10px;
@@ -337,6 +346,67 @@ img[data-logo] {
 .choice:has([data-checked]) {
 	border-color: var(--semantic-color-border-information);
 	box-shadow: inset 0 0 0 1px var(--semantic-color-border-information);
+}
+/* Lines inside a box that is there already: no frames and headings of their own. */
+.flat {
+	margin: 0 -6px;
+	padding: 0;
+	list-style: none;
+}
+.flat > li {
+	border: 0;
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+.flat .row {
+	min-block-size: 52px;
+	padding-inline: 6px;
+}
+/* Pi's rows with a switch, in a box like the ones beside them. */
+.planned > li {
+	border: 0;
+	padding-inline: 10px;
+}
+.planned > li + li {
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+/* One run in a line: what came of it, and when. */
+.row.run {
+	min-block-size: 44px;
+	padding-block: 8px;
+}
+.gist {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ran {
+	flex: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+.ran.warning {
+	color: var(--semantic-color-text-warning);
+}
+@media (width < 48rem) {
+	.row.run {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 2px 12px;
+	}
+	.run > .ran {
+		grid-row: 2;
+	}
+	.run > :last-child:not(.ran) {
+		grid-area: 1 / 2 / span 2;
+		align-self: center;
+	}
+}
+.ranWith {
+	padding: 0 16px 14px;
+}
+.flat .asking,
+.flat .ranWith {
+	padding-inline: 6px;
 }
 .activity > li {
 	display: flex;
@@ -975,16 +1045,91 @@ img[data-logo] {
 	color: var(--semantic-color-text-link);
 	overflow-wrap: anywhere;
 }
-.exact {
+/* Elanor's snippet, at most this high. Long lines wrap: nothing stands out of sight to the side. */
+.codeBox {
+	--semantic-typography-code-primary: var(--semantic-typography-code-secondary);
+	margin-block-start: 4px;
+	tab-size: 2;
+
+	> [dir="ltr"] {
+		max-block-size: 320px;
+		overflow: auto;
+		overscroll-behavior: auto;
+	}
+	code {
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+}
+.codeLong {
+	flex: none;
+	margin-inline-start: auto;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+.thing > .codeLong + svg {
+	margin-inline-start: 0;
+}
+.codeViewport {
+	inset-block-start: max(
+		var(--safe-area-inset-top, 0px),
+		calc(var(--titlebar-area-y, 0px) + var(--titlebar-area-height, 0px))
+	);
+}
+.codeModal.codeModal {
+	display: grid;
+	grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+	gap: 0;
+	box-sizing: border-box;
+	inline-size: min(72rem, 100%);
+	block-size: min(56rem, calc(100dvh - 2 * var(--semantic-dimension-space-padding-medium)));
+	padding: 0;
+	overflow: hidden;
+
+	&[data-several] {
+		grid-template-columns: 15rem minmax(0, 1fr);
+	}
+}
+.codeHead {
+	display: flex;
+	grid-column: 1 / -1;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 12px 8px 20px;
+	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+.codeTitle.codeTitle {
+	min-inline-size: 0;
+	margin: 0;
+	font: var(--semantic-typography-ui-primary);
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+.codeTree {
 	overflow: auto;
-	max-block-size: 320px;
-	margin: 6px 0 0;
-	padding: 10px 12px;
-	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
-	border-radius: var(--semantic-dimension-radius-small);
-	font-size: 12px;
+	padding: 8px;
+	border-inline-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+.codeWhole {
+	min-inline-size: 0;
+	margin: 0;
+	padding: 12px 20px;
+	overflow: auto;
+	color: var(--semantic-color-text-code);
+	font: var(--semantic-typography-code-secondary);
+	tab-size: 2;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
+}
+@media (width < 48rem) {
+	.codeModal.codeModal[data-several] {
+		grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+	}
+	.codeTree {
+		max-block-size: 30dvh;
+		border-inline-end: 0;
+		border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	}
 }
 .result {
 	overflow: hidden;
@@ -1121,5 +1266,41 @@ img[data-logo] {
 
 	@media (max-width: 47.99rem) {
 		block-size: 2.75rem;
+	}
+}
+/* The page of an app at Executor: as high as what is around it lets it be. */
+.appPage {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	block-size: 100%;
+	min-block-size: 0;
+
+	> iframe {
+		flex: 1;
+		min-block-size: 0;
+		inline-size: 100%;
+		border: 0;
+		background: transparent;
+	}
+	> iframe[data-shown="false"] {
+		visibility: hidden;
+	}
+}
+.appInChat {
+	block-size: 440px;
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+.appFull {
+	display: grid;
+	/* Beside a chat Pi lays the view out in a flex box without a height of its own, where a percentage gives nothing. */
+	flex: 1;
+	grid-template-rows: auto minmax(0, 1fr);
+	block-size: 100%;
+	min-inline-size: 0;
+
+	> .hero {
+		padding: 12px 20px;
+		border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
 	}
 }

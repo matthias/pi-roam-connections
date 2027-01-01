@@ -18,6 +18,8 @@ export const CardField = obj({
 	path: str({ min: 1, max: 300 }),
 	label: opt(Words),
 	as: opt(As),
+	/** What `code` is written in, such as `python`. Without it the name of the file beside it says so. */
+	language: opt(str({ min: 1, max: 40 })),
 	/** Words for fixed values. The value itself stays beside them. */
 	values: opt(map(Words)),
 	/** Not what a person decides by: it stands in one small line with the others of its kind. Never left out. */

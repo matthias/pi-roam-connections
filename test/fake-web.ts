@@ -66,6 +66,8 @@ export class FakeWeb {
 	lacks: { [tool: string]: string } = {};
 	/** What Cloudflare or Executor lets apps ask for. */
 	scopes: string[] = [];
+	/** How long Executor takes for each answer. */
+	slow = 0;
 	#count = 0;
 	#waiting = new Map<unknown, (result: Json) => void>();
 	#server = http.createServer((request, response) => {
@@ -173,6 +175,7 @@ export class FakeWeb {
 				if (pathname === "/register") return json({ ...(JSON.parse(body) as Json), client_id: "client-1" }, 201);
 				if (pathname === "/token") return this.#token(new URLSearchParams(body), json);
 				if (pathname !== "/mcp") return json({}, 404);
+				if (this.slow > 0) await new Promise((resolve) => setTimeout(resolve, this.slow));
 				const where = `resource_metadata="https://${host}/.well-known/oauth-protected-resource/mcp"`;
 				if (!this.access.has(bearer))
 					return json({}, 401, { "www-authenticate": `Bearer ${where}, scope="user:read account:read"` });
