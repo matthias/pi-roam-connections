@@ -222,6 +222,33 @@ it("writes the inbox, shows its page, and lets it change things only after a yes
 		await page.open(`/at/w/${card}`);
 		await browser.wait(`document.querySelector("iframe")?.dataset.shown === "true"`);
 		await shot("card");
+		// From the card to a place of its own, as a person does it: the chat itself isn't offered.
+		await press("Put in a project");
+		await sees("Put Inbox in a project");
+		assert.ok(!String(await browser.evaluate(`document.querySelector("[role=dialog]").innerText`)).includes("Mail"));
+		await shot("put");
+		await press("Put there");
+		await browser.wait(`/\\/t\\/[0-9a-f-]{36}/.test(location.pathname)`);
+		await browser.wait(`document.querySelector("iframe")?.dataset.shown === "true"`);
+		await sees("Settings");
+		await shot("put-there");
+
+		// Beside a chat it is narrow, and still as high as the window.
+		const beside = await as(async (ctx) => {
+			const { connections } = await ctx.get(Mine, {});
+			await until(connections, (all) => all.length > 0, within("the account", ctx));
+			const make = (await ctx.get(Workspace, { workspace: card })).makeThing!;
+			const input = { id: app.slug, title: app.name, host: "" };
+			return (await make({ kind: AppKind.name, name: app.name, input }, ctx)).thing;
+		});
+		await page.open(`/at/w/${card}`);
+		await browser.wait(`location.pathname.endsWith("${card}")`);
+		await page.open(`${await browser.evaluate("location.pathname")}/-/~thing/${beside}`);
+		const frames = `[...document.querySelectorAll("iframe")].map((one) => Math.round(one.getBoundingClientRect().height))`;
+		await browser.wait(`document.querySelectorAll('iframe[data-shown="true"]').length === 2`);
+		await shot("beside");
+		const heights = (await browser.evaluate(frames)) as number[];
+		assert.ok(Math.max(...heights) > 550, `too low: ${heights}`);
 	} finally {
 		await page.close(context);
 		web.uninstall();

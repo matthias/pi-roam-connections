@@ -2,6 +2,7 @@
 // chat, or as a thing. The press is the person's yes, and signing in happens on Executor's own page, in a tab of its own.
 import { Button, ButtonLink } from "@earendil-works/elanor-react";
 import { PI_WORKSPACE, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	ConfirmSheet,
 	ErrorLine,
@@ -208,7 +209,10 @@ function Keep({ app, onClose }: { readonly app: AppBehind; readonly onClose: () 
 	const seen = useRolePlaces(PI_WORKSPACE, MAKES_APP);
 	const [chosen, setChosen] = useState<WorkspaceId>();
 	if (seen.kind === "loading") return null;
-	const places = seen.kind === "ready" ? [...seen.rows].sort((a, b) => a.path.length - b.path.length) : [];
+	// Chats hold things too, but nobody looks for an app in one later.
+	const places = (seen.kind === "ready" ? [...seen.rows] : [])
+		.filter(({ kind }) => kind !== SessionWorkspace.name)
+		.sort((a, b) => a.path.length - b.path.length);
 	// A project before Pi itself: that is where people work together.
 	const place = chosen ?? (places[1] ?? places[0])?.workspace;
 	return (
@@ -218,11 +222,11 @@ function Keep({ app, onClose }: { readonly app: AppBehind; readonly onClose: () 
 			onClose={onClose}
 			onConfirm={async (context) => {
 				if (!place) return;
-				const thing = await host.root(
-					(ctx) => makeIn(place, AppKind, { name: app.title, input: refOf(app) }, ctx as never),
+				const { thing } = await host.root(
+					(ctx) => makeIn(place, AppKind, { name: app.title, input: refOf(app) }, ctx),
 					context,
 				);
-				links.open({ kind: "thing", workspace: place, thing: thing as never });
+				links.open({ kind: "thing", workspace: place, thing });
 			}}
 			text={t(place ? "appKeepText" : "appKeepNone")}
 			title={t("appKeepTitle", app.title)}

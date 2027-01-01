@@ -12,6 +12,10 @@
 - **Code on cards** is colored by its language and says how many lines it has. A long one scrolls in its box, and a button opens it large. Several files open beside a tree of their folders. This is so for code that an agent runs, files it writes to GitHub, connectors it makes and the exact call under **Show details**.
 - An app without a logo shows an icon instead of its first letter.
 
+### Fixed
+
+- **Put in a project** opens the app where you put it, instead of a page that says "Not available". It offers projects and the whole of Pi, no longer chats.
+
 ## [0.1.9] - 2026-12-31
 
 ### New

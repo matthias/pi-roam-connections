@@ -328,6 +328,10 @@ img[data-logo] {
 	padding: 0;
 	list-style: none;
 }
+/* Pi's row cuts off what stands out of its end, so the ring of the focus goes inside. */
+.place button:focus-visible {
+	outline-offset: -3px;
+}
 .choices {
 	display: grid;
 	gap: 10px;
@@ -1228,8 +1232,11 @@ img[data-logo] {
 }
 .appFull {
 	display: grid;
+	/* Beside a chat Pi lays the view out in a flex box without a height of its own, where a percentage gives nothing. */
+	flex: 1;
 	grid-template-rows: auto minmax(0, 1fr);
 	block-size: 100%;
+	min-inline-size: 0;
 
 	> .hero {
 		padding: 12px 20px;

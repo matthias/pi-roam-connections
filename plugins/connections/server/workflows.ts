@@ -200,7 +200,9 @@ const misplaced = (path: string): boolean =>
 const filesOf = (value: unknown): File[] => list(value).filter((one): one is File => typeof one.path === "string");
 
 async function sourceOf(ask: AskThere, app: AppThere): Promise<{ readonly revision: string; readonly files: File[] }> {
-	const source = await must(ask, "appManagement.source", { path: { app: app.id } });
+	return sourceIn(await must(ask, "appManagement.source", { path: { app: app.id } }));
+}
+function sourceIn(source: unknown): { readonly revision: string; readonly files: File[] } {
 	const { files, revision } = isRecord(source) ? source : {};
 	const commit = isRecord(revision) ? revision.commit : undefined;
 	if (typeof commit !== "string") return refuse("Executor gave no usable answer");
@@ -338,9 +340,15 @@ export const pageAt = (
 		opens,
 		async (ask) => {
 			const app = await appCalled(ask, slug);
-			const { files, revision } = await sourceOf(ask, app);
+			const input = { path: { app: app.id } };
+			// Asked at once: a person waits for this.
+			const [source, index] = await ask([
+				{ path: "appManagement.source", input },
+				{ path: "tools.index", input },
+			]);
+			if (source && "problem" in source) refuse(source.problem || "Executor gave no usable answer");
+			const { files, revision } = sourceIn(answerOf(source));
 			const html = pageOf(files) ?? refuse(`"${slug}" has no page`);
-			const [index] = await ask([{ path: "tools.index", input: { path: { app: app.id } } }]);
 			const there = answerOf(index);
 			// As its code has each tool, whatever Executor lists for agents. Without an answer, each may change something.
 			const reads = (isRecord(there) && Array.isArray(there.items) ? there.items : []).flatMap((tool) =>

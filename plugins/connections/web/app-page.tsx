@@ -126,6 +126,8 @@ export function AppPage({
 	const [shown, setShown] = useState(false);
 	const [asking, setAsking] = useState<readonly Call[]>([]);
 	const [broke, setBroke] = useState("");
+	/** Kept here: `useAction` forgets it once Pi reaches the account anew, and the page would seem to open forever. */
+	const [failed, setFailed] = useState("");
 	const loads = useRef(0);
 	const dressed = useRef<{ readonly to?: Window; readonly key: string }>({ key: "" });
 	const at = { account, app: app.id };
@@ -134,9 +136,11 @@ export function AppPage({
 		setShown(false);
 		setAsking([]);
 		setBroke("");
+		setFailed("");
 		const result = await opening.overlap((ctx) => manage.openPage(at, ctx));
 		loads.current = 0;
 		if (result.kind === "done") setPage(result.value);
+		else setFailed(result.error);
 	});
 	// biome-ignore lint/correctness/useExhaustiveDependencies: opened anew for another app.
 	useEffect(() => void open(), [account, app.id]);
@@ -225,7 +229,16 @@ export function AppPage({
 	};
 	return (
 		<div className={styles.appPage} ref={box}>
-			{opening.error ? <ErrorLine text={opening.error} /> : null}
+			{failed ? (
+				<>
+					<ErrorLine text={failed} />
+					<div className={styles.actions}>
+						<Button hierarchy="secondary" onClick={() => void open()}>
+							{t("retry")}
+						</Button>
+					</div>
+				</>
+			) : null}
 			{page ? (
 				<iframe
 					data-shown={shown}
@@ -242,7 +255,7 @@ export function AppPage({
 					src={page.url}
 					title={app.title}
 				/>
-			) : opening.error ? null : (
+			) : failed ? null : (
 				<p className={styles.quiet}>{t("pageOpening")}</p>
 			)}
 			{asking.length > 0 ? (
