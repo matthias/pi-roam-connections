@@ -1,13 +1,21 @@
 // The workflows in an app at Executor, where a person starts, switches, stops and deletes them: each a press of theirs.
 // Names, descriptions and results are the app's own words: they stand as plain text.
-import { Button, Checkbox, Input, TextArea } from "@earendil-works/elanor-react";
+import { Button, Checkbox, Collapsible, Input, TextArea } from "@earendil-works/elanor-react";
 import { formatTime } from "@earendil-works/pi-roam/v1";
-import { ConfirmSheet, ErrorLine, RowList, SwitchRow, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
+import {
+	ConfirmSheet,
+	ErrorLine,
+	ExpandMoreIcon,
+	RowList,
+	SwitchRow,
+	useAction,
+	useMessages,
+} from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import type { AppBehind, Connection, Flow, FlowRun, FlowSchedule } from "../contract.ts";
 import { isRecord } from "../json.ts";
 import { messages } from "../messages.ts";
-import { visible } from "../pack.ts";
+import { type Card, spoken, visible } from "../pack.ts";
 import { AppPage } from "./app-page.tsx";
 import { Fields } from "./given.tsx";
 import { Titled } from "./parts.tsx";
@@ -69,60 +77,109 @@ export function useFlow({ account, app, manage }: Omit<At, "manage"> & { readonl
 	return { flow, error: looking.error, look: () => look(), gone: () => setFlow(undefined) };
 }
 
-/** Nothing for an app without workflows or a page. `showsPage`: only the page where it has one, as on a card in the chat. */
-export function Flows({
-	showsPage = false,
+/** What is in all the apps of an account. An app with nothing but tools isn't among them. */
+export function useFlowsIn(account: Connection["account"], manage: Manage | undefined): readonly Flow[] {
+	const looking = useAction(manage);
+	const [flows, setFlows] = useState<readonly Flow[]>([]);
+	const there = manage !== undefined;
+	const look = useEffectEvent(async () => {
+		if (!manage) return;
+		const result = await looking.overlap((ctx) => manage.flows({ account }, ctx));
+		if (result.kind === "done") setFlows(result.value);
+	});
+	// biome-ignore lint/correctness/useExhaustiveDependencies: looked at anew for another account.
+	useEffect(() => void look(), [account, there]);
+	return flows;
+}
+
+/** When it runs and how it went last, for one line. `""` for an app that does nothing by itself. */
+export function useSummary() {
+	const { t } = useMessages(messages);
+	const times = useTimes();
+	return ({ runs, schedules }: Flow): { readonly text: string; readonly failed: boolean } => {
+		const [last] = runs;
+		const on = schedules.filter((one) => one.on);
+		if (schedules.length === 0) return { text: "", failed: false };
+		const failed = last?.status === "failed";
+		const words = on.length > 0 ? on.map(times) : [t("flowTimesOff")];
+		if (last) words.push(failed ? t("flowLastFailed") : t("flowLast", timeOf(Date.parse(last.at))));
+		return { text: words.join(" · "), failed };
+	};
+}
+
+/** In the chat, for the one app it is about: its page, or its workflows with the last time they ran. */
+export function FlowsInChat({
+	manage,
 	...at
 }: Omit<At, "manage"> & {
 	/** Whether the person may change something there. */
 	readonly changes: boolean;
 	readonly manage: Manage | undefined;
-	readonly showsPage?: boolean;
 }) {
-	const seen = useFlow(at);
-	const { account, app, changes, manage } = at;
+	const seen = useFlow({ ...at, manage });
+	const { account, app, changes } = at;
 	if (!manage) return null;
-	// The page is what the app is for: how it works inside stands in its settings.
-	return showsPage && changes && seen.flow?.page ? (
-		<div className={styles.appInChat}>
-			<AppPage account={account} app={app} manage={manage} />
+	if (changes && seen.flow?.page)
+		return (
+			<div className={styles.appInChat}>
+				<AppPage account={account} app={app} manage={manage} />
+			</div>
+		);
+	return seen.flow || seen.error ? (
+		<div className={styles.rules}>
+			<FlowsOf {...at} flat={1} manage={manage} seen={seen} />
 		</div>
-	) : (
-		<FlowsOf {...at} manage={manage} seen={seen} />
-	);
+	) : null;
 }
 
 export function FlowsOf({
 	account,
 	app,
+	flat,
 	changes,
 	manage,
-	seen: { error, flow, gone, look },
-}: At & { readonly changes: boolean; readonly seen: Seen }) {
+	seen: { error, flow, look },
+}: At & {
+	/** Inside another box: lines without headings, with this many runs. */
+	readonly flat?: number;
+	readonly changes: boolean;
+	readonly seen: Seen;
+}) {
 	const { t } = useMessages(messages);
-	const [deleting, setDeleting] = useState(false);
 	const [whole, setWhole] = useState(false);
 	if (!flow) return error ? <ErrorLine text={error} /> : null;
 	const at = { account, app, manage };
-	const { runs, schedules, workflows } = flow;
+	const { schedules, workflows } = flow;
+	const { runs } = flow;
+	const works = workflows.map((one) => (
+		<Workflow {...at} changes={changes} key={one.name} one={one} onStarted={look} />
+	));
+	const planned = schedules.map((one) => (
+		<Schedule {...at} changes={changes} key={`at ${one.name}`} one={one} onDone={look} />
+	));
+	const ran = runs
+		.slice(0, flat ?? (whole ? runs.length : FIRST))
+		.map((run) => (
+			<Run {...at} changes={changes} key={run.id} named={workflows.length > 1} onDone={look} run={run} />
+		));
+	if (flat !== undefined)
+		return workflows.length > 0 ? (
+			<ul className={styles.flat}>
+				{works}
+				{planned}
+				{ran}
+			</ul>
+		) : null;
 	return (
 		<>
 			{workflows.length > 0 ? (
 				<Titled title={t("flowsRules")}>
-					<ul className={styles.box}>
-						{workflows.map((one) => (
-							<Workflow {...at} changes={changes} key={one.name} one={one} onStarted={look} />
-						))}
-					</ul>
+					<ul className={styles.box}>{works}</ul>
 				</Titled>
 			) : null}
 			{schedules.length > 0 ? (
 				<Titled title={t("flowTimes")}>
-					<RowList>
-						{schedules.map((one) => (
-							<Schedule {...at} changes={changes} key={one.name} one={one} onDone={look} />
-						))}
-					</RowList>
+					<RowList>{planned}</RowList>
 				</Titled>
 			) : null}
 			{workflows.length > 0 ? (
@@ -139,21 +196,24 @@ export function FlowsOf({
 					{runs.length === 0 ? (
 						<p className={styles.quiet}>{t("flowRunsNone")}</p>
 					) : (
-						<ul className={`${styles.box} ${styles.activity}`}>
-							{runs.slice(0, whole ? runs.length : FIRST).map((run) => (
-								<Run {...at} changes={changes} key={run.id} onDone={look} run={run} />
-							))}
-						</ul>
+						<ul className={styles.box}>{ran}</ul>
 					)}
 				</Titled>
 			) : null}
-			{changes ? (
-				<div className={styles.inline}>
-					<button className={styles.textButton} onClick={() => setDeleting(true)} type="button">
-						{t("flowDelete")}
-					</button>
-				</div>
-			) : null}
+		</>
+	);
+}
+
+/** Apart from all else, at the end of a page. Only for an app that an agent wrote. */
+export function DeleteApp({ account, app, manage, seen: { flow, gone } }: At & { readonly seen: Seen }) {
+	const { t } = useMessages(messages);
+	const [deleting, setDeleting] = useState(false);
+	if (!flow) return null;
+	return (
+		<div className={styles.inline}>
+			<button className={styles.textButton} onClick={() => setDeleting(true)} type="button">
+				{t("flowDelete")}
+			</button>
 			{deleting ? (
 				<ConfirmSheet
 					act={t("flowDelete")}
@@ -166,7 +226,7 @@ export function FlowsOf({
 					title={t("flowDeleteTitle", app.title)}
 				/>
 			) : null}
-		</>
+		</div>
 	);
 }
 
@@ -233,13 +293,13 @@ function Workflow({
 		<li className={styles.item}>
 			<div className={styles.row}>
 				<span className={styles.words}>
-					<span>{visible(name)}</span>
+					<span>{visible(spoken(name))}</span>
 					{about ? <span className={styles.about}>{visible(about)}</span> : null}
 					{inner ? <span className={styles.about}>{t("flowInner")}</span> : null}
 				</span>
 				{changes && !inner && !open ? (
 					<Button
-						aria-label={t("flowStartName", visible(name))}
+						aria-label={t("flowStartName", visible(spoken(name)))}
 						hierarchy="secondary"
 						onClick={() => (asked.length > 0 ? setOpen(true) : void start())}
 						pending={action.pending}
@@ -295,7 +355,7 @@ function Field({
 }) {
 	const { t } = useMessages(messages);
 	const id = useId();
-	const label = visible(name);
+	const label = visible(spoken(name));
 	if (type === "boolean")
 		return (
 			<label className={styles.plain} htmlFor={id}>
@@ -326,11 +386,25 @@ function Field({
 	);
 }
 
+const DAY_MS = 24 * 60 * 60_000;
+/** The time alone for what is less than a day away. */
+const timeOf = (at: number): string =>
+	formatTime(
+		at,
+		Math.abs(at - Date.now()) < DAY_MS
+			? { timeStyle: "short" }
+			: { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" },
+	);
+
 /** The usual cron lines in words, any other as it is. */
 function useTimes() {
 	const { t } = useMessages(messages);
 	return ({ cron, every, zone }: FlowSchedule): string => {
-		if (!cron) return t("flowEvery", Math.round(every / 60_000));
+		const often = (minutes: number) => (minutes === 60 ? t("flowHourly") : t("flowEvery", minutes));
+		if (!cron) return often(Math.round(every / 60_000));
+		const [, past, step] = /^(?:(\d{1,2})|\*(?:\/(\d{1,2}))?) \* \* \* \*$/.exec(cron) ?? [];
+		if (past !== undefined) return +past === 0 ? t("flowHourly") : t("flowHourlyAt", past.padStart(2, "0"));
+		if (/^\*(?:\/\d{1,2})? \* \* \* \*$/.test(cron)) return often(+(step ?? 1));
 		const [, minute = "", hour = "", rest = ""] = /^(\d{1,2}) (\d{1,2}) \* \* (\S+)$/.exec(cron) ?? [];
 		const at = formatTime(Date.UTC(1970, 0, 4, +hour, +minute), { timeStyle: "short", timeZone: "UTC" });
 		const day = DAYS.includes(rest.toUpperCase())
@@ -351,7 +425,8 @@ function useTimes() {
 								at,
 							)
 						: cron;
-		return `${words} (${visible(zone)})`;
+		// Where the person is, nobody has to say which clock is meant.
+		return zone === Intl.DateTimeFormat().resolvedOptions().timeZone ? words : `${words} (${visible(zone)})`;
 	};
 }
 
@@ -374,21 +449,7 @@ function Schedule({
 	const lines = [
 		times(one),
 		...(one.mine ? [] : [t("flowForAll")]),
-		...(one.on && !Number.isNaN(next)
-			? [
-					t(
-						"flowNext",
-						formatTime(next, {
-							weekday: "short",
-							dateStyle: undefined,
-							day: "numeric",
-							month: "short",
-							hour: "2-digit",
-							minute: "2-digit",
-						}),
-					),
-				]
-			: []),
+		...(one.on && !Number.isNaN(next) ? [t("flowNext", timeOf(next))] : []),
 	];
 	return (
 		<>
@@ -396,7 +457,7 @@ function Schedule({
 				checked={one.on}
 				description={lines.join(" · ")}
 				disabled={!changes || action.pending}
-				label={visible(one.name)}
+				label={visible(spoken(one.name))}
 				onChange={async (on) => {
 					await action.run((ctx) => manage.timeFlow({ account, app: app.id, schedule: one.name, on }, ctx));
 					await onDone();
@@ -407,27 +468,29 @@ function Schedule({
 	);
 }
 
-/** A result of one text is that text. */
-function Result({ text }: { readonly text: string }) {
-	let value: unknown = text;
+/** How things in a result are mostly called: no service says it for an app that an agent wrote. */
+const NAMED: Card = {
+	...{ title: "", host: "", heading: { en: "" }, fields: [] },
+	names: ["title", "subject", "name", "label", "from", "email", "id"],
+};
+const parsed = (text: string): unknown => {
 	try {
-		value = JSON.parse(text);
+		return JSON.parse(text);
 	} catch {
 		// A text, or one that was cut.
+		return text;
 	}
-	if (value === null) return null;
-	const all = isRecord(value) ? Object.values(value) : [value];
-	if (all.length === 0) return null;
-	const [only] = all;
-	return (
-		<div className={styles.given}>
-			{isRecord(value) && (all.length > 1 || typeof only !== "string") ? (
-				<Fields card={undefined} value={value} />
-			) : (
-				<span className={styles.plainText}>{visible(typeof only === "string" ? only : JSON.stringify(value))}</span>
-			)}
-		</div>
-	);
+};
+/** A result in a few words: its text, or its numbers and short words. */
+function gistOf(value: unknown): string {
+	const all = isRecord(value) ? Object.entries(value) : [];
+	const text = all.length === 1 ? all[0]![1] : value;
+	if (typeof text === "string") return visible(text.replace(/\s+/g, " ").trim().slice(0, 200));
+	return all
+		.filter(([, one]) => typeof one === "number" || (typeof one === "string" && one !== "" && one.length <= 40))
+		.slice(0, 3)
+		.map(([name, one]) => `${visible(spoken(name))} ${visible(String(one))}`)
+		.join(" · ");
 }
 
 function Run({
@@ -435,49 +498,89 @@ function Run({
 	app,
 	changes,
 	manage,
+	named,
 	onDone,
 	run,
-}: At & { readonly changes: boolean; readonly onDone: () => Promise<void>; readonly run: FlowRun }) {
+}: At & {
+	readonly changes: boolean;
+	/** Whether it has to say which workflow ran. */
+	readonly named: boolean;
+	readonly onDone: () => Promise<void>;
+	readonly run: FlowRun;
+}) {
 	const { t } = useMessages(messages);
 	const action = useAction(manage);
 	const at = Date.parse(run.at);
-	const today = new Date(at).toDateString() === new Date().toDateString();
-	return (
-		<li data-status={run.status}>
-			<span>{visible(run.workflow)}</span>
-			<span className={run.status === "failed" ? styles.warning : styles.quiet}>
+	const value = run.status === "done" && run.result ? parsed(run.result) : undefined;
+	const failed = run.status === "failed";
+	const problem = failed ? `${run.step ? t("flowStep", visible(run.step)) : ""}${visible(run.error ?? "")}` : "";
+	const gist = problem || gistOf(value);
+	const name = visible(spoken(run.workflow));
+	const line = (
+		<>
+			<span className={styles.words}>
+				{named || !gist ? <span>{name}</span> : null}
+				{gist ? <span className={named ? `${styles.gist} ${styles.quiet}` : styles.gist}>{gist}</span> : null}
+			</span>
+			<span className={failed ? `${styles.ran} ${styles.warning}` : styles.ran}>
 				{t(STATUS[run.status])}
 				{Number.isNaN(at) ? null : (
 					<>
 						{" · "}
-						<time dateTime={new Date(at).toISOString()}>
-							{formatTime(at, today ? { timeStyle: "short" } : { dateStyle: "medium", timeStyle: "short" })}
-						</time>
+						<time dateTime={new Date(at).toISOString()}>{timeOf(at)}</time>
 					</>
 				)}
 			</span>
-			{run.status === "done" && run.result ? <Result text={run.result} /> : null}
-			{run.status === "failed" ? (
-				<span className={styles.quiet}>
-					{run.step ? t("flowStep", visible(run.step)) : null}
-					{visible(run.error ?? "")}
-				</span>
-			) : null}
-			{changes && goesOn(run) ? (
-				<span>
-					<Button
-						hierarchy="tertiary"
-						onClick={async () => {
-							await action.run((ctx) => manage.stopFlow({ account, app: app.id, run: run.id }, ctx));
-							await onDone();
-						}}
-						pending={action.pending}
-					>
-						{t("flowStop")}
-					</Button>
-				</span>
-			) : null}
+		</>
+	);
+	const more = problem !== "" || (value !== undefined && value !== null && value !== "");
+	return (
+		<Collapsible.Root className={styles.item} data-status={run.status} render={<li />}>
+			{more ? (
+				<Collapsible.Trigger className={`${styles.row} ${styles.run}`}>
+					{line}
+					<ExpandMoreIcon />
+				</Collapsible.Trigger>
+			) : (
+				<div className={`${styles.row} ${styles.run}`}>
+					{line}
+					{changes && goesOn(run) ? (
+						<Button
+							hierarchy="tertiary"
+							onClick={async () => {
+								await action.run((ctx) => manage.stopFlow({ account, app: app.id, run: run.id }, ctx));
+								await onDone();
+							}}
+							pending={action.pending}
+						>
+							{t("flowStop")}
+						</Button>
+					) : null}
+				</div>
+			)}
 			{action.error ? <ErrorLine text={action.error} /> : null}
-		</li>
+			{more ? (
+				<Collapsible.Panel>
+					<div className={`${styles.given} ${styles.ranWith}`}>
+						{isRecord(value) &&
+						!(Object.keys(value).length === 1 && typeof Object.values(value)[0] === "string") ? (
+							<Fields card={NAMED} value={value} />
+						) : (
+							<span className={styles.plainText}>
+								{problem ||
+									visible(
+										isRecord(value)
+											? String(Object.values(value)[0])
+											: typeof value === "string"
+												? value
+												: JSON.stringify(value),
+									)}
+							</span>
+						)}
+						{run.cut ? <p className={styles.quiet}>{t("flowCut")}</p> : null}
+					</div>
+				</Collapsible.Panel>
+			) : null}
+		</Collapsible.Root>
 	);
 }

@@ -11,6 +11,8 @@
 - A ready **inbox for Gmail** in the manner of Superhuman: ask your agent for an inbox with keyboard shortcuts. It moves with J and K, opens, archives, searches, writes and keeps notes, and takes back a mail for 10 seconds after you sent it.
 - **Code on cards** is colored by its language and says how many lines it has. A long one scrolls in its box, and a button opens it large. Several files open beside a tree of their folders. This is so for code that an agent runs, files it writes to GitHub, connectors it makes and the exact call under **Show details**.
 - An app without a logo shows an icon instead of its first letter.
+- An agent's card with your apps at Executor is a short list: when each app runs and how it went last, with **Open** for one that stands in a project already. For one app alone it shows the page, or its workflows and the last run.
+- Each run of a workflow is one line that says what came of it. Its details open with a click, and a long result stays readable. Times and names stand in plain words.
 
 ### Fixed
 

@@ -26,7 +26,7 @@ import { FLOW_TOOL_NAMES } from "../plugins/connections/flows.ts";
 import { readingWith } from "../plugins/connections/lasting.ts";
 import { EXAMPLES } from "../plugins/connections/ready-files.ts";
 import type { ConsentInput } from "../plugins/connections/requests.ts";
-import { FLOW_TOOLS, misfit, startedIn } from "../plugins/connections/server/workflows.ts";
+import { FLOW_TOOLS, misfit, shortened, startedIn } from "../plugins/connections/server/workflows.ts";
 import { connectExecutor } from "./connect.ts";
 import { type App, FakeExecutor } from "./fake-executor.ts";
 import { FakeWeb } from "./fake-web.ts";
@@ -240,6 +240,19 @@ it("knows its own tools by name, and which input doesn't fit", () => {
 	assert.equal(misfit(schema, { client: 1 }), "client has to be a string");
 	assert.equal(misfit(schema, { client: "a", many: 1.5 }), "many has to be an integer");
 	assert.equal(misfit(schema, "text"), "The input has to be an object");
+});
+
+it("shortens a long result so that it can still be read", () => {
+	assert.deepEqual(shortened({ count: 2 }, 100), { result: '{"count":2}' });
+	const rows = Array.from({ length: 200 }, (_, at) => ({ subject: `Mail ${at}`, text: "x".repeat(1000) }));
+	const { cut, result } = shortened({ count: 200, rows }, 4000);
+	assert.equal(cut, true);
+	assert.ok(result.length <= 4000);
+	const { count, rows: left } = JSON.parse(result);
+	assert.equal(count, 200);
+	assert.equal(left[0].subject, "Mail 0");
+	assert.ok(left.length < 200);
+	assert.equal(shortened("y".repeat(5000), 4000).result.length, 4000);
 });
 
 it("knows which workflows an app starts by itself", () => {

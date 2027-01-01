@@ -47,6 +47,22 @@ it(
 					createdAt: "2026-12-30T07:00:00.000Z",
 					failure: { step: "collect", errorName: "Error", message: "No such client" },
 				},
+				{
+					id: "wfr_older",
+					workflow: "digest",
+					status: "complete",
+					createdAt: "2026-12-29T07:00:00.000Z",
+					output: {
+						dryRun: true,
+						checked: 1359,
+						count: 107,
+						complete: true,
+						invoices: Array.from({ length: 107 }, (_, at) => ({
+							client: `Miller & Sons ${at}`,
+							subject: `Invoice 2026-${at + 100}, due at the end of the month`,
+						})),
+					},
+				},
 			],
 		});
 		executor.add("Linear", { account: { id: "a", label: "ada@example.com", again: false } });
@@ -57,6 +73,7 @@ it(
 				as: machineOwner,
 				viewport: { width, height: 1000, phone: width < 600 },
 				allowWarnings: "only the workflows count here",
+				...(process.env.DARK ? { colorScheme: "dark" as const } : {}),
 			},
 			context,
 		);
@@ -102,7 +119,7 @@ it(
 			});
 			await page.open(`/at/w/${place}/t/${thing}`);
 			await shot("thing");
-			await press("Start digest");
+			await press("Start Digest");
 			await browser.wait(`Boolean(document.querySelector("form input"))`);
 			await browser.evaluate(`(() => {
 			const field = document.querySelector("form input");
@@ -116,17 +133,20 @@ it(
 			await browser.evaluate(
 				`[...document.querySelectorAll("form button[type=submit]")].find((one) => one.textContent === "Start" && !one.disabled).click()`,
 			);
-			await sees("is running");
-			assert.equal(app.workflowRuns!.length, 2);
+			await sees("Running");
+			assert.equal(app.workflowRuns!.length, 3);
 			Object.assign(app.workflowRuns![0]!, {
 				status: "complete",
 				output: { text: "Two invoices are open for Miller." },
 			});
 			await sees("Two invoices are open for Miller.");
 			await browser.evaluate(`document.querySelector("[role=switch]").click()`);
-			await sees("Next Fri");
+			await sees("Next ");
 			assert.equal(app.on, true);
 			await shot("done");
+			await press("Checked 1359");
+			await sees("All of it is at Executor");
+			await shot("result");
 			const { chat, says, told } = sessions(() => ({ owner, place, t }));
 			const session = await chat(
 				owner,
@@ -138,6 +158,15 @@ it(
 			await page.open(`/at/w/${session}`);
 			await sees("Two invoices are open for Miller.");
 			await shot("card");
+			// A list is short: when each runs and how it went, and the way to it.
+			const all = await chat(owner, false, "return await tools.mcp__pi_connections__show_apps({});");
+			await says(owner, all);
+			await told(all);
+			await page.open(`/at/w/${all}`);
+			await sees("Last run");
+			await browser.wait(`Boolean(${button("Open Client digest")})`);
+			assert.ok(!String(await browser.evaluate("document.body.innerText")).includes("Two invoices are open"));
+			await shot("list");
 
 			// Before one is written, its files are on the card, and large beside their tree.
 			const own = [

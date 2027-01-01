@@ -96,6 +96,8 @@ export const FlowRun = obj({
 	at: str(),
 	status: oneOf("waiting", "running", "done", "failed", "stopped"),
 	result: opt(str()),
+	/** Whether `result` is only a part: long lists and texts in it are cut. */
+	cut: opt(bool()),
 	/** The step it failed in, `""` when it wasn't one. */
 	step: opt(str()),
 	error: opt(str()),

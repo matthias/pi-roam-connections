@@ -28,7 +28,7 @@ import {
 	useManage,
 	useTheirs,
 } from "./app-parts.tsx";
-import { FlowsOf, useFlow } from "./flows.tsx";
+import { DeleteApp, FlowsOf, useFlow } from "./flows.tsx";
 import { Titled } from "./parts.tsx";
 import { openMine } from "./settings.tsx";
 import { MAKES_SESSION, StartSession } from "./start-session.tsx";
@@ -90,9 +90,7 @@ function Mine({
 			<AppTile app={app} large={!paged} />
 			<span className={styles.words}>
 				<strong>{app.title}</strong>
-				<span className={styles.quiet}>
-					{[by, ...names, whose, ...(isReady(app) ? [t("appReady")] : [])].join(" · ")}
-				</span>
+				<span className={styles.quiet}>{[by, ...names, whose].join(" · ")}</span>
 			</span>
 			<OpenPage app={app} />
 			{paged ? (
@@ -138,10 +136,13 @@ function Mine({
 							</div>
 						</div>
 					) : (
-						<p className={styles.quiet}>{t("appGeneral")}</p>
+						<p className={styles.quiet}>
+							{t(one.toolRules.call?.rule === "never" ? "appGeneralNever" : "appGeneral")}
+						</p>
 					)}
 				</Titled>
 				{children}
+				{manage && theirs(one) ? <DeleteApp account={one.account} app={app} manage={manage} seen={seen} /> : null}
 			</div>
 		</div>
 	);

@@ -347,6 +347,59 @@ img[data-logo] {
 	border-color: var(--semantic-color-border-information);
 	box-shadow: inset 0 0 0 1px var(--semantic-color-border-information);
 }
+/* Lines inside a box that is there already: no frames and headings of their own. */
+.flat {
+	margin: 0 -6px;
+	padding: 0;
+	list-style: none;
+}
+.flat > li {
+	border: 0;
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+.flat .row {
+	min-block-size: 52px;
+	padding-inline: 6px;
+}
+/* One run in a line: what came of it, and when. */
+.row.run {
+	min-block-size: 44px;
+	padding-block: 8px;
+}
+.gist {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ran {
+	flex: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+.ran.warning {
+	color: var(--semantic-color-text-warning);
+}
+@media (width < 48rem) {
+	.row.run {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 2px 12px;
+	}
+	.run > .ran {
+		grid-row: 2;
+	}
+	.run > :last-child:not(.ran) {
+		grid-area: 1 / 2 / span 2;
+		align-self: center;
+	}
+}
+.ranWith {
+	padding: 0 16px 14px;
+}
+.flat .asking,
+.flat .ranWith {
+	padding-inline: 6px;
+}
 .activity > li {
 	display: flex;
 	align-items: baseline;

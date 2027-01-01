@@ -127,6 +127,16 @@ it("adds an app, signs in, waits for one in the chat and shows one as a thing", 
 		await reads("Not one of your apps yet");
 		await reads("Sign in again");
 		await shot("card");
+		// From the card to a place of its own, then from the card to that place. A chat isn't offered as one.
+		await press("Put Linear in a project");
+		await browser.wait(`document.querySelector("[role=dialog]")?.innerText.includes("Put Linear in a project")`);
+		await shot("put");
+		await press("Put there");
+		const there = `/\\/t\\/[0-9a-f-]{36}/.test(location.pathname)`;
+		await browser.wait(there);
+		await page.open(`/at/w/${cards}`);
+		await press("Open Linear");
+		await browser.wait(there);
 
 		// As a thing.
 		const thing = await as(async (ctx) => {

@@ -7,7 +7,7 @@ import { isFlowTool } from "../flows.ts";
 import { messages } from "../messages.ts";
 import { AddAppSheet, AppActions, AppSignIn, AppWords, useTheirs } from "./app-parts.tsx";
 import { FlowForm, PageForm } from "./build.tsx";
-import { Flows } from "./flows.tsx";
+import { DeleteApp, FlowsOf, useFlow } from "./flows.tsx";
 import type { Manage } from "./places.ts";
 import styles from "./styles.module.css";
 
@@ -151,17 +151,44 @@ function App({
 		<Collapsible.Root className={styles.item} render={<li />}>
 			<Collapsible.Trigger className={styles.row}>
 				<AppWords app={app} by={by} />
-				<span className={styles.count}>{tools.length > 0 ? t("toolCount", tools.length) : t("appGeneral")}</span>
+				<span className={styles.count}>{tools.length > 0 ? t("toolCount", tools.length) : ""}</span>
 				<ExpandMoreIcon />
 			</Collapsible.Trigger>
 			{manage ? <AppSignIn account={account} app={app} by={by} manage={manage} /> : null}
 			<Collapsible.Panel>
 				<div className={styles.rules}>
-					<Flows account={account} app={app} changes={manage !== undefined} manage={look} />
-					{children}
-					<AppActions app={app} />
+					<Inside account={account} app={app} changes={manage !== undefined} manage={look}>
+						{children}
+					</Inside>
 				</div>
 			</Collapsible.Panel>
 		</Collapsible.Root>
+	);
+}
+
+/** More of them stand on its own page. */
+const FEW = 3;
+function Inside({
+	account,
+	app,
+	changes,
+	children,
+	manage,
+}: {
+	readonly account: Connection["account"];
+	readonly app: AppBehind;
+	readonly changes: boolean;
+	readonly children: ReactNode;
+	readonly manage: Manage | undefined;
+}) {
+	const at = { account, app };
+	const seen = useFlow({ ...at, manage });
+	return (
+		<>
+			<AppActions app={app} />
+			{manage ? <FlowsOf {...at} flat={FEW} changes={changes} manage={manage} seen={seen} /> : null}
+			{children}
+			{manage && changes ? <DeleteApp {...at} manage={manage} seen={seen} /> : null}
+		</>
 	);
 }

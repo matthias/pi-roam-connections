@@ -86,6 +86,31 @@ const STATUS: Record<string, FlowRun["status"]> = {
 };
 const textOf = (value: unknown): string => (typeof value === "string" ? value : (JSON.stringify(value) ?? ""));
 
+/** A result as text, short enough. Lists and texts in it get shorter, so that what is left can still be read as JSON. */
+export function shortened(output: unknown, most: number): { readonly result: string; readonly cut?: true } {
+	const whole = textOf(output);
+	if (whole.length <= most) return { result: whole };
+	if (typeof output !== "string")
+		for (const [items, letters] of [
+			[20, 400],
+			[5, 200],
+			[2, 80],
+		] as const) {
+			const less = (value: unknown): unknown =>
+				typeof value === "string"
+					? value.length > letters
+						? `${value.slice(0, letters)}…`
+						: value
+					: Array.isArray(value)
+						? value.slice(0, items).map(less)
+						: isRecord(value)
+							? Object.fromEntries(Object.entries(value).map(([name, inner]) => [name, less(inner)]))
+							: value;
+			const result = JSON.stringify(less(output));
+			if (result.length <= most) return { result, cut: true };
+		}
+	return { result: whole.slice(0, most), cut: true };
+}
 function runOf(one: Record<string, unknown>, most = MOST_RESULT): FlowRun[] {
 	const { createdAt, error, failure, id, output, status, workflow } = one;
 	const known = STATUS[String(status)];
@@ -97,7 +122,7 @@ function runOf(one: Record<string, unknown>, most = MOST_RESULT): FlowRun[] {
 			workflow: String(workflow ?? ""),
 			at: String(createdAt ?? ""),
 			status: known,
-			...(known === "done" ? { result: textOf(output).slice(0, most) } : {}),
+			...(known === "done" ? shortened(output, most) : {}),
 			...(known === "failed"
 				? { step: plain(said.step, 200), error: plain(said.message, 1000) || plain(error, 100) }
 				: {}),

@@ -222,12 +222,8 @@ it("writes the inbox, shows its page, and lets it change things only after a yes
 		await page.open(`/at/w/${card}`);
 		await browser.wait(`document.querySelector("iframe")?.dataset.shown === "true"`);
 		await shot("card");
-		// From the card to a place of its own, as a person does it: the chat itself isn't offered.
-		await press("Put in a project");
-		await sees("Put Inbox in a project");
-		assert.ok(!String(await browser.evaluate(`document.querySelector("[role=dialog]").innerText`)).includes("Mail"));
-		await shot("put");
-		await press("Put there");
+		// It already stands somewhere, so the card leads there.
+		await press("Open Inbox");
 		await browser.wait(`/\\/t\\/[0-9a-f-]{36}/.test(location.pathname)`);
 		await browser.wait(`document.querySelector("iframe")?.dataset.shown === "true"`);
 		await sees("Settings");
