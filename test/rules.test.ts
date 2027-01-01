@@ -344,6 +344,9 @@ describe("the one way", () => {
 		assert.deepEqual(using(/\bAddedCalls\b/), ["server/account.ts", "server/added.ts"]);
 		assert.deepEqual(using(/\bMcpClient\b/), ["server/added.ts"]);
 		assert.deepEqual(using(/\bcallThrough\b/), ["server/account.ts", "server/calls.ts"]);
+		// A person's own press alone saves a file to Drive: its route takes nobody but the signed-in person.
+		assert.deepEqual(using(/\bsaveToDrive\b/), ["server/account.ts", "server/drive-save.ts"]);
+		assert.deepEqual(using(/\bsaveFile\b/), ["server/account.ts", "server/save-route.ts"]);
 		const account = readFileSync(new URL("server/account.ts", root), "utf8");
 		assert.equal(account.match(/\.provider\]\.call\(/g)?.length, 1);
 		assert.doesNotMatch(account, /\bprovider\.call\b/);

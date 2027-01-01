@@ -107,6 +107,10 @@ export const messages = connectionsPlugin.messages({
 		sendTitle: (provider: string) => `${provider} asks you once more`,
 		sendWhy: (provider: string) =>
 			`To send, Pi needs one more permission from ${provider}: sending mail for you. Reading and drafts go on either way.`,
+		saveTitle: "Save files here from Pi",
+		saveWhy: (provider: string) =>
+			`${provider} asks you once more for it: Pi may then add files to your Drive, and change only those it added. It saves only when you press it. Agents can't.`,
+		saveOn: "Save files here from Pi: allowed. Only when you press it, agents can't.",
 		sendCard: "You see every mail before it goes out.",
 		changeCard: "You see every change before it is made.",
 		chatCard: "You see every message before it goes out. Google also wants a Chat app set up in your project.",
@@ -142,6 +146,7 @@ export const messages = connectionsPlugin.messages({
 		download_file_content: "Read a file",
 		list_shared_drives: "Look at shared drives",
 		get_shared_drive_metadata: "Look up a shared drive",
+		save_file: "Save a file",
 		asked: "Waiting for a person",
 		service: "Waiting for a person",
 		running: "No result",
@@ -253,6 +258,7 @@ export const messages = connectionsPlugin.messages({
 		unfinished: "The sign-in didn't finish.",
 		unticked: "Tick every box on Google's page, so agents can do their work.",
 		untickedSend: "Sending wasn't allowed on that page, so it stays off.",
+		untickedSave: "Saving wasn't allowed on that page, so it stays off.",
 		notAllowed: "You didn't allow it on that page.",
 		badAddress: "That wasn't the address of the last page.",
 		notAKey: "That isn't a key.",
@@ -729,6 +735,10 @@ export const messages = connectionsPlugin.messages({
 		sendTitle: (provider: string) => `${provider} fragt dich noch einmal`,
 		sendWhy: (provider: string) =>
 			`Zum Senden braucht Pi eine weitere Erlaubnis von ${provider}: Mails in deinem Namen senden. Lesen und Entwürfe gehen in jedem Fall weiter.`,
+		saveTitle: "Dateien aus Pi hier speichern",
+		saveWhy: (provider: string) =>
+			`${provider} fragt dich dafür noch einmal: Pi darf dann Dateien in dein Drive legen und nur diese ändern. Gespeichert wird nur, wenn du es drückst. Agents können es nicht.`,
+		saveOn: "Dateien aus Pi hier speichern: erlaubt. Nur wenn du es drückst, Agents können es nicht.",
 		sendCard: "Du siehst jede Mail, bevor sie rausgeht.",
 		changeCard: "Du siehst jede Änderung, bevor sie gemacht wird.",
 		chatCard:
@@ -766,6 +776,7 @@ export const messages = connectionsPlugin.messages({
 		download_file_content: "Datei lesen",
 		list_shared_drives: "Geteilte Ablagen ansehen",
 		get_shared_drive_metadata: "Geteilte Ablage nachschlagen",
+		save_file: "Datei speichern",
 		asked: "Wartet auf eine Person",
 		service: "Wartet auf eine Person",
 		running: "Kein Ergebnis",
@@ -879,6 +890,7 @@ export const messages = connectionsPlugin.messages({
 		unfinished: "Die Anmeldung wurde nicht fertig.",
 		unticked: "Setz auf Googles Seite alle Häkchen, damit Agenten arbeiten können.",
 		untickedSend: "Senden wurde auf der Seite nicht erlaubt, deshalb bleibt es aus.",
+		untickedSave: "Speichern wurde auf der Seite nicht erlaubt, deshalb bleibt es aus.",
 		notAllowed: "Du hast es auf der Seite nicht erlaubt.",
 		badAddress: "Das war nicht die Adresse der letzten Seite.",
 		notAKey: "Das ist kein Schlüssel.",

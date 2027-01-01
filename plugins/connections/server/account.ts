@@ -5,14 +5,20 @@ import {
 	type Context,
 	type Ctx,
 	type contribute,
+	epochNow,
 	invalid,
+	lit,
 	method,
 	nul,
 	obj,
 	oneOf,
 	opt,
+	PersonId,
 	type SessionId,
 	str,
+	union,
+	unknown,
+	uuidv7,
 } from "@earendil-works/pi-roam/v1";
 import { OneThing, RequestOutcomeOf } from "@earendil-works/pi-roam/v1/server";
 import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
@@ -37,15 +43,16 @@ import { mailIn } from "../mail.ts";
 import type { Card } from "../pack.ts";
 import { connectionsPlugin } from "../plugin.ts";
 import { Rule } from "../rules.ts";
-import { type BuiltInId, builtIn, SERVICES, titleOf } from "../services.ts";
+import { type BuiltInId, builtIn, moreScope, SERVICES, titleOf } from "../services.ts";
 import { AddedCalls, Closed, listAdded, NotGranted, type Opens, ToolChanged, wordsOf } from "./added.ts";
 import { Alone } from "./alone.ts";
 import { type AccountRow, Book, PERSONAL, PlaceId, secretThing } from "./book.ts";
 import { callThrough } from "./calls.ts";
 import { changeCard } from "./change-card.ts";
+import { type FileToSave, saveToDrive } from "./drive-save.ts";
 import { Earlier } from "./earlier.ts";
 import { addApp, appsOf, findApps, isExecutor, type SeenApp, seenAt, signedInAt, signInAt } from "./executor.ts";
-import { ServiceError, SignInGone, Unauthorized } from "./failures.ts";
+import { ServiceError, SignInGone, Unauthorized, Unclear } from "./failures.ts";
 import { Granted } from "./granted.ts";
 import { Known } from "./known.ts";
 import { Log } from "./log.ts";
@@ -58,6 +65,13 @@ import { packsFor, Written } from "./written.ts";
 
 type FacetHost = Parameters<typeof contribute>[0];
 
+/** How saving a file went. `allow`: the person hasn't let Pi save there yet. `unclear`: nobody knows whether it is there. */
+const Saved = union([
+	obj({ state: lit("saved"), name: str(), url: str() }),
+	obj({ state: oneOf("allow", "again", "unclear") }),
+	obj({ state: lit("failed"), says: str() }),
+]);
+
 /** One place's accounts at work, or all personal ones: who may see or use which is for whoever holds this to decide. */
 export const Accounts = connectionsPlugin.local("link", {
 	version: 1,
@@ -66,6 +80,11 @@ export const Accounts = connectionsPlugin.local("link", {
 		connections: arr(Connection),
 		/** The one way to a service (`calls.ts`). */
 		call: method(obj({ by: Caller, call: CallArgs }), CallRound),
+		/**
+		 * Saves a file (`FileToSave`) to a Google Drive, for the person who pressed it: the account is theirs alone.
+		 * `save-route.ts` is its only caller, and no agent's call gets here.
+		 */
+		saveFile: method(obj({ person: PersonId, account: AccountId, file: unknown() }), Saved),
 		reconnect: method(obj({ account: AccountId }), nul()),
 		/** The text of a pack's skill. */
 		skill: method(obj({ id: str() }), str()),
@@ -206,11 +225,11 @@ export function serveAccounts(host: FacetHost): void {
 				throw invalid("args", `connections: ${titleAt(row)} needs a person to sign in again`);
 			}
 		};
-		/** Whether the person let Pi send there: the sign-in in use says so. */
+		/** Whether the person let Pi send there, or save files: the sign-in in use says so. */
 		const maySend = async ({ account }: AccountRow, service: BuiltInId): Promise<boolean> => {
-			const { sendScope } = SERVICES[service];
+			const more = moreScope(service);
 			const scopes = (await open.get(account)?.credential)?.scopes ?? [];
-			return sendScope !== undefined && scopes.includes(sendScope);
+			return more !== undefined && scopes.includes(more);
 		};
 		const connect = async (row: AccountRow, service: BuiltInId, context: Context) => {
 			const { account } = row;
@@ -631,6 +650,55 @@ export function serveAccounts(host: FacetHost): void {
 						? viewOf(row.added, packOf(row), call.tool, round.result)
 						: undefined;
 				return view ? { ...round, view } : round;
+			},
+			saveFile: async ({ account, file, person }, ctx) => {
+				const row = rowOf(account);
+				// Whoever asks for an account that isn't theirs learns no more than that.
+				if (!row?.claimed || row.owner !== person || row.service !== "drive")
+					throw invalid("args", "connections: this account isn't connected here");
+				const line = uuidv7() as CallId;
+				const end = (to: "done" | "failed" | "unclear") =>
+					log.move({ line, from: "running", to }, BACKGROUND_CONTEXT);
+				let begun = false;
+				try {
+					const saved = await signedIn(row, async (token) => {
+						if (!(await maySend(row, "drive"))) return undefined;
+						if (!begun)
+							await log.begin(
+								{
+									line,
+									at: epochNow(),
+									who: "person",
+									id: person,
+									session: "",
+									service: "drive",
+									account,
+									tool: "save_file",
+									kind: "write",
+									rule: "allow",
+									by: "pi",
+									outcome: "running",
+									connections: thing() as ConnectionsId,
+									owner: person,
+									call: "",
+									approved: true,
+								},
+								ctx,
+							);
+						begun = true;
+						return saveToDrive(token, file as FileToSave, ctx.abortSignal);
+					});
+					if (!saved) return { state: "allow" };
+					await end("done");
+					return { state: "saved", ...saved };
+				} catch (error) {
+					const unclear = error instanceof Unclear;
+					if (begun) await end(unclear ? "unclear" : "failed");
+					if (unclear) return { state: "unclear" };
+					if (statusOf(account)?.status === "again") return { state: "again" };
+					// Only the service's own words: other failures may name what they carried.
+					return { state: "failed", says: error instanceof ServiceError ? error.message : "" };
+				}
 			},
 			skill: async ({ id }) => {
 				for (const row of rows.value.rows)

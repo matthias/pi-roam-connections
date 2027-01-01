@@ -11,6 +11,7 @@ export const SIGN_IN_PROBLEMS = [
 	"unfinished",
 	"unticked",
 	"untickedSend",
+	"untickedSave",
 	"notAllowed",
 	"badAddress",
 	"notAKey",

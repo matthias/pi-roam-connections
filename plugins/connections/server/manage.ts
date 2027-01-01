@@ -17,7 +17,15 @@ import { Packs } from "../contract.server.ts";
 import type { SignInMethod } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { type Rule, rulesFor, type WorkingKind } from "../rules.ts";
-import { builtIn, kindsOf, PROVIDER_IDS, type ProviderId, SERVICES, type ServiceId } from "../services.ts";
+import {
+	type BuiltInId,
+	builtIn,
+	kindsOf,
+	PROVIDER_IDS,
+	type ProviderId,
+	SERVICES,
+	type ServiceId,
+} from "../services.ts";
 import { Accounts, decode } from "./account.ts";
 import { entryOf, idOf, lookAt, lookAtRest } from "./added.ts";
 import { type AccountRow, Book, PERSONAL, type PlaceId, secretThing } from "./book.ts";
@@ -132,6 +140,16 @@ export async function appOf(account: AccountId, ctx: Context): Promise<OfApp | u
 		return "app" in all && all.app ? { app: all.app, sends: all.sends === true } : undefined;
 	};
 	return withSecret(await ctx.get(Secrets, {}), { thing, token: row.token }, kept, ctx);
+}
+
+/** Whether an account's sign-in lets Pi save files at the service. */
+export async function savesAt(account: AccountId, service: BuiltInId, ctx: Context): Promise<boolean> {
+	const row = await (await ctx.get(Book, {})).read({ account }, ctx);
+	const { saveScope } = SERVICES[service];
+	if (!row?.token || !saveScope) return false;
+	const thing = secretThing(row.place, await personalThing(ctx));
+	const { scopes = [] } = await withSecret(await ctx.get(Secrets, {}), { thing, token: row.token }, decode, ctx);
+	return scopes.includes(saveScope);
 }
 
 /** `place` and `owner` say which accounts these are, `person` who acts: nothing here reaches another's. */

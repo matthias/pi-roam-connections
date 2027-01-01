@@ -30,8 +30,9 @@ import { type AccountRow, Book, PERSONAL, type PlaceId, serveBook } from "./serv
 import { EARLIER, serveEarlier } from "./server/earlier.ts";
 import { Granted, serveGranted } from "./server/granted.ts";
 import { Log, serveLog } from "./server/log.ts";
-import { appOf, clientOf, managing } from "./server/manage.ts";
+import { appOf, clientOf, managing, savesAt } from "./server/manage.ts";
 import { byHost, type Pack, packFor, servicesOf } from "./server/packs.ts";
+import { serveSaveRoute } from "./server/save-route.ts";
 import { copySecret, dropSecrets, Loosened, runs, serveSecrets } from "./server/secret.ts";
 import { connectSignIn } from "./server/sign-in.ts";
 import { mayEdit, SignIns, serveSignIns } from "./server/sign-ins.ts";
@@ -46,6 +47,7 @@ import {
 	type Whose,
 	Written,
 } from "./server/written.ts";
+import { SERVICES } from "./services.ts";
 
 /** What earlier versions named the thing personal accounts hang on. */
 const EARLIER_NAME = "Personal connections";
@@ -66,6 +68,7 @@ export default defineFacet((host, facet) => {
 	serveAccounts(host);
 	serveSignIns(host);
 	serveAppThings(host);
+	serveSaveRoute(host);
 	contribute(host, connectionsPlugin.id("forget"), (self) => {
 		const log = self.get(Log, {});
 		const granted = self.get(Granted, {});
@@ -104,6 +107,8 @@ export default defineFacet((host, facet) => {
 				clientOf,
 				async (account, ctx) => (await (await ctx.get(Book, {})).read({ account }, ctx))?.name ?? "",
 				async (account, service, ctx) => {
+					// No rule stands for it: once the person allowed saving there, it stays so.
+					if (SERVICES[service].saveScope) return savesAt(account, service, ctx);
 					const row = await (await ctx.get(Book, {})).read({ account }, ctx);
 					return row ? decide({ [service]: row.rules }, service, "send").rule === "ask" : false;
 				},

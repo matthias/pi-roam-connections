@@ -204,7 +204,7 @@ Each service asks Google or Microsoft only for its own access:
 | Service | Access |
 | --- | --- |
 | Gmail | `gmail.readonly`, `gmail.drafts.create`, and `gmail.send` only once sending is switched on |
-| Google Drive | `drive.readonly` |
+| Google Drive | `drive.readonly`, and `drive.file` only once you allow saving files there |
 | Google Calendar | `calendar.calendarlist.readonly`, `calendar.events.freebusy`, `calendar.events` |
 | Google Docs, Sheets, Slides | `documents`, `spreadsheets`, `presentations` |
 | Google Tasks | `tasks` |

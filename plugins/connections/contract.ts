@@ -117,7 +117,7 @@ export const Connection = obj({
 	toolRules: map(ToolRule),
 	/** The service, when a person added it. */
 	added: opt(Added),
-	/** Whether the service lets Pi send. */
+	/** Whether the service lets Pi send; for Google Drive, save files there when the person presses it. */
 	sends: opt(bool()),
 	/** The connector pack for its server. */
 	pack: opt(PackInfo),

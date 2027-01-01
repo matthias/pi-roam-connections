@@ -5,7 +5,7 @@ description: How to find the right file in Google Drive, read it and answer from
 
 # Working with files in Drive
 
-Pi only reads in Drive. It can't create, change, move or share a file.
+Your tools only read in Drive. They can't create, change, move or share a file.
 
 ## Finding the right one
 

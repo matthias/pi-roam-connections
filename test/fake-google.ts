@@ -70,6 +70,11 @@ export class FakeGoogle {
 	readonly known = new Map<string, Json>();
 	/** What becomes of the next mail or change to go out: it never answers, the line breaks, or a status without an answer. */
 	breaks: "hangs" | "line" | number | undefined;
+	/** The files Pi saved to a Drive, whole. */
+	readonly saved: { readonly name: string; readonly mime: string; readonly by: string; readonly bytes: Buffer }[] = [];
+	/** What becomes of the next file: the line breaks while it goes up, or Google refuses it. */
+	saving: "breaks" | "refused" | undefined;
+	#upload: { name: string; mime: string; size: number; by: string } | undefined;
 	refreshFails = false;
 	expiresIn = 3600;
 	/** Who is signed in at Google in the browser. */
@@ -97,6 +102,7 @@ export class FakeGoogle {
 				url.hostname === "drivemcp.googleapis.com"
 			)
 				return this.#mcp(url, init);
+			if (url.searchParams.has("upload_id")) return this.#carry(init);
 			if (url.hostname === "gmail.googleapis.com" || url.hostname === "www.googleapis.com")
 				return this.#account(url, init);
 			throw new Error(`No test may reach ${url.host}`);
@@ -168,10 +174,42 @@ export class FakeGoogle {
 		});
 	}
 
+	/** The first step of a file's way into Drive. */
+	#save(url: URL, init: RequestInit | undefined, by: string): Response {
+		const headers = new Headers(init?.headers);
+		assert.equal(init?.method, "POST");
+		assert.equal(url.searchParams.get("uploadType"), "resumable");
+		if (this.saving === "refused")
+			return Response.json(
+				{ error: { message: "The user's Drive storage quota has been exceeded." } },
+				{ status: 403 },
+			);
+		const { name } = JSON.parse(String(init?.body)) as { name: string };
+		const size = Number(headers.get("x-upload-content-length"));
+		this.#upload = { name, mime: headers.get("x-upload-content-type") ?? "", size, by };
+		return new Response(null, {
+			headers: { Location: "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=u1" },
+		});
+	}
+	#carry(init?: RequestInit): Response {
+		assert.equal(init?.method, "PUT");
+		if (this.saving === "breaks") throw new TypeError("fetch failed");
+		const upload = this.#upload!;
+		const bytes = Buffer.from(init?.body as Uint8Array);
+		assert.equal(bytes.byteLength, upload.size);
+		this.saved.push({ ...upload, bytes });
+		const id = `file-${this.saved.length}`;
+		return Response.json({
+			id,
+			name: upload.name,
+			webViewLink: `https://drive.google.com/file/d/${id}/view?usp=drivesdk`,
+		});
+	}
 	#account(url: URL, init?: RequestInit): Response {
 		const token = new Headers(init?.headers).get("authorization")?.replace("Bearer ", "") ?? "";
 		const emailAddress = this.#access.get(token);
 		if (emailAddress === undefined) return new Response("no", { status: 401 });
+		if (url.pathname === "/upload/drive/v3/files") return this.#save(url, init, emailAddress);
 		if (url.pathname === "/gmail/v1/users/me/profile") return Response.json({ emailAddress });
 		if (url.pathname === "/oauth2/v3/userinfo") return Response.json({ email: emailAddress });
 		assert.equal(url.pathname, "/drive/v3/about");

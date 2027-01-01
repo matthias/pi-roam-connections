@@ -79,7 +79,7 @@ function RuleRow({
 
 export function BuiltInRules({
 	manage,
-	one: { account, rules, sends },
+	one: { account, owner, rules, sends, status },
 	onSending,
 	service,
 }: {
@@ -142,6 +142,21 @@ export function BuiltInRules({
 						</Button>
 					</div>
 				</div>
+			) : null}
+			{manage && owner !== "" && SERVICES[service].saveScope && status === "connected" ? (
+				sends ? (
+					<p className={styles.quiet}>{t("saveOn")}</p>
+				) : (
+					<div className={styles.need}>
+						<strong>{t("saveTitle")}</strong>
+						<p>{t("saveWhy", by)}</p>
+						<div className={styles.actions}>
+							<Button hierarchy="secondary" onClick={onSending}>
+								{t("sendAllow", by)} <OpenInNewIcon />
+							</Button>
+						</div>
+					</div>
+				)
 			) : null}
 			<p className={styles.quiet}>
 				{t("never")}: {t(cant)}
