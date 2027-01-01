@@ -46,7 +46,7 @@ import { useConnect, type Wanted } from "./use-connect.ts";
 type Page =
 	| { readonly kind: "overview" }
 	| { readonly kind: "service"; readonly service: ServiceId }
-	| { readonly kind: "connect"; readonly service: ServiceId; readonly another?: true }
+	| { readonly kind: "connect"; readonly service: ServiceId; readonly another?: true; readonly more?: true }
 	| { readonly kind: "add"; readonly words?: string }
 	/** Goes on to where the service of this name is connected, once Pi knows how. */
 	| { readonly kind: "start"; readonly name: string };
@@ -65,6 +65,8 @@ const shape: RouteShape<Page> = {
 		if (kind === "start" && service && rest.length === 0) return { value: { kind, name: service }, inner: [] };
 		if (kind === "connect" && service && rest.length === 1 && rest[0] === "another")
 			return { value: { kind, service, another: true }, inner: [] };
+		if (kind === "connect" && service && rest.length === 1 && rest[0] === "save")
+			return { value: { kind, service, more: true }, inner: [] };
 		if (rest.length > 0) return undefined;
 		if ((kind === "service" || kind === "connect") && service) return { value: { kind, service }, inner: [] };
 		return undefined;
@@ -73,7 +75,15 @@ const shape: RouteShape<Page> = {
 		if (page.kind === "overview") return [];
 		if (page.kind === "add") return ["add", ...(page.words ? [page.words] : [])];
 		if (page.kind === "start") return ["start", page.name];
-		return [page.kind, page.service, ...(page.kind === "connect" && page.another ? ["another"] : [])];
+		return [
+			page.kind,
+			page.service,
+			...(page.kind === "connect" && page.another
+				? ["another"]
+				: page.kind === "connect" && page.more
+					? ["save"]
+					: []),
+		];
 	},
 };
 /** Opens the person's own settings on a page of their connections, over what they look at. */
@@ -392,6 +402,8 @@ function Pages({
 		if (page.kind === "connect" && manage && (builtIn(page.service) || addedOf(page.service))) {
 			const { service } = page;
 			const added = addedOf(service);
+			/** Whoever came to save a file there is asked once for all of it. */
+			const more = page.more ? { more: true } : {};
 			return (
 				<ConnectPage
 					added={added}
@@ -401,8 +413,8 @@ function Pages({
 					onBack={() =>
 						connections.some((one) => one.service === service) ? toService(service) : onPage(OVERVIEW)
 					}
-					onConnect={(wanted) => connect({ ...wanted, service, ...(added ? { added } : {}) })}
-					onSetup={(to, address) => setSetup({ at: to, service, address })}
+					onConnect={(wanted) => connect({ ...wanted, ...more, service, ...(added ? { added } : {}) })}
+					onSetup={(to, address) => setSetup({ ...more, at: to, service, address })}
 					places={places}
 					service={service}
 					start={here?.workspace}

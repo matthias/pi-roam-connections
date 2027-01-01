@@ -292,6 +292,7 @@ export function managing(
 				another,
 				everyone,
 				method,
+				more,
 				service,
 			}: {
 				service: ServiceId;
@@ -301,10 +302,11 @@ export function managing(
 				address?: string;
 				everyone?: boolean;
 				method: SignInMethod;
+				more?: boolean;
 			},
 			ctx: Context,
 		) => {
-			const at = { place, workspace, owner, method, ...(everyone ? { everyone } : {}) };
+			const at = { place, workspace, owner, method, ...(everyone ? { everyone } : {}), ...(more ? { more } : {}) };
 			if (account !== undefined) {
 				if ((await active(account, ctx)).service !== service) throw invalid("args", "connections: no such account");
 				return (await signIns(ctx)).start({ ...at, service, account }, ctx);

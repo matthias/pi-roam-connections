@@ -4,7 +4,7 @@
 //   POST /x/wizards.connections/drive/<account>?name=<file name>   the file itself, its type in Content-Type
 //     {state: "saved", name, url} | {state: "allow" | "again" | "unclear"} | {state: "failed", says}
 // `allow`: the person hasn't let Pi save there yet, `again`: they have to sign in again. Both are done on the service's
-// page in their settings (`me/connections/service/drive`).
+// page in their settings (section `connections`, then `service/drive`). Without an account, `connect/drive/save` connects one and asks for both at once.
 import { type Ctx, contribute, type FacetHost, type PiRoamPrincipal, until } from "@earendil-works/pi-roam/v1";
 import { Http, type HttpRequest, type HttpResponse } from "@earendil-works/pi-roam/v1/server";
 import type { AccountId } from "../activity.ts";

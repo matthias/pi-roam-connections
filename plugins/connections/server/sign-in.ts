@@ -91,6 +91,8 @@ export interface Wanted {
 	readonly address?: string;
 	/** A client the person brings is for all accounts from now on. */
 	readonly everyone?: boolean;
+	/** Also asks for what `send` asks for, and does without where the person leaves it out. */
+	readonly more?: boolean;
 }
 /** What a finished sign-in brings. `ownKey`: the client is for this account alone. `keeps`: for all accounts from now on. */
 export interface SignedIn {
@@ -150,7 +152,7 @@ export const connectSignIn = (
 		const address = wanted.address ?? (account ? await nameOf(account, ctx) : "");
 		const keeps = !known && wanted.everyone === true;
 		const ownKey = known?.own ?? !keeps;
-		const also = account !== undefined && (await sendsAt(account, service, ctx));
+		const also = wanted.more === true || (account !== undefined && (await sendsAt(account, service, ctx)));
 		const sending = method === "send" ? "must" : also ? "also" : "no";
 		return done(await PROVIDERS[provider].signIn(service, client, sending, address, interaction), ownKey, keeps);
 	},

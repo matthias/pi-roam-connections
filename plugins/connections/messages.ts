@@ -109,8 +109,8 @@ export const messages = connectionsPlugin.messages({
 			`To send, Pi needs one more permission from ${provider}: sending mail for you. Reading and drafts go on either way.`,
 		saveTitle: "Save files here from Pi",
 		saveWhy: (provider: string) =>
-			`${provider} asks you once more for it: Pi may then add files to your Drive, and change only those it added. It saves only when you press it. Agents can't.`,
-		saveOn: "Save files here from Pi: allowed. Only when you press it, agents can't.",
+			`${provider} asks you once more for it: Pi may then add files to your Drive, and change only those it added. Only you can save, agents can't.`,
+		saveOn: "Save files here from Pi: allowed. Only you can, agents can't.",
 		sendCard: "You see every mail before it goes out.",
 		changeCard: "You see every change before it is made.",
 		chatCard: "You see every message before it goes out. Google also wants a Chat app set up in your project.",
@@ -737,8 +737,8 @@ export const messages = connectionsPlugin.messages({
 			`Zum Senden braucht Pi eine weitere Erlaubnis von ${provider}: Mails in deinem Namen senden. Lesen und Entwürfe gehen in jedem Fall weiter.`,
 		saveTitle: "Dateien aus Pi hier speichern",
 		saveWhy: (provider: string) =>
-			`${provider} fragt dich dafür noch einmal: Pi darf dann Dateien in dein Drive legen und nur diese ändern. Gespeichert wird nur, wenn du es drückst. Agents können es nicht.`,
-		saveOn: "Dateien aus Pi hier speichern: erlaubt. Nur wenn du es drückst, Agents können es nicht.",
+			`${provider} fragt dich dafür noch einmal: Pi darf dann Dateien in dein Drive legen und nur diese ändern. Speichern kannst nur du, Agents nicht.`,
+		saveOn: "Dateien aus Pi hier speichern: erlaubt. Das kannst nur du, Agents nicht.",
 		sendCard: "Du siehst jede Mail, bevor sie rausgeht.",
 		changeCard: "Du siehst jede Änderung, bevor sie gemacht wird.",
 		chatCard:

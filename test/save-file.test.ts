@@ -118,6 +118,13 @@ describe("saving a file to Google Drive", () => {
 		assert.ok(scopes().includes(SCOPE), "connecting anew keeps it");
 	});
 
+	it("is asked for with the first sign-in where the person came to save, and can be left out", async () => {
+		await connect("drive", undefined, undefined, "page", { mine: true, more: true });
+		await mine();
+		assert.ok(scopes().includes(SCOPE));
+		assert.equal((await listed())[0]!.state, "ready");
+	});
+
 	it("is for the signed-in owner of the account alone", async () => {
 		await connect("drive", undefined, undefined, "page", { mine: true });
 		const { account } = await mine();

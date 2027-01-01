@@ -52,6 +52,7 @@ const Start = obj({
 	added: opt(Added),
 	address: opt(str()),
 	everyone: opt(bool()),
+	more: opt(bool()),
 	method: SignInMethod,
 });
 
@@ -278,7 +279,10 @@ export function serveSignIns(host: FacetHost<PiRoamPrincipal>): void {
 				place === PERSONAL ? ({ thing: "", workspace: "" } as const) : { thing: place, workspace };
 			return {
 				now: self.derive([now], ([one]) => one),
-				start: async ({ account, added, address, everyone, method, owner, place, service, workspace }, ctx) => {
+				start: async (
+					{ account, added, address, everyone, method, more, owner, place, service, workspace },
+					ctx,
+				) => {
 					const wanted: Wanted = {
 						service,
 						person,
@@ -288,6 +292,7 @@ export function serveSignIns(host: FacetHost<PiRoamPrincipal>): void {
 						...(added ? { added } : {}),
 						...(address ? { address } : {}),
 						...(everyone ? { everyone } : {}),
+						...(more ? { more } : {}),
 					};
 					const shown = added ?? (await addedOf(account, ctx));
 					const id = await (await ctx.get(CredentialSignIns, { person })).start(

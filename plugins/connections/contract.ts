@@ -243,7 +243,8 @@ const MANAGE = {
 	 * service doesn't say whose account it is: when one is there already, a new one needs `another`, the person's word
 	 * that it is one. `address`: whose account of a built-in service it will be. It decides which client Pi signs in with:
 	 * one the person gave for that address before, else the provider's one for all accounts. A new client is for this
-	 * account alone, or with `everyone` for all accounts from then on. Pi finishes the sign-in by itself (`Mine.signIn`).
+	 * account alone, or with `everyone` for all accounts from then on. `more` also asks for what `send` asks for, and
+	 * does without where the person leaves it out. Pi finishes the sign-in by itself (`Mine.signIn`).
 	 */
 	startSignIn: method(
 		obj({
@@ -253,6 +254,7 @@ const MANAGE = {
 			another: opt(bool()),
 			address: opt(str({ max: 320 })),
 			everyone: opt(bool()),
+			more: opt(bool()),
 			method: SignInMethod,
 		}),
 		AttemptId,

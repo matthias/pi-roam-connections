@@ -35,6 +35,8 @@ export interface Wanted {
 	readonly key?: string;
 	/** Asks to send as well. Once that is allowed, agents may ask to: Pi's own card comes first each time. */
 	readonly sending?: boolean;
+	/** Asks for the same on the way, and does without it where the person leaves it out: to save files there. */
+	readonly more?: boolean;
 }
 export interface Connecting {
 	/** What is being connected here, with the provider's page once there is one. */
@@ -190,7 +192,7 @@ export function useConnect({
 
 	const start = (wanted: Wanted) => {
 		if (!sign) return;
-		const { account, added, address, another, at, client, everyone, key, sending, service } = wanted;
+		const { account, added, address, another, at, client, everyone, key, more, sending, service } = wanted;
 		const mine = ++turn.current;
 		const open = added?.signIn === "none" && account === undefined;
 		const method: SignInMethod =
@@ -220,7 +222,8 @@ export function useConnect({
 				...(another ? { another } : {}),
 				...(address ? { address } : {}),
 			};
-			const how = { service, method, ...(everyone ? { everyone } : {}) };
+			const asksMore = more || (sending && method === "client");
+			const how = { service, method, ...(everyone ? { everyone } : {}), ...(asksMore ? { more: true } : {}) };
 			return manage.startSignIn({ ...how, ...(account ? { account } : fresh) }, ctx);
 		}).then((result) => {
 			if (turn.current !== mine) {
