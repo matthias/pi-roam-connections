@@ -194,7 +194,7 @@ img[data-logo] {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 8px;
-	padding: 0 16px 14px 60px;
+	padding: 0 16px 14px 64px;
 }
 /* An app at Executor as a page of its own. */
 .screen {
@@ -242,7 +242,7 @@ img[data-logo] {
 	gap: 10px;
 }
 .item .progress {
-	padding: 0 16px 14px 60px;
+	padding: 0 16px 14px 64px;
 }
 .asking {
 	padding: 0 16px 14px;
@@ -360,6 +360,14 @@ img[data-logo] {
 .flat .row {
 	min-block-size: 52px;
 	padding-inline: 6px;
+}
+/* Pi's rows with a switch, in a box like the ones beside them. */
+.planned > li {
+	border: 0;
+	padding-inline: 10px;
+}
+.planned > li + li {
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
 }
 /* One run in a line: what came of it, and when. */
 .row.run {

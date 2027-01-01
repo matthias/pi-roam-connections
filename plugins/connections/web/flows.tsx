@@ -6,7 +6,6 @@ import {
 	ConfirmSheet,
 	ErrorLine,
 	ExpandMoreIcon,
-	RowList,
 	SwitchRow,
 	useAction,
 	useMessages,
@@ -179,7 +178,7 @@ export function FlowsOf({
 			) : null}
 			{schedules.length > 0 ? (
 				<Titled title={t("flowTimes")}>
-					<RowList>{planned}</RowList>
+					<ul className={`${styles.box} ${styles.planned}`}>{planned}</ul>
 				</Titled>
 			) : null}
 			{workflows.length > 0 ? (
