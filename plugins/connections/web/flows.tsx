@@ -195,7 +195,7 @@ function Workflow({
 	app,
 	changes,
 	manage,
-	one: { about, input, name },
+	one: { about, inner, input, name },
 	onStarted,
 }: At & {
 	readonly changes: boolean;
@@ -235,8 +235,9 @@ function Workflow({
 				<span className={styles.words}>
 					<span>{visible(name)}</span>
 					{about ? <span className={styles.about}>{visible(about)}</span> : null}
+					{inner ? <span className={styles.about}>{t("flowInner")}</span> : null}
 				</span>
-				{changes && !open ? (
+				{changes && !inner && !open ? (
 					<Button
 						aria-label={t("flowStartName", visible(name))}
 						hierarchy="secondary"

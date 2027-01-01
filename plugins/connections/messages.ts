@@ -455,6 +455,7 @@ export const messages = connectionsPlugin.messages({
 		flowPrompt: (wish: string) =>
 			`Write me a workflow at Executor. Read the skill executor-workflows first. Ask me if something important is missing.\n\nWhat it should do: ${wish}`,
 		flowStart: "Start",
+		flowInner: "The app starts this by itself.",
 		flowStartName: (name: string) => `Start ${name}`,
 		flowJson: (name: string) => `${name}, as JSON`,
 		flowNotJson: (name: string) => `${name} isn't valid JSON.`,
@@ -1140,6 +1141,7 @@ export const messages = connectionsPlugin.messages({
 		flowPrompt: (wish: string) =>
 			`Schreib mir einen Workflow bei Executor. Lies zuerst den Skill executor-workflows. Frag mich, wenn etwas Wichtiges fehlt.\n\nWas er tun soll: ${wish}`,
 		flowStart: "Starten",
+		flowInner: "Das startet die App selbst.",
 		flowStartName: (name: string) => `${name} starten`,
 		flowJson: (name: string) => `${name}, als JSON`,
 		flowNotJson: (name: string) => `${name} ist kein gültiges JSON.`,

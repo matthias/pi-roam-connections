@@ -24,8 +24,9 @@ import {
 import { Mine } from "../plugins/connections/contract.ts";
 import { FLOW_TOOL_NAMES } from "../plugins/connections/flows.ts";
 import { readingWith } from "../plugins/connections/lasting.ts";
+import { EXAMPLES } from "../plugins/connections/ready-files.ts";
 import type { ConsentInput } from "../plugins/connections/requests.ts";
-import { FLOW_TOOLS, misfit } from "../plugins/connections/server/workflows.ts";
+import { FLOW_TOOLS, misfit, startedIn } from "../plugins/connections/server/workflows.ts";
 import { connectExecutor } from "./connect.ts";
 import { type App, FakeExecutor } from "./fake-executor.ts";
 import { FakeWeb } from "./fake-web.ts";
@@ -239,4 +240,11 @@ it("knows its own tools by name, and which input doesn't fit", () => {
 	assert.equal(misfit(schema, { client: 1 }), "client has to be a string");
 	assert.equal(misfit(schema, { client: "a", many: 1.5 }), "many has to be an integer");
 	assert.equal(misfit(schema, "text"), "The input has to be an object");
+});
+
+it("knows which workflows an app starts by itself", () => {
+	const started = (content: string) => [...startedIn([{ path: "index.ts", content }])];
+	assert.deepEqual([...startedIn(EXAMPLES.inbox!)], ["deliver"]);
+	assert.deepEqual(started(`ctx.workflows.start({\n\tinput: { id },\n\tworkflow: 'a-b',\n});`), ["a-b"]);
+	assert.deepEqual(started(`export const digest = workflow({ description: "workflow: x" }, run);`), []);
 });

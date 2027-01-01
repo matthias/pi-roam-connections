@@ -232,6 +232,12 @@ it("writes the inbox, shows its page, and lets it change things only after a yes
 		await browser.wait(`document.querySelector("iframe")?.dataset.shown === "true"`);
 		await sees("Settings");
 		await shot("put-there");
+		// What the inbox starts by itself is not for a person to start.
+		await press("Settings");
+		await sees("The app starts this by itself.");
+		await shot("settings");
+		const starts = `[...document.querySelectorAll("button")].map((one) => one.getAttribute("aria-label")).filter((one) => one?.startsWith("Start "))`;
+		assert.deepEqual(await browser.evaluate(starts), []);
 
 		// Beside a chat it is narrow, and still as high as the window.
 		const beside = await as(async (ctx) => {

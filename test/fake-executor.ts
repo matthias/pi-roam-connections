@@ -21,6 +21,12 @@ export interface App {
 	workflowRuns?: Record<string, unknown>[];
 }
 /** What runs in an app whose code declares a workflow, as the real one answers for `daily-digest`. */
+/** Of the ready inbox, which starts it itself. */
+const DELIVER = {
+	name: "deliver",
+	description: "Sends a mail after ten seconds",
+	inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+};
 const WORKFLOW = {
 	name: "digest",
 	description: "Collects what is open",
@@ -200,7 +206,10 @@ export class FakeExecutor {
 				this.#tools();
 				return null;
 			case "workflows.definitions":
-				return evaluated() ? [WORKFLOW] : [];
+				return [
+					...(evaluated() ? [WORKFLOW] : []),
+					...(app().runs?.some((file) => file.path === "workflows/deliver.ts") ? [DELIVER] : []),
+				];
 			case "tools.index":
 				return {
 					items: Object.keys(this.tools[app().slug] ?? {}).map((name) => ({

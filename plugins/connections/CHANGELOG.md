@@ -5,7 +5,7 @@
 ### New
 
 - **Workflows at Executor**: work in several steps that goes on there without a chat, once or on a schedule. Agents list and read them, write new ones and change them, start and stop them, switch their schedules and delete them. Each can have several files. Before they write one, the question shows what it does and all they write. If it doesn't load there, nothing changes.
-- The page of an app at Executor shows its workflows: start one with what it asks for, read its results or what went wrong, stop it, switch its schedule and delete it. The same is on the app as a thing in a project, and on its card in the chat.
+- The page of an app at Executor shows its workflows: start one with what it asks for, read its results or what went wrong, stop it, switch its schedule and delete it. A workflow that the app starts by itself has no **Start**. The same is on the app as a thing in a project, and on its card in the chat.
 - **New workflow** on the page of your **Executor** account starts a chat in which your agent writes one.
 - **New app** beside it starts a chat in which your agent builds an app with a page of its own, such as an inbox, a board or a dashboard over your accounts. It lives at Executor, and its page opens inside Pi: on a card in the chat, and large as a thing in a project. It follows Pi's theme. The page reaches only the tools of its own app and nothing else, and Pi asks once before it changes something.
 - A ready **inbox for Gmail** in the manner of Superhuman: ask your agent for an inbox with keyboard shortcuts. It moves with J and K, opens, archives, searches, writes and keeps notes, and takes back a mail for 10 seconds after you sent it.

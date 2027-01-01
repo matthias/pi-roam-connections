@@ -120,7 +120,8 @@ export const Flow = obj({
 	/** Its name there, as in `AppBehind.id`. */
 	id: str(),
 	title: str(),
-	workflows: arr(obj({ name: str(), about: str(), input: map(Json) })),
+	/** `inner`: the app's own code starts it with what it needs, so nobody else does. Said where `page` is. */
+	workflows: arr(obj({ name: str(), about: str(), input: map(Json), inner: opt(bool()) })),
 	schedules: arr(FlowSchedule),
 	/** The latest first. */
 	runs: arr(FlowRun),

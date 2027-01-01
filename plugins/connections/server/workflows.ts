@@ -315,11 +315,24 @@ async function save(ask: AskThere, given: Save): Promise<AppThere> {
 }
 
 /** An app whose files can't be read has no page for Pi. */
-async function hasPage(ask: AskThere, { id }: AppThere): Promise<boolean> {
+const hasPage = async (ask: AskThere, app: AppThere): Promise<boolean> =>
+	(await filesAt(ask, app)).some(({ path }) => path === PAGE_FILE);
+async function filesAt(ask: AskThere, { id }: AppThere): Promise<File[]> {
 	const [source] = await ask([{ path: "appManagement.source", input: { path: { app: id } } }]);
 	const there = answerOf(source);
-	return filesOf(isRecord(there) ? there.files : []).some(({ path }) => path === PAGE_FILE);
+	return filesOf(isRecord(there) ? there.files : []);
 }
+/** The workflows that the app's own code starts, as in `ctx.workflows.start({ workflow: "deliver", ... })`. */
+export function startedIn(files: readonly File[]): ReadonlySet<string> {
+	const starts = /\bworkflows\s*\.\s*start\s*\(\s*\{[^;]{0,500}?\bworkflow\s*:\s*["'`]([^"'`]+)["'`]/g;
+	return new Set(
+		files.flatMap(({ content }) =>
+			typeof content === "string" ? [...content.matchAll(starts)].map(([, name = ""]) => name) : [],
+		),
+	);
+}
+const needsInput = (schema: Record<string, unknown>): boolean =>
+	Array.isArray(schema.required) && schema.required.length > 0;
 const nothingIn = ({ slug, title }: AppThere): Flow => ({
 	id: slug,
 	title,
@@ -381,8 +394,14 @@ export const flowsAt = (added: Added, opens: Opens, app?: string, signal?: Abort
 			const one = all.find(({ slug }) => slug === app);
 			if (!one) return [];
 			const [flow] = await flowsOf(ask, [one], MOST_RUNS);
-			const page = await hasPage(ask, one);
-			return flow || page ? [{ ...(flow ?? nothingIn(one)), page }] : [];
+			const files = await filesAt(ask, one);
+			const page = files.some(({ path }) => path === PAGE_FILE);
+			if (!flow) return page ? [{ ...nothingIn(one), page }] : [];
+			const started = startedIn(files);
+			const workflows = flow.workflows.map((each) =>
+				started.has(each.name) && needsInput(each.input) ? { ...each, inner: true } : each,
+			);
+			return [{ ...flow, workflows, page }];
 		},
 		signal,
 	);
