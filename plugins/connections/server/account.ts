@@ -34,6 +34,7 @@ import {
 	FlowRun,
 	FlowSchedule,
 	Json,
+	PageAnswer,
 	PersonalKind,
 	type ServiceTool,
 	sessionIn,
@@ -62,7 +63,17 @@ import { OpenCalls } from "./open-calls.ts";
 import { renewWithApp, runsOut } from "./own-app.ts";
 import { cardOf, infoOf, type Pack, packFor, packForBuiltIn, under, viewOf } from "./packs.ts";
 import { type Credential, isFresh, PROVIDERS } from "./providers.ts";
-import { FLOW_TOOLS, flowsAt, NotDone, removeFlow, startFlow, stopFlow, timeFlow } from "./workflows.ts";
+import {
+	FLOW_TOOLS,
+	flowsAt,
+	NotDone,
+	pageAt,
+	pageCall,
+	removeFlow,
+	startFlow,
+	stopFlow,
+	timeFlow,
+} from "./workflows.ts";
 import { packsFor, Written } from "./written.ts";
 
 type FacetHost = Parameters<typeof contribute>[0];
@@ -90,6 +101,8 @@ export const Accounts = connectionsPlugin.local("link", {
 		stopFlow: method(obj({ account: AccountId, app: str(), run: str() }), FlowRun),
 		timeFlow: method(obj({ account: AccountId, app: str(), schedule: str(), on: bool() }), FlowSchedule),
 		removeFlow: method(obj({ account: AccountId, app: str() }), nul()),
+		pageOf: method(obj({ account: AccountId, app: str() }), obj({ html: str(), version: str() })),
+		askPage: method(obj({ account: AccountId, app: str(), tool: str(), input: map(Json), sure: bool() }), PageAnswer),
 	},
 });
 
@@ -470,6 +483,9 @@ export function serveAccounts(host: FacetHost): void {
 			}
 		};
 
+		/** Which tools of an app only read, since its page was last opened. */
+		const readsOf = new Map<string, ReadonlySet<string>>();
+		const pageKey = (account: AccountId, app: string) => `${account} ${app}`;
 		const refreshApps = async (account: AccountId) => {
 			// Goes on when whoever asked is gone.
 			const now = statusOf(account)?.status;
@@ -725,6 +741,20 @@ export function serveAccounts(host: FacetHost): void {
 				await behindOf(account, (added, opens) => removeFlow(added, opens, app, ctx.abortSignal));
 				await refreshApps(account);
 				return null;
+			},
+			pageOf: async ({ account, app }, ctx) => {
+				const { html, reads, version } = await behindOf(account, (added, opens) =>
+					pageAt(added, opens, app, ctx.abortSignal),
+				);
+				readsOf.set(pageKey(account, app), reads);
+				return { html, version };
+			},
+			askPage: async ({ account, sure, ...what }, ctx) => {
+				// As Executor names it among an agent's tools, and so as a person's rule does.
+				const name = `${what.app}_${what.tool}`.replace(/[^A-Za-z0-9]/g, "_");
+				if (rowOf(account)?.toolRules[name]?.rule === "never") return { kind: "never" } as const;
+				if (!sure && !readsOf.get(pageKey(account, what.app))?.has(what.tool)) return { kind: "ask" } as const;
+				return behindOf(account, (added, opens) => pageCall(added, opens, what, ctx.abortSignal));
 			},
 			reconnect: async ({ account }) => {
 				const row = rowOf(account);

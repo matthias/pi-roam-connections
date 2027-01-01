@@ -20,6 +20,21 @@ export function FlowForm({ onClose }: { readonly onClose: () => void }) {
 	);
 }
 
+/** And for an app there with a page of its own. */
+export function PageForm({ onClose }: { readonly onClose: () => void }) {
+	const { t } = useMessages(messages);
+	return (
+		<OwnForm
+			example={t("pageWishExample")}
+			label={t("pageWish")}
+			name={t("pageNew")}
+			note={t("appAskNote")}
+			onClose={onClose}
+			partsOf={(wish) => [t("pagePrompt", wish)]}
+		/>
+	);
+}
+
 /** And for a connector. */
 export function BuildForm({ onClose }: { readonly onClose: () => void }) {
 	const { t } = useMessages(messages);

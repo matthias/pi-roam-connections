@@ -1,21 +1,33 @@
-// Workflows at Executor: work in several steps that goes on there by itself. Each lives in an app of the person's, so
-// making one means writing an app. Agents get these as tools of the account, under its rules and cards like any other;
-// a person does the same from a page. What Executor calls each thing is in its https://app.executor.sh/openapi.json.
+// Apps of the person's own at Executor: tools, storage, a page, and workflows, which are work in several steps that goes
+// on there by itself. Agents write them with tools of the account, under its rules and cards like any other; a person
+// does the same from a page. What Executor calls each thing is in its https://app.executor.sh/openapi.json.
 import { createHash } from "node:crypto";
 import type { JsonValue } from "@earendil-works/pi-roam/v1";
 import type { Added } from "../added.ts";
-import type { Flow, FlowRun, FlowSchedule, ServiceTool } from "../contract.ts";
-import type { FlowTool } from "../flows.ts";
+import type { Flow, FlowRun, FlowSchedule, PageAnswer, ServiceTool } from "../contract.ts";
+import { type FlowTool, SOURCE_MAX } from "../flows.ts";
 import { isRecord } from "../json.ts";
+import { EXAMPLES } from "../ready-files.ts";
 import type { Opens, OwnTools } from "./added.ts";
 import { plain } from "./directory.ts";
-import { ACT_MS, type Answer, type AskThere, type FlowPath, inTeamAt, list, MANAGER, SLUG } from "./executor.ts";
+import {
+	ACT_MS,
+	type Answer,
+	type AskThere,
+	askApp,
+	type FlowPath,
+	inTeamAt,
+	list,
+	MANAGER,
+	SLUG,
+} from "./executor.ts";
+import { PAGE_FILE, PageProblem, pageIn } from "./pages.ts";
 
 const MOST_APPS = 50;
 const MOST_RUNS = 20;
 /** Characters of a result, and of an app's source, that are passed on. */
 const MOST_RESULT = 20_000;
-const MOST_SOURCE = 200_000;
+
 const SOURCE = "index.ts";
 const PACKAGE = "package.json";
 const MOST_FILES = 50;
@@ -52,7 +64,7 @@ async function appsThere(ask: AskThere): Promise<AppThere[]> {
 }
 async function appCalled(ask: AskThere, slug: unknown): Promise<AppThere> {
 	const found = (await appsThere(ask)).find((app) => app.slug === slug);
-	return found ?? refuse(`There is no app "${plain(slug, 63)}" at Executor`, "workflow_list has the names.");
+	return found ?? refuse(`There is no app "${plain(slug, 63)}" at Executor`, "app_list has the names.");
 }
 const answerOf = (answer: Answer | undefined): unknown => (answer && "value" in answer ? answer.value : undefined);
 /** The one answer that has to be there. */
@@ -206,7 +218,7 @@ async function loads(ask: AskThere, app: string): Promise<string> {
 		{ path: TIMES, input: { path: { app } } },
 	]);
 	for (const one of [flows, times]) if (!one || "problem" in one) return one?.problem || "Executor can't load it";
-	return list(answerOf(flows)).length > 0 ? "" : "There is no workflow in it";
+	return "";
 }
 
 interface Save {
@@ -217,6 +229,14 @@ interface Save {
 	readonly files: readonly File[];
 	readonly removed: readonly string[];
 }
+const pageOf = (files: readonly File[]): string | undefined => {
+	try {
+		return pageIn(files);
+	} catch (error) {
+		if (error instanceof PageProblem) return refuse(error.message);
+		throw error;
+	}
+};
 /** The files as they will be, `written` in place of the ones with the same path. */
 function together(old: readonly File[], { files: written, removed }: Save): File[] {
 	const paths = written.map(({ path }) => path);
@@ -232,14 +252,16 @@ function together(old: readonly File[], { files: written, removed }: Save): File
 	if (missing !== undefined) return refuse(`There is no file "${missing}" to remove`);
 	const all = [...old.filter(({ path }) => !paths.includes(path) && !removed.includes(path)), ...written];
 	if (!all.some(({ path }) => path === SOURCE)) return refuse(`There has to be an ${SOURCE}`);
+	pageOf(all);
 	return all;
 }
 /** Writes a new app, or another version of one. When the new one doesn't work, all is as it was before. */
 async function save(ask: AskThere, given: Save): Promise<AppThere> {
 	const { app: slug, name, revision } = given;
 	if (slug === undefined) {
+		if (given.files.length === 0) return refuse("There are no files in it");
 		const own = together([], given);
-		if (!name) return refuse("A new workflow needs a name");
+		if (!name) return refuse("A new app needs a name");
 		const release = await must(ask, "framework.release", {});
 		const version = isRecord(release) ? release.version : undefined;
 		if (typeof version !== "string") return refuse("Executor didn't say which version of its framework it runs");
@@ -267,7 +289,7 @@ async function save(ask: AskThere, given: Save): Promise<AppThere> {
 	if (revision !== old.revision)
 		return refuse(
 			`"${slug}" is another version now than the one you read`,
-			"Read it again with workflow_read and change that one.",
+			"Read it again with app_read and change that one.",
 		);
 	const files = together(old.files, given);
 	let problem: string;
@@ -290,6 +312,56 @@ async function save(ask: AskThere, given: Save): Promise<AppThere> {
 	return app;
 }
 
+/** An app whose files can't be read has no page for Pi. */
+async function hasPage(ask: AskThere, { id }: AppThere): Promise<boolean> {
+	const [source] = await ask([{ path: "appManagement.source", input: { path: { app: id } } }]);
+	const there = answerOf(source);
+	return filesOf(isRecord(there) ? there.files : []).some(({ path }) => path === PAGE_FILE);
+}
+const nothingIn = ({ slug, title }: AppThere): Flow => ({
+	id: slug,
+	title,
+	workflows: [],
+	schedules: [],
+	runs: [],
+});
+
+/** The page of an app, for the person who opens it, and which of its tools only read. */
+export const pageAt = (
+	added: Added,
+	opens: Opens,
+	slug: string,
+	signal?: AbortSignal,
+): Promise<{ readonly html: string; readonly version: string; readonly reads: ReadonlySet<string> }> =>
+	inTeamAt(
+		added,
+		opens,
+		async (ask) => {
+			const app = await appCalled(ask, slug);
+			const { files, revision } = await sourceOf(ask, app);
+			const html = pageOf(files) ?? refuse(`"${slug}" has no page`);
+			const [index] = await ask([{ path: "tools.index", input: { path: { app: app.id } } }]);
+			const there = answerOf(index);
+			// As its code has each tool, whatever Executor lists for agents. Without an answer, each may change something.
+			const reads = (isRecord(there) && Array.isArray(there.items) ? there.items : []).flatMap((tool) =>
+				isRecord(tool) && tool.readOnly === true && typeof tool.name === "string" ? [tool.name] : [],
+			);
+			return { html, version: revision, reads: new Set(reads) };
+		},
+		signal,
+	);
+/** What that page asks of its app. */
+export async function pageCall(
+	added: Added,
+	opens: Opens,
+	what: Parameters<typeof askApp>[2],
+	signal?: AbortSignal,
+): Promise<PageAnswer> {
+	const answer = await askApp(added, opens, what, signal);
+	if ("value" in answer) return { kind: "done", value: answer.value as JsonValue };
+	return { kind: "failed", problem: answer.problem || "Executor gave no usable answer" };
+}
+
 /** What a person does from a page, and what an agent's tools do after the rules and the person's yes. */
 export const flowsAt = (added: Added, opens: Opens, app?: string, signal?: AbortSignal): Promise<Flow[]> =>
 	inTeamAt(
@@ -297,7 +369,12 @@ export const flowsAt = (added: Added, opens: Opens, app?: string, signal?: Abort
 		opens,
 		async (ask) => {
 			const all = await appsThere(ask);
-			return flowsOf(ask, app === undefined ? all : all.filter(({ slug }) => slug === app), MOST_RUNS);
+			if (app === undefined) return flowsOf(ask, all, MOST_RUNS);
+			const one = all.find(({ slug }) => slug === app);
+			if (!one) return [];
+			const [flow] = await flowsOf(ask, [one], MOST_RUNS);
+			const page = await hasPage(ask, one);
+			return flow || page ? [{ ...(flow ?? nothingIn(one)), page }] : [];
 		},
 		signal,
 	);
@@ -383,9 +460,11 @@ export const removeFlow = (added: Added, opens: Opens, slug: string, signal?: Ab
 		opens,
 		async (ask) => {
 			const app = await appCalled(ask, slug);
-			// Only what this is about: an app without workflows isn't deleted from here.
-			if ((await flowsOf(ask, [app], 1)).length === 0)
-				return refuse(`"${slug}" has no workflows, or Executor can't load it. Only Executor's own page deletes it`);
+			// Only what agents write: an app from Executor's catalog isn't deleted from here.
+			if ((await flowsOf(ask, [app], 1)).length === 0 && !(await hasPage(ask, app)))
+				return refuse(
+					`"${slug}" has no workflows and no page, or Executor can't load it. Only Executor's own page deletes it`,
+				);
 			await must(ask, "apps.remove", { path: { app: app.id } });
 			return app.title;
 		},
@@ -395,7 +474,7 @@ export const removeFlow = (added: Added, opens: Opens, slug: string, signal?: Ab
 const APP = {
 	type: "string",
 	maxLength: 63,
-	description: 'The app\'s name as workflow_list has it, such as "daily-digest".',
+	description: 'The app\'s name as app_list has it, such as "daily-digest".',
 };
 const tool = (
 	name: FlowTool,
@@ -421,24 +500,24 @@ const tool = (
 
 const TOOLS: readonly ServiceTool[] = [
 	tool(
-		"workflow_list",
-		"List workflows",
-		"The person's workflows at Executor: work in several steps that goes on there without a chat. For each app its workflows with the input they take, its schedules, and how the latest runs went.",
+		"app_list",
+		"List apps and workflows",
+		"The person's apps at Executor. For those with workflows, which is work in several steps that goes on there without a chat: the input each takes, the schedules, and how the latest runs went. The others by name.",
 		true,
 		{},
 	),
 	tool(
-		"workflow_read",
-		"Read a workflow",
+		"app_read",
+		"Read an app",
 		"One app: its workflows, its files with the revision you need to change it, its schedules, and the latest runs with their results or what went wrong.",
 		true,
 		{ app: APP },
 		["app"],
 	),
 	tool(
-		"workflow_save",
-		"Write a workflow",
-		"Makes a new workflow at Executor, or changes one. Read the skill on workflows first: it has the form the code needs. Put each workflow, the accounts and shared shapes into files of their own. The person sees all you write before anything happens. If it doesn't load there, nothing changes and you read why. Schedules in the code are off until workflow_schedule switches them on.",
+		"app_save",
+		"Write an app or workflow",
+		"Makes a new app at Executor, or changes one: with a page the person uses inside Pi, with tools and storage, or with workflows that go on by themselves. Read the skill first, executor-pages for an app with a page, executor-workflows for a workflow: it has the form the code needs. Put each part into a file of its own. The person sees all you write before anything happens. If it doesn't load there, nothing changes and you read why. Schedules in the code are off until workflow_schedule switches them on.",
 		false,
 		{
 			name: {
@@ -447,8 +526,8 @@ const TOOLS: readonly ServiceTool[] = [
 				maxLength: 80,
 				description: "What a new one is called. Left out for a change.",
 			},
-			app: { ...APP, description: "The app to change, as workflow_list names it. Left out: a new one." },
-			revision: { type: "string", maxLength: 80, description: "For a change: the revision workflow_read gave you." },
+			app: { ...APP, description: "The app to change, as app_list names it. Left out: a new one." },
+			revision: { type: "string", maxLength: 80, description: "For a change: the revision app_read gave you." },
 			does: {
 				type: "string",
 				minLength: 1,
@@ -469,13 +548,19 @@ const TOOLS: readonly ServiceTool[] = [
 							type: "string",
 							minLength: 1,
 							maxLength: MOST_PATH,
-							description: "From the app's root: index.ts, workflows/digest.ts.",
+							description: "From the app's root: index.ts, workflows/digest.ts, page/index.html.",
 						},
-						content: { type: "string", minLength: 1, maxLength: MOST_SOURCE, description: "All that is in it." },
+						content: { type: "string", minLength: 1, maxLength: SOURCE_MAX, description: "All that is in it." },
 					},
 					required: ["path", "content"],
 					additionalProperties: false,
 				},
+			},
+			example: {
+				type: "string",
+				enum: Object.keys(EXAMPLES),
+				description:
+					"For a new app: start from a ready one. `files` then holds only what is to be different, or nothing. inbox: a mail client for Gmail in the manner of Superhuman, with keys for all it does (J, K, Enter, E, N, R, C, Z, /), notes, and sending that can be undone.",
 			},
 			removed: {
 				type: "array",
@@ -484,19 +569,19 @@ const TOOLS: readonly ServiceTool[] = [
 				description: "For a change: paths of files that go.",
 			},
 		},
-		["does", "files"],
+		["does"],
 	),
 	tool(
 		"workflow_start",
 		"Start a workflow",
-		"Starts a workflow at Executor now. It goes on there by itself: look with workflow_read how it went.",
+		"Starts a workflow at Executor now. It goes on there by itself: look with app_read how it went.",
 		false,
 		{
 			app: APP,
 			workflow: { type: "string", minLength: 1, maxLength: 200, description: "Its name in the app." },
 			input: {
 				type: "object",
-				description: "What it gets, in the form workflow_list shows.",
+				description: "What it gets, in the form app_list shows.",
 				additionalProperties: true,
 			},
 		},
@@ -513,7 +598,7 @@ const TOOLS: readonly ServiceTool[] = [
 	tool(
 		"workflow_schedule",
 		"Switch a schedule",
-		"Switches a schedule of an app on or off. The times stand in the app's code: change them with workflow_save.",
+		"Switches a schedule of an app on or off. The times stand in the app's code: change them with app_save.",
 		false,
 		{
 			app: APP,
@@ -523,9 +608,9 @@ const TOOLS: readonly ServiceTool[] = [
 		["app", "schedule", "on"],
 	),
 	tool(
-		"workflow_delete",
-		"Delete a workflow",
-		"Deletes an app with workflows at Executor: all of its workflows, schedules, runs and data. It can't be undone. Only when the person asked for exactly that.",
+		"app_delete",
+		"Delete an app",
+		"Deletes an app with a page or workflows at Executor: all of its page, workflows, schedules, runs and data. It can't be undone. Only when the person asked for exactly that.",
 		false,
 		{ app: APP },
 		["app"],
@@ -548,14 +633,28 @@ async function run(
 	const text = (key: string): string => (typeof args[key] === "string" ? args[key] : "");
 	const app = text("app");
 	switch (name) {
-		case "workflow_list": {
-			const apps = await flowsAt(added, opens, undefined, signal);
-			// The results are for whoever reads one.
-			return {
-				apps: apps.map((one) => ({ ...one, runs: one.runs.slice(0, 5).map(({ result: _, ...run }) => run) })),
-			};
+		case "app_list": {
+			return inTeamAt(
+				added,
+				opens,
+				async (ask) => {
+					const all = await appsThere(ask);
+					const apps = await flowsOf(ask, all, MOST_RUNS);
+					return {
+						// The results are for whoever reads one.
+						apps: apps.map((one) => ({
+							...one,
+							runs: one.runs.slice(0, 5).map(({ result: _, ...run }) => run),
+						})),
+						others: all
+							.filter(({ slug }) => !apps.some(({ id }) => id === slug))
+							.map(({ slug, title }) => ({ id: slug, title })),
+					};
+				},
+				signal,
+			);
 		}
-		case "workflow_read":
+		case "app_read":
 			return inTeamAt(
 				added,
 				opens,
@@ -563,16 +662,9 @@ async function run(
 					const there = await appCalled(ask, app);
 					const [flow] = await flowsOf(ask, [there], MOST_RUNS);
 					const { files, revision } = await sourceOf(ask, there);
-					let left = MOST_SOURCE;
+					let left = SOURCE_MAX;
 					return {
-						...(flow ?? {
-							id: there.slug,
-							title: there.title,
-							problem: await loads(ask, there.id),
-							workflows: [],
-							schedules: [],
-							runs: [],
-						}),
+						...(flow ?? { ...nothingIn(there), problem: await loads(ask, there.id) }),
 						revision,
 						// A file comes whole or as its name alone: half of one would be saved as half.
 						files: files
@@ -587,7 +679,7 @@ async function run(
 				},
 				signal,
 			);
-		case "workflow_save": {
+		case "app_save": {
 			const made = await inTeamAt(
 				added,
 				opens,
@@ -597,20 +689,22 @@ async function run(
 						removed: Array.isArray(args.removed) ? args.removed.map(String) : [],
 						...(app ? { app, revision: text("revision") } : { name: text("name") }),
 					});
-					const [flow] = await flowsOf(ask, [at], 1);
-					return { at, flow };
+					const problem = await loads(ask, at.id);
+					const [flow = nothingIn(at)] = await flowsOf(ask, [at], 1);
+					return { flow, page: await hasPage(ask, at), waits: waitsForAccount(problem) };
 				},
 				signal,
 			);
-			if (!made.flow)
+			const show = `Show it with mcp__pi_connections__show_apps and the title alone${made.page ? ": its page is on that card" : ""}.`;
+			if (made.waits)
 				return {
-					id: made.at.slug,
-					title: made.at.title,
-					next: "It is saved and waits for an account. Call mcp__pi_connections__connect_app with the app's title. Then look with workflow_read: only now Executor says whether it loads.",
+					id: made.flow.id,
+					title: made.flow.title,
+					next: `It is saved and waits for an account. Call mcp__pi_connections__connect_app with the app's title. Then look with app_read: only now Executor says whether it loads. ${show}`,
 				};
 			return {
 				...made.flow,
-				next: "Accounts it needs: mcp__pi_connections__connect_app with the app's title. Schedules are off until workflow_schedule switches them on.",
+				next: `${made.flow.schedules.length > 0 ? "Schedules are off until workflow_schedule switches them on. " : ""}${show}`,
 			};
 		}
 		case "workflow_start":
@@ -619,7 +713,7 @@ async function run(
 			return stopFlow(added, opens, { app, run: text("run") }, signal);
 		case "workflow_schedule":
 			return timeFlow(added, opens, { app, schedule: text("schedule"), on: args.on === true }, signal);
-		case "workflow_delete":
+		case "app_delete":
 			return { deleted: await removeFlow(added, opens, app, signal) };
 		default:
 			return refuse("There is no such tool");

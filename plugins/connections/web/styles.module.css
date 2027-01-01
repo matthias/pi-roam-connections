@@ -1203,3 +1203,36 @@ img[data-logo] {
 		block-size: 2.75rem;
 	}
 }
+/* The page of an app at Executor: as high as what is around it lets it be. */
+.appPage {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	block-size: 100%;
+	min-block-size: 0;
+
+	> iframe {
+		flex: 1;
+		min-block-size: 0;
+		inline-size: 100%;
+		border: 0;
+		background: transparent;
+	}
+	> iframe[data-shown="false"] {
+		visibility: hidden;
+	}
+}
+.appInChat {
+	block-size: 440px;
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+.appFull {
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr);
+	block-size: 100%;
+
+	> .hero {
+		padding: 12px 20px;
+		border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	}
+}

@@ -180,7 +180,7 @@ export function toldOfApp({ id, title }: AppRef, sources: readonly Source[]): st
 		return `The person means the app ${title} at Executor. It needs a sign-in first: call mcp__pi_connections__connect_app with it.`;
 	const reach = reachOf(sources, best.one.account);
 	const flows = reach
-		? ` If it is about a workflow in it: ${reach.tools}__workflow_read with app ${JSON.stringify(id)}.`
+		? ` If it is about a workflow in it: ${reach.tools}__app_read with app ${JSON.stringify(id)}.`
 		: "";
 	return `The person means the app ${title} at Executor: ${wayTo(best.app, best.one, sources)}${flows}`;
 }

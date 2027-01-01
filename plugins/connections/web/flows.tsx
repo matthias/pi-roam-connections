@@ -8,6 +8,7 @@ import type { AppBehind, Connection, Flow, FlowRun, FlowSchedule } from "../cont
 import { isRecord } from "../json.ts";
 import { messages } from "../messages.ts";
 import { visible } from "../pack.ts";
+import { AppPage } from "./app-page.tsx";
 import { Fields } from "./given.tsx";
 import { Titled } from "./parts.tsx";
 import type { Manage } from "./places.ts";
@@ -32,27 +33,21 @@ type At = {
 	readonly manage: Manage;
 };
 
-/** Nothing for an app without workflows. */
-export function Flows({
-	manage,
-	...at
-}: Omit<At, "manage"> & {
-	/** Whether the person may change something there. */
-	readonly changes: boolean;
-	readonly manage: Manage | undefined;
-}) {
-	return manage && at.app.app ? <Loaded {...at} manage={manage} /> : null;
+/** What is in an app: `flow` is `undefined` while Pi looks, and for one with neither workflows nor a page. */
+export interface Seen {
+	readonly flow: Flow | undefined;
+	readonly error: string | undefined;
+	readonly look: () => Promise<void>;
+	/** It was deleted. */
+	readonly gone: () => void;
 }
-
-function Loaded({ account, app, changes, manage }: At & { readonly changes: boolean }) {
-	const { t } = useMessages(messages);
+export function useFlow({ account, app, manage }: Omit<At, "manage"> & { readonly manage: Manage | undefined }): Seen {
 	const looking = useAction(manage);
 	const [flow, setFlow] = useState<Flow>();
-	const [deleting, setDeleting] = useState(false);
-	const [whole, setWhole] = useState(false);
 	const busy = useRef(false);
+	const there = manage !== undefined && app.app !== undefined;
 	const look = useEffectEvent(async () => {
-		if (busy.current) return;
+		if (busy.current || !manage || !there) return;
 		busy.current = true;
 		const result = await looking.overlap((ctx) => manage.flows({ account, app: app.id }, ctx));
 		busy.current = false;
@@ -65,24 +60,62 @@ function Loaded({ account, app, changes, manage }: At & { readonly changes: bool
 		const back = () => void look();
 		window.addEventListener("focus", back);
 		return () => window.removeEventListener("focus", back);
-	}, [account, app.id]);
+	}, [account, app.id, there]);
 	useEffect(() => {
 		if (!running) return;
 		const timer = setInterval(() => void look(), LOOK_MS);
 		return () => clearInterval(timer);
 	}, [running]);
-	if (!flow) return looking.error ? <ErrorLine text={looking.error} /> : null;
+	return { flow, error: looking.error, look: () => look(), gone: () => setFlow(undefined) };
+}
+
+/** Nothing for an app without workflows or a page. `showsPage`: only the page where it has one, as on a card in the chat. */
+export function Flows({
+	showsPage = false,
+	...at
+}: Omit<At, "manage"> & {
+	/** Whether the person may change something there. */
+	readonly changes: boolean;
+	readonly manage: Manage | undefined;
+	readonly showsPage?: boolean;
+}) {
+	const seen = useFlow(at);
+	const { account, app, changes, manage } = at;
+	if (!manage) return null;
+	// The page is what the app is for: how it works inside stands in its settings.
+	return showsPage && changes && seen.flow?.page ? (
+		<div className={styles.appInChat}>
+			<AppPage account={account} app={app} manage={manage} />
+		</div>
+	) : (
+		<FlowsOf {...at} manage={manage} seen={seen} />
+	);
+}
+
+export function FlowsOf({
+	account,
+	app,
+	changes,
+	manage,
+	seen: { error, flow, gone, look },
+}: At & { readonly changes: boolean; readonly seen: Seen }) {
+	const { t } = useMessages(messages);
+	const [deleting, setDeleting] = useState(false);
+	const [whole, setWhole] = useState(false);
+	if (!flow) return error ? <ErrorLine text={error} /> : null;
 	const at = { account, app, manage };
 	const { runs, schedules, workflows } = flow;
 	return (
 		<>
-			<Titled title={t("flowsRules")}>
-				<ul className={styles.box}>
-					{workflows.map((one) => (
-						<Workflow {...at} changes={changes} key={one.name} one={one} onStarted={look} />
-					))}
-				</ul>
-			</Titled>
+			{workflows.length > 0 ? (
+				<Titled title={t("flowsRules")}>
+					<ul className={styles.box}>
+						{workflows.map((one) => (
+							<Workflow {...at} changes={changes} key={one.name} one={one} onStarted={look} />
+						))}
+					</ul>
+				</Titled>
+			) : null}
 			{schedules.length > 0 ? (
 				<Titled title={t("flowTimes")}>
 					<RowList>
@@ -92,26 +125,28 @@ function Loaded({ account, app, changes, manage }: At & { readonly changes: bool
 					</RowList>
 				</Titled>
 			) : null}
-			<Titled
-				end={
-					runs.length > FIRST ? (
-						<button className={styles.linkButton} onClick={() => setWhole(!whole)} type="button">
-							{t(whole ? "showFewer" : "showAllLines")}
-						</button>
-					) : undefined
-				}
-				title={t("flowRuns")}
-			>
-				{runs.length === 0 ? (
-					<p className={styles.quiet}>{t("flowRunsNone")}</p>
-				) : (
-					<ul className={`${styles.box} ${styles.activity}`}>
-						{runs.slice(0, whole ? runs.length : FIRST).map((run) => (
-							<Run {...at} changes={changes} key={run.id} onDone={look} run={run} />
-						))}
-					</ul>
-				)}
-			</Titled>
+			{workflows.length > 0 ? (
+				<Titled
+					end={
+						runs.length > FIRST ? (
+							<button className={styles.linkButton} onClick={() => setWhole(!whole)} type="button">
+								{t(whole ? "showFewer" : "showAllLines")}
+							</button>
+						) : undefined
+					}
+					title={t("flowRuns")}
+				>
+					{runs.length === 0 ? (
+						<p className={styles.quiet}>{t("flowRunsNone")}</p>
+					) : (
+						<ul className={`${styles.box} ${styles.activity}`}>
+							{runs.slice(0, whole ? runs.length : FIRST).map((run) => (
+								<Run {...at} changes={changes} key={run.id} onDone={look} run={run} />
+							))}
+						</ul>
+					)}
+				</Titled>
+			) : null}
 			{changes ? (
 				<div className={styles.inline}>
 					<button className={styles.textButton} onClick={() => setDeleting(true)} type="button">
@@ -125,7 +160,7 @@ function Loaded({ account, app, changes, manage }: At & { readonly changes: bool
 					onClose={() => setDeleting(false)}
 					onConfirm={async (ctx) => {
 						await manage.removeFlow({ account, app: app.id }, ctx);
-						setFlow(undefined);
+						gone();
 					}}
 					text={t("flowDeleteText")}
 					title={t("flowDeleteTitle", app.title)}

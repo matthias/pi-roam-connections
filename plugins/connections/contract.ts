@@ -124,8 +124,22 @@ export const Flow = obj({
 	schedules: arr(FlowSchedule),
 	/** The latest first. */
 	runs: arr(FlowRun),
+	/** Whether it has a page that Pi can show. Said only where one app was asked for. */
+	page: opt(bool()),
 });
 export type Flow = Static<typeof Flow>;
+/** `version`: changes with the app's files. */
+export const PageAddress = obj({ url: str(), version: str() });
+export type PageAddress = Static<typeof PageAddress>;
+/** What a page's call came to. `ask`: it changes something and the person hasn't said yes to that. */
+export const PageAnswer = union([
+	obj({ kind: lit("done"), value: Json }),
+	obj({ kind: lit("failed"), problem: str() }),
+	obj({ kind: lit("ask") }),
+	/** A person set the tool to Never. */
+	obj({ kind: lit("never") }),
+]);
+export type PageAnswer = Static<typeof PageAnswer>;
 
 /** Which app a thing stands for, by its name at the service. */
 export const AppRef = obj({ id: str({ min: 1, max: 63 }), title: str({ min: 1, max: 80 }), host: str({ max: 200 }) });
@@ -323,6 +337,10 @@ const MANAGE = {
 	timeFlow: method(obj({ account: AccountId, app: APP, schedule: NAME, on: bool() }), FlowSchedule),
 	/** Deletes the app with everything in it. It can't be undone. */
 	removeFlow: method(obj({ account: AccountId, app: APP }), nul()),
+	/** The app's own page, at an address good for one load. Only for whoever signed in to the account. */
+	openPage: method(obj({ account: AccountId, app: APP }), PageAddress),
+	/** What that page asks of its app. `sure`: the person lets it change things. A tool set to Never stays out. */
+	askPage: method(obj({ account: AccountId, app: APP, tool: NAME, input: map(Json), sure: bool() }), PageAnswer),
 };
 /** What agents hold: the accounts they may use here, a place's and a person's own. */
 export const Accounts = connectionsPlugin.interface("accounts", {
@@ -395,6 +413,8 @@ export const ConnectionsKind = connectionsPlugin.thing("list", {
 				"stopFlow",
 				"timeFlow",
 				"removeFlow",
+				"openPage",
+				"askPage",
 				"takeBack",
 			],
 			atLeast: editor,

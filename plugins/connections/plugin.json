@@ -4,5 +4,5 @@
 	"version": "0.1.9",
 	"title": "Connections",
 	"description": "Connects Gmail, Google Drive, Calendar, Outlook, Notion, Slack, Executor, Composio and other services, so Pi's agents can work with your mail, files, events and apps.",
-	"requires": ["pi.harness", "pi.sessions", "pi.auth", "pi.secrets"]
+	"requires": ["pi.harness", "pi.sessions", "pi.auth", "pi.secrets", "pi.sign-in"]
 }

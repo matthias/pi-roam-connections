@@ -435,6 +435,20 @@ export const messages = connectionsPlugin.messages({
 		appCardNot: (name: string) => `${name} wasn't added.`,
 		tickReadApp: "See which app it is",
 		appGeneral: "Only through the general tools",
+		pageOpening: "Opening the page …",
+		pageShow: "Open",
+		pageAbout: "Settings",
+		pageAsks: (name: string, tools: string) =>
+			`${name} wants to change something with ${tools}. Your yes counts for all it does here, until its code changes.`,
+		pageLet: "Allow",
+		pageNot: "The person didn't allow it.",
+		pageNever: (tool: string) => `${tool} is set to Never in Pi.`,
+		pageBroke: (words: string) => `Something in this page went wrong: ${words}`,
+		pageNew: "New app",
+		pageWish: "What should it show and do?",
+		pageWishExample: "Build me a Superhuman-style inbox with keyboard shortcuts.",
+		pagePrompt: (wish: string) =>
+			`Write me an app at Executor with a page that I use here in Pi. Read the skill executor-pages first. Ask me if something important is missing.\n\nWhat I want: ${wish}`,
 		flowNew: "New workflow",
 		flowWish: "What should go on by itself, and when?",
 		flowWishExample: "Every weekday at 8: collect the open invoices and keep a summary",
@@ -465,8 +479,9 @@ export const messages = connectionsPlugin.messages({
 		flowDeleteText:
 			"All of its workflows, schedules, runs and data at Executor go. This can't be undone. Where it stands in a project, its page stays there.",
 		flowsRules: "Workflows",
+		flowsOwn: "Your own apps and workflows",
 		flowsRulesLine: (by: string) =>
-			`What agents may do with work that goes on at ${by} by itself. Making, starting and deleting always ask.`,
+			`What agents may do with apps they write for you at ${by}, and with work that goes on there by itself. Writing, starting and deleting always ask.`,
 		appsGeneral: "General tools",
 		appsGeneralLine: (by: string) =>
 			`They reach every app your sign-in at ${by} allows, whatever the rules above say.`,
@@ -1105,6 +1120,20 @@ export const messages = connectionsPlugin.messages({
 		appCardNot: (name: string) => `${name} wurde nicht hinzugefügt.`,
 		tickReadApp: "Sehen, welche App es ist",
 		appGeneral: "Nur über die allgemeinen Werkzeuge",
+		pageOpening: "Die Seite wird geöffnet …",
+		pageShow: "Öffnen",
+		pageAbout: "Einstellungen",
+		pageAsks: (name: string, tools: string) =>
+			`${name} möchte mit ${tools} etwas ändern. Dein Ja gilt für alles, was die App hier tut, bis sich ihr Code ändert.`,
+		pageLet: "Erlauben",
+		pageNot: "Das wurde nicht erlaubt.",
+		pageNever: (tool: string) => `${tool} steht in Pi auf Nie.`,
+		pageBroke: (words: string) => `In dieser Seite ist etwas schiefgegangen: ${words}`,
+		pageNew: "Neue App",
+		pageWish: "Was soll sie zeigen und können?",
+		pageWishExample: "Bau mir einen Posteingang wie Superhuman, mit Tastenkürzeln.",
+		pagePrompt: (wish: string) =>
+			`Schreib mir eine App bei Executor mit einer Seite, die ich hier in Pi benutze. Lies zuerst den Skill executor-pages. Frag mich, wenn etwas Wichtiges fehlt.\n\nWas ich möchte: ${wish}`,
 		flowNew: "Neuer Workflow",
 		flowWish: "Was soll von selbst laufen, und wann?",
 		flowWishExample: "Jeden Werktag um 8: die offenen Rechnungen sammeln und zusammenfassen",
@@ -1134,9 +1163,10 @@ export const messages = connectionsPlugin.messages({
 		flowDeleteTitle: (name: string) => `${name} löschen?`,
 		flowDeleteText:
 			"Alle Workflows, Zeitpläne, Läufe und Daten darin sind bei Executor weg. Das lässt sich nicht rückgängig machen. Steht er in einem Projekt, bleibt seine Seite dort.",
+		flowsOwn: "Deine eigenen Apps und Workflows",
 		flowsRules: "Workflows",
 		flowsRulesLine: (by: string) =>
-			`Was Agenten mit Arbeit tun dürfen, die bei ${by} von selbst läuft. Anlegen, Starten und Löschen fragen immer.`,
+			`Was Agenten mit Apps tun dürfen, die sie dir bei ${by} schreiben, und mit Arbeit, die dort von selbst läuft. Schreiben, Starten und Löschen fragen immer.`,
 		appsGeneral: "Allgemeine Werkzeuge",
 		appsGeneralLine: (by: string) =>
 			`Sie erreichen jede App, die deine Anmeldung bei ${by} erlaubt, egal was die Regeln oben sagen.`,

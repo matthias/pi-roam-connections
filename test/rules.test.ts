@@ -356,10 +356,14 @@ describe("the one way", () => {
 		assert.equal(added.match(/\.callTool\(/g)?.length, 1);
 		// What Pi looks up at Executor by itself only reads. The rest needs a person's press, and there is no other way.
 		const executor = readFileSync(new URL("server/executor.ts", root), "utf8");
-		assert.equal(executor.match(/callTool\b/g)?.length, 1);
+		assert.equal(executor.match(/callTool\b/g)?.length, 2);
 		assert.match(executor, /\.callTool\("call", \{ calls: asked \}/);
 		assert.match(executor, /!calls\.every\(\(\{ path \}\) => READS\.includes\(path\)\)\) return \[\]/);
 		assert.match(executor, /!calls\.every\(\(\{ path \}\) => FLOWS\.includes\(path\)\)\)\s*throw/);
+		// The page of an app reaches that app, never Executor's own.
+		assert.match(executor, /app === MANAGER \|\| !TOOL\.test\(tool\)\) throw/);
+		assert.match(executor, /tools\[\$\{JSON\.stringify\(app\)\}\]\.\$\{tool\}`, input \}\] \}/);
+		assert.deepEqual(using(/\baskApp\b/), ["server/executor.ts", "server/workflows.ts"]);
 		assert.deepEqual(using(/\binTeamAt\b/), ["server/executor.ts", "server/workflows.ts"]);
 		assert.deepEqual(using(/from "\.\/workflows\.ts"/), ["server/account.ts"]);
 		assert.match(executor, /if \(!ACTS\.includes\(path\)\) throw/);
@@ -400,6 +404,7 @@ describe("the one way", () => {
 			"framework.release",
 			"schedules.definitions",
 			"schedules.configure",
+			"tools.index",
 			"workflows.definitions",
 			"workflows.list",
 			"workflows.start",

@@ -178,16 +178,16 @@
 				}
 			]
 		},
-		"workflow_list": {
+		"app_list": {
 			"title": {
-				"en": "List your workflows at Executor",
-				"de": "Deine Workflows bei Executor auflisten"
+				"en": "List your apps and workflows at Executor",
+				"de": "Deine Apps und Workflows bei Executor auflisten"
 			}
 		},
-		"workflow_read": {
+		"app_read": {
 			"title": {
-				"en": "Read a workflow at Executor",
-				"de": "Einen Workflow bei Executor lesen"
+				"en": "Read an app at Executor",
+				"de": "Eine App bei Executor lesen"
 			},
 			"names": ["app"],
 			"fields": [
@@ -200,19 +200,19 @@
 				}
 			]
 		},
-		"workflow_save": {
+		"app_save": {
 			"rule": "ask",
 			"title": {
-				"en": "Write a workflow at Executor",
-				"de": "Einen Workflow bei Executor schreiben"
+				"en": "Write an app at Executor",
+				"de": "Eine App bei Executor schreiben"
 			},
 			"names": ["name", "app"],
 			"fields": [
 				{
 					"path": "name",
 					"label": {
-						"en": "New workflow",
-						"de": "Neuer Workflow"
+						"en": "New app",
+						"de": "Neue App"
 					}
 				},
 				{
@@ -226,7 +226,7 @@
 					"path": "does",
 					"label": {
 						"en": "What it does",
-						"de": "Was er tut"
+						"de": "Was sie tut"
 					}
 				},
 				{
@@ -262,7 +262,7 @@
 					"path": "revision",
 					"label": {
 						"en": "Version it changes",
-						"de": "Version, die er ändert"
+						"de": "Version, die sie ändert"
 					},
 					"minor": true
 				}
@@ -271,8 +271,8 @@
 				{
 					"path": "files.path",
 					"words": {
-						"en": "It then runs at Executor by itself and may use the accounts you connect to it there. Pi doesn't ask for its single steps.",
-						"de": "Danach läuft er bei Executor von selbst und darf die Konten benutzen, die du dort mit ihm verbindest. Pi fragt nicht nach einzelnen Schritten."
+						"en": "It then runs at Executor and may use the accounts you connect to it there. Pi doesn't ask for the single steps of its workflows.",
+						"de": "Danach läuft sie bei Executor und darf die Konten benutzen, die du dort mit ihr verbindest. Nach einzelnen Schritten ihrer Workflows fragt Pi nicht."
 					}
 				},
 				{
@@ -398,11 +398,11 @@
 				}
 			]
 		},
-		"workflow_delete": {
+		"app_delete": {
 			"rule": "ask",
 			"title": {
-				"en": "Delete a workflow at Executor",
-				"de": "Einen Workflow bei Executor löschen"
+				"en": "Delete an app at Executor",
+				"de": "Eine App bei Executor löschen"
 			},
 			"names": ["app"],
 			"fields": [
@@ -418,8 +418,8 @@
 				{
 					"path": "app",
 					"words": {
-						"en": "This can't be undone. All of its workflows, schedules, runs and data go.",
-						"de": "Das lässt sich nicht rückgängig machen. Alle Workflows, Zeitpläne, Läufe und Daten darin sind weg."
+						"en": "This can't be undone. Its page, workflows, schedules, runs and data all go.",
+						"de": "Das lässt sich nicht rückgängig machen. Ihre Seite, Workflows, Zeitpläne, Läufe und Daten sind weg."
 					}
 				}
 			]

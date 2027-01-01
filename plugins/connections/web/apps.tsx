@@ -6,7 +6,7 @@ import type { AppBehind, Connection, ServiceTool } from "../contract.ts";
 import { isFlowTool } from "../flows.ts";
 import { messages } from "../messages.ts";
 import { AddAppSheet, AppActions, AppSignIn, AppWords, useTheirs } from "./app-parts.tsx";
-import { FlowForm } from "./build.tsx";
+import { FlowForm, PageForm } from "./build.tsx";
 import { Flows } from "./flows.tsx";
 import type { Manage } from "./places.ts";
 import styles from "./styles.module.css";
@@ -30,7 +30,7 @@ export function AppsBehind({
 	const action = useAction(manage);
 	const theirs = useTheirs();
 	const [adding, setAdding] = useState(false);
-	const [writing, setWriting] = useState(false);
+	const [writing, setWriting] = useState<"page" | "flow">();
 	const { account } = one;
 	const by = one.added?.title ?? "";
 	const changes = theirs(one) && state === "read" ? manage : undefined;
@@ -95,17 +95,23 @@ export function AppsBehind({
 				</ul>
 			) : null}
 			{flows.length > 0 ? (
-				<section aria-label={t("flowsRules")} className={styles.section}>
+				<section aria-label={t("flowsOwn")} className={styles.section}>
 					<div className={styles.behind}>
-						<strong>{t("flowsRules")}</strong>
+						<strong>{t("flowsOwn")}</strong>
 						{/* Agents use a person's own account in a chat of their own. */}
 						{changes && one.owner !== "" && !writing ? (
-							<Button hierarchy="secondary" onClick={() => setWriting(true)}>
-								{t("flowNew")}
-							</Button>
+							<>
+								<Button hierarchy="secondary" onClick={() => setWriting("page")}>
+									{t("pageNew")}
+								</Button>
+								<Button hierarchy="secondary" onClick={() => setWriting("flow")}>
+									{t("flowNew")}
+								</Button>
+							</>
 						) : null}
 					</div>
-					{writing ? <FlowForm onClose={() => setWriting(false)} /> : null}
+					{writing === "page" ? <PageForm onClose={() => setWriting(undefined)} /> : null}
+					{writing === "flow" ? <FlowForm onClose={() => setWriting(undefined)} /> : null}
 					<p className={styles.quiet}>{t("flowsRulesLine", by)}</p>
 					{rules(flows)}
 				</section>

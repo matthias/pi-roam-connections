@@ -46,7 +46,7 @@ describe("workflows at Executor", () => {
 		(await t.client(owner, context)).root(fn, context);
 	const { asked, chat, says, told } = sessions(() => ({ owner, place, t }));
 	const call = (name: string, args: object) =>
-		`return await tools.mcp__executor_${service.slice(-4)}__workflow_${name}(${JSON.stringify({ account: "Executor", ...args })});`;
+		`return await tools.mcp__executor_${service.slice(-4)}__${/^(?:start|stop|schedule)$/.test(name) ? "workflow" : "app"}_${name}(${JSON.stringify({ account: "Executor", ...args })});`;
 	/** What the agent is told after the person's yes to the card, and what the card said. */
 	const answered: string[] = [];
 	const does = async (code: string) => {
@@ -85,7 +85,7 @@ describe("workflows at Executor", () => {
 		const made = await does(call("save", { name: "Client digest", does: "Collects what is open", files: one(CODE) }));
 		assert.match(made.card, /Collects what is open/);
 		assert.match(made.card, /const digest = workflow/);
-		assert.match(made.card, /Pi doesn't ask for its single steps/);
+		assert.match(made.card, /Pi doesn't ask for the single steps/);
 		assert.match(made.told, /client-digest/);
 		const app = executor.apps[0]!;
 		assert.deepEqual(JSON.parse(app.runs![1]!.content).dependencies, { apps: "0.0.1-beta.167" });
@@ -168,22 +168,39 @@ describe("workflows at Executor", () => {
 		assert.equal(executor.apps.length, 2);
 	});
 
+	it("writes, changes and deletes an app that is only a page, and refuses a page that lacks a file", async () => {
+		const page = (path: string, content: string) => ({ path: `page/${path}`, content });
+		const save = (html: string, ...more: object[]) => ({
+			...{ name: "Board", does: "A board" },
+			files: [{ path: "index.ts", content: "export default 1" }, page("index.html", html), ...more],
+		});
+		const html = '<!doctype html><script src="board.js"></script>';
+		assert.match((await does(call("save", save(html)))).told, /board\.js/);
+		assert.equal(executor.apps.length, 0);
+		await does(call("save", save(html, page("board.js", "1"))));
+		const change = { app: "board", revision: "c1", does: "Shorter", files: [page("board.js", "2")] };
+		await does(call("save", change));
+		assert.equal(executor.apps[0]!.runs!.find(({ path }) => path === "page/board.js")?.content, "2");
+		await does(call("delete", { app: "board" }));
+		assert.equal(executor.apps.length, 0);
+	});
+
 	it("counts reading them as a reading of its own", async () => {
 		const one = await as(async (ctx) => {
 			const { connections } = await ctx.get(Mine, {});
 			return (await until(connections, (all) => all[0]?.apps?.state === "read", within("the apps", ctx)))[0]!;
 		});
-		const { general, title, tools } = readingWith(one, "workflow_list")!;
+		const { general, title, tools } = readingWith(one, "app_list")!;
 		assert.deepEqual([general, title], [false, "Workflows"]);
 		assert.deepEqual(
 			tools.map(({ name }) => name),
-			["workflow_list", "workflow_read"],
+			["app_list", "app_read"],
 		);
 		assert.deepEqual(
 			readingWith(one, "search")!.tools.map(({ name }) => name),
 			["search"],
 		);
-		assert.equal(readingWith(one, "workflow_save"), undefined);
+		assert.equal(readingWith(one, "app_save"), undefined);
 	});
 });
 

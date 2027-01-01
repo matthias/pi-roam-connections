@@ -54,6 +54,8 @@ export class FakeExecutor {
 	/** Where a sign-in is sent. */
 	origin = "https://app.executor.sh";
 	refuses = "";
+	/** What the tools of an app answer, by its slug, where a test gives them: those that start with `list` or `open` read. */
+	readonly tools: Record<string, Record<string, (input: Record<string, unknown>) => unknown>> = {};
 	#count = 0;
 
 	readonly #web: FakeWeb;
@@ -67,6 +69,12 @@ export class FakeExecutor {
 				value: (calls as { path: string; input: Input }[]).map(({ input, path }) => {
 					this.asked.push(path.replace("tools.executor.", ""));
 					try {
+						const [, slug = "", name = ""] = /^tools\["([^"]+)"\]\.(\w+)$/.exec(path) ?? [];
+						if (slug) {
+							const own = this.tools[slug]?.[name];
+							if (!own) throw new Error(`No tool at ${path}`);
+							return { path, ok: true, value: own(input as Record<string, unknown>) };
+						}
 						return { path, ok: true, value: this.#answer(path.replace("tools.executor.", ""), input) };
 					} catch (error) {
 						return { path, ok: false, error: { kind: "ToolError", message: (error as Error).message } };
@@ -84,6 +92,11 @@ export class FakeExecutor {
 		this.#tools();
 		return app;
 	}
+	/** An account is there for an app made here. */
+	link(app: App, label: string) {
+		app.account = { id: `acc_${++this.#count}`, label, again: false };
+		this.#tools();
+	}
 	/** The person is through on Executor's page. */
 	finish(label = "ada@example.com") {
 		for (const one of this.sessions.values()) {
@@ -99,12 +112,13 @@ export class FakeExecutor {
 			...this.apps
 				.filter(({ account }) => account)
 				.flatMap(({ name, slug }) =>
-					[true, false].map((readOnlyHint) =>
-						tool(`${slug.replaceAll("-", "_")}_${readOnlyHint ? "list" : "create"}`, {
+					Object.keys(this.tools[slug] ?? { list: 0, create: 0 }).map((what) => {
+						const readOnlyHint = /^(?:list|open)/.test(what);
+						return tool(`${slug.replaceAll("-", "_")}_${what}`, {
 							description: `Live ${name} (${slug}). ${readOnlyHint ? "Lists what is there" : "Makes a new one"}`,
 							annotations: { readOnlyHint },
-						}),
-					),
+						});
+					}),
 				),
 			tool("search", { annotations: { readOnlyHint: true } }),
 			tool("call"),
@@ -187,6 +201,13 @@ export class FakeExecutor {
 				return null;
 			case "workflows.definitions":
 				return evaluated() ? [WORKFLOW] : [];
+			case "tools.index":
+				return {
+					items: Object.keys(this.tools[app().slug] ?? {}).map((name) => ({
+						name,
+						readOnly: /^(?:list|open)/.test(name),
+					})),
+				};
 			case "schedules.definitions":
 				return evaluated()
 					? [

@@ -32,6 +32,7 @@ import { Granted, serveGranted } from "./server/granted.ts";
 import { Log, serveLog } from "./server/log.ts";
 import { appOf, clientOf, managing } from "./server/manage.ts";
 import { byHost, type Pack, packFor, servicesOf } from "./server/packs.ts";
+import { servePages } from "./server/pages.ts";
 import { copySecret, dropSecrets, Loosened, runs, serveSecrets } from "./server/secret.ts";
 import { connectSignIn } from "./server/sign-in.ts";
 import { mayEdit, SignIns, serveSignIns } from "./server/sign-ins.ts";
@@ -66,6 +67,7 @@ export default defineFacet((host, facet) => {
 	serveAccounts(host);
 	serveSignIns(host);
 	serveAppThings(host);
+	servePages(host);
 	contribute(host, connectionsPlugin.id("forget"), (self) => {
 		const log = self.get(Log, {});
 		const granted = self.get(Granted, {});

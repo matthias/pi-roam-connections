@@ -32,7 +32,9 @@ type Managing =
 	| "startFlow"
 	| "stopFlow"
 	| "timeFlow"
-	| "removeFlow";
+	| "removeFlow"
+	| "openPage"
+	| "askPage";
 /** What a person does with accounts, their own and a place's alike. */
 export type Manage = Pick<Edit, Managing> & Owned;
 

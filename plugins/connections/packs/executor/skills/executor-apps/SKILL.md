@@ -38,7 +38,7 @@ An app can also be a thing in a project. The person makes one with **Put in a pr
 
 Never ask for a password, a key or a token in the chat, and never pass one on in a call.
 
-Work that should go on by itself, regularly or in the background, is a workflow: read the skill `executor-workflows`. Don't create, change or deploy apps at Executor in any other way.
+Work that should go on by itself, regularly or in the background, is a workflow: read the skill `executor-workflows`. Something to look at and use, such as an inbox with keys, a board or a dashboard over their accounts, is an app with a page: read the skill `executor-pages`. Don't create, change or deploy apps at Executor in any other way.
 
 ## What comes back
 

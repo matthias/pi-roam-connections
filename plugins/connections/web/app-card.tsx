@@ -80,7 +80,7 @@ function Card({ at, names }: { readonly at: AppsAccount; readonly names: readonl
 							<AppRow account={one.account} app={app} by={by} key={app.id} manage={changes}>
 								{names.length > 0 && isReady(app) ? (
 									<div className={styles.rules}>
-										<Flows account={one.account} app={app} changes={theirs(one)} manage={manage} />
+										<Flows account={one.account} app={app} changes={theirs(one)} manage={manage} showsPage />
 										<AppActions app={app} />
 									</div>
 								) : null}

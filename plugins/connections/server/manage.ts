@@ -28,6 +28,7 @@ import { Log } from "./log.ts";
 import { publicUrl } from "./net.ts";
 import type { AddedCredential, OfApp } from "./oauth.ts";
 import { type Pack, packFor } from "./packs.ts";
+import { addressFor } from "./pages.ts";
 import { restUrl } from "./rest.ts";
 import { dropSecrets, personalThing } from "./secret.ts";
 import { problem, SignIns } from "./sign-ins.ts";
@@ -289,6 +290,24 @@ export function managing(
 		removeFlow: async (args: { account: AccountId; app: string }, ctx: Context) => {
 			await theirs(args.account, ctx);
 			return accounts.removeFlow(args, ctx);
+		},
+		openPage: async (args: { account: AccountId; app: string }, ctx: Context) => {
+			await theirs(args.account, ctx);
+			const { html, version } = await accounts.pageOf(args, ctx);
+			return { url: await addressFor(html, ctx), version };
+		},
+		askPage: async (
+			args: {
+				account: AccountId;
+				app: string;
+				tool: string;
+				input: Record<string, JsonValue>;
+				sure: boolean;
+			},
+			ctx: Context,
+		) => {
+			await theirs(args.account, ctx);
+			return accounts.askPage(args, ctx);
 		},
 		startSignIn: async (
 			{

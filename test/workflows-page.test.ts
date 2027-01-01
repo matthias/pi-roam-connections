@@ -153,7 +153,7 @@ it(
 			const writes = await chat(
 				owner,
 				false,
-				`return await tools.mcp__executor_${service.slice(-4)}__workflow_save(${JSON.stringify(save)});`,
+				`return await tools.mcp__executor_${service.slice(-4)}__app_save(${JSON.stringify(save)});`,
 			);
 			await says(owner, writes);
 			await page.open(`/at/w/${writes}`);
