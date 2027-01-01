@@ -420,7 +420,7 @@ function Share({
 			}
 			text={
 				Object.keys(offWhenShared(service, rules)).length > 0
-					? `${t("shareText")} ${t("shareStopsSending")}`
+					? `${t("shareText")} ${t(service === "drive" ? "shareStopsCreating" : "shareStopsSending")}`
 					: t("shareText")
 			}
 			title={t("shareTitle", label)}

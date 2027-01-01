@@ -38,7 +38,7 @@ export interface Service {
 	readonly wished?: readonly string[];
 	/** What Pi asks for on top, only once a person lets agents ask to send. */
 	readonly sendScope?: string;
-	/** The same for saving a file there, which only a person does, by pressing it: agents have no tool for it. */
+	/** The same for putting files there: a person who presses it, and agents once a person lets them ask for new ones. */
 	readonly saveScope?: string;
 	/** What each tool does. Everything else the server lists (forward, trash, share, delete an event) is left out and refused. */
 	readonly tools: Readonly<Record<string, ActionKind>>;
@@ -109,6 +109,8 @@ export const SERVICES: Readonly<Record<BuiltInId, Service>> = {
 			download_file_content: "read",
 			list_shared_drives: "read",
 			get_shared_drive_metadata: "read",
+			// A new Google Doc, Sheet or presentation, nothing else (`new-file.ts`).
+			create_file: "write",
 		},
 	},
 	docs: {

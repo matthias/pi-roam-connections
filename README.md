@@ -51,7 +51,7 @@ This is an early version. Tell us what works and what doesn't: [open an issue](h
 | | Service | What agents can do | At first |
 | :---: | --- | --- | --- |
 | <img src=".github/readme/logos/gmail.svg" width="36" height="36" alt="Gmail logo"> | **Gmail** | Search and read mail, write drafts, send | Reading and drafts allowed, sending off |
-| <img src=".github/readme/logos/google-drive.svg" width="36" height="36" alt="Google Drive logo"> | **Google Drive** | Search and read files | Allowed |
+| <img src=".github/readme/logos/google-drive.svg" width="36" height="36" alt="Google Drive logo"> | **Google Drive** | Search and read files, create new Google Docs, Sheets and Slides | Reading allowed, creating off |
 | <img src=".github/readme/logos/google-calendar.svg" width="36" height="36" alt="Google Calendar logo"> | **Google Calendar** | Find events and free times, create and change events, answer invitations | Reading allowed, changes ask first |
 | <img src=".github/readme/logos/google-docs.svg" width="36" height="36" alt="Google Docs logo"> | **Google Docs** | Read and edit documents | Reading allowed, changes ask first |
 | <img src=".github/readme/logos/google-sheets.svg" width="36" height="36" alt="Google Sheets logo"> | **Google Sheets** | Read and edit spreadsheets | Reading allowed, changes ask first |
@@ -77,7 +77,7 @@ This is an early version. Tell us what works and what doesn't: [open an issue](h
 | <img src=".github/readme/logos/x.svg" width="36" height="36" alt="X logo"> | **X** | Search and read posts, publish a post | Reading asks first, posting off |
 | <img src=".github/readme/logos/linkedin.svg" width="36" height="36" alt="LinkedIn logo"> | **LinkedIn** | Publish a post on your own profile | Posting off |
 
-All of Google's services go through its own MCP servers. Agents can't delete, share or label files, mails, events or tasks there, and they can't create new documents, spreadsheets or presentations: Google's servers only edit the ones you have. An edit can take text, rows or slides out of a file; you see it before you allow it, and the file's version history keeps the old state.
+All of Google's services go through its own MCP servers. Agents can't delete, share or label files, mails, events or tasks there. They can create new documents, spreadsheets and presentations once you switch it on for Google Drive: you see each one before it is created. An edit can take text, rows or slides out of a file; you see it before you allow it, and the file's version history keeps the old state.
 
 Microsoft's services go through Microsoft Graph. Agents can't delete anything there, and they only read in OneDrive and in Entra ID. They read Word, Excel, PowerPoint and text files and look at pictures, but not yet at PDF files, and they don't search SharePoint or Teams. When an event has guests, Outlook writes to them at once; the dialog says so. Free times of others and Entra ID need a company account.
 
@@ -204,7 +204,7 @@ Each service asks Google or Microsoft only for its own access:
 | Service | Access |
 | --- | --- |
 | Gmail | `gmail.readonly`, `gmail.drafts.create`, and `gmail.send` only once sending is switched on |
-| Google Drive | `drive.readonly`, and `drive.file` only once you allow saving files there |
+| Google Drive | `drive.readonly`, and `drive.file` only once you allow new files there |
 | Google Calendar | `calendar.calendarlist.readonly`, `calendar.events.freebusy`, `calendar.events` |
 | Google Docs, Sheets, Slides | `documents`, `spreadsheets`, `presentations` |
 | Google Tasks | `tasks` |

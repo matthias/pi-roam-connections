@@ -107,7 +107,7 @@ export default defineFacet((host, facet) => {
 				clientOf,
 				async (account, ctx) => (await (await ctx.get(Book, {})).read({ account }, ctx))?.name ?? "",
 				async (account, service, ctx) => {
-					// No rule stands for it: once the person allowed saving there, it stays so.
+					// No rule stands for it alone: once the person allowed putting files there, it stays so.
 					if (SERVICES[service].saveScope) return savesAt(account, service, ctx);
 					const row = await (await ctx.get(Book, {})).read({ account }, ctx);
 					return row ? decide({ [service]: row.rules }, service, "send").rule === "ask" : false;

@@ -15,7 +15,7 @@ import styles from "./styles.module.css";
 const DOES = {
 	gmail: { read: "doRead", write: "doDraft", cant: "gmailCant" },
 	calendar: { read: "doReadEvents", write: "doChangeEvents", cant: "calendarCant" },
-	drive: { read: "doReadFiles", write: "doDraft", cant: "driveCant" },
+	drive: { read: "doReadFiles", write: "doCreateFiles", cant: "driveCant" },
 	docs: { read: "doReadDocs", write: "doChangeDocs", cant: "filesCant" },
 	sheets: { read: "doReadSheets", write: "doChangeSheets", cant: "filesCant" },
 	slides: { read: "doReadSlides", write: "doChangeSlides", cant: "filesCant" },
@@ -94,7 +94,10 @@ export function BuiltInRules({
 	const { cant, read, write } = DOES[service];
 	const by = PROVIDER_TITLES[SERVICES[service].provider];
 	const names = { read, write, draft: "doDraft", send: "doSend" } as const;
-	const lines = { write: service === "chat" ? "chatCard" : "changeCard", send: "sendCard" } as const;
+	const lines = {
+		write: service === "chat" ? "chatCard" : service === "drive" ? "newFilesCard" : "changeCard",
+		send: "sendCard",
+	} as const;
 	const pick = (kind: WorkingKind) => async (rule: Rule, ctx: Parameters<Manage["setRule"]>[1]) => {
 		if (kind === "send") {
 			// Nothing is switched on before the person allowed it on the provider's page.
@@ -105,6 +108,9 @@ export function BuiltInRules({
 		await manage?.setRule({ account, kind, rule }, ctx);
 	};
 	const on = rules.send === "ask";
+	const { saveScope } = SERVICES[service];
+	/** Agents may ask for new files, but the provider hasn't allowed any yet. */
+	const creates = saveScope !== undefined && rules.write === "ask";
 	return (
 		<>
 			<ul>
@@ -143,15 +149,16 @@ export function BuiltInRules({
 					</div>
 				</div>
 			) : null}
-			{manage && owner !== "" && SERVICES[service].saveScope && status === "connected" ? (
+			{manage && saveScope && status === "connected" && (owner !== "" || (creates && !sends)) ? (
 				sends ? (
 					<p className={styles.quiet}>{t("saveOn")}</p>
 				) : (
 					<div className={styles.need}>
-						<strong>{t("saveTitle")}</strong>
-						<p>{t("saveWhy", by)}</p>
+						<strong>{creates ? t("sendTitle", by) : t("saveTitle")}</strong>
+						{creates ? <p>{t("newFilesMissing", by)}</p> : null}
+						<p>{t(creates ? "newFilesWhy" : "saveWhy", by)}</p>
 						<div className={styles.actions}>
-							<Button hierarchy="secondary" onClick={onSending}>
+							<Button hierarchy={creates ? "primary" : "secondary"} onClick={onSending}>
 								{t("sendAllow", by)} <OpenInNewIcon />
 							</Button>
 						</div>

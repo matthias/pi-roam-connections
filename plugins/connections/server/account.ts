@@ -40,6 +40,7 @@ import {
 } from "../contract.ts";
 import { readingWith } from "../lasting.ts";
 import { mailIn } from "../mail.ts";
+import { forGoogle, NEW_FILE } from "../new-file.ts";
 import type { Card } from "../pack.ts";
 import { connectionsPlugin } from "../plugin.ts";
 import { Rule } from "../rules.ts";
@@ -594,11 +595,11 @@ export function serveAccounts(host: FacetHost): void {
 						send: (out, signal) => {
 							const { answers, arguments: args, tool } = out;
 							const known = builtIn(out.service);
-							return known
-								? signedIn(row, (token) =>
-										PROVIDERS[SERVICES[known].provider].call(known, token, tool, args, answers, signal),
-									)
-								: sendAdded(account, out, signal);
+							if (!known) return sendAdded(account, out, signal);
+							const given = known === "drive" && tool === NEW_FILE ? forGoogle(args) : args;
+							return signedIn(row, (token) =>
+								PROVIDERS[SERVICES[known].provider].call(known, token, tool, given, answers, signal),
+							);
 						},
 						mail: async ({ arguments: args }, read, context) => {
 							const known = builtIn(service);
@@ -625,6 +626,15 @@ export function serveAccounts(host: FacetHost): void {
 						card: async ({ arguments: args, tool: name }, line, read, context) => {
 							const known = builtIn(service);
 							if (known) {
+								if (known === "drive" && name === NEW_FILE) {
+									// Nobody is asked for what can't be done anyway.
+									forGoogle(args);
+									if (!(await maySend(row, known)))
+										throw invalid(
+											"args",
+											"connections: a person has to allow new files at Google first, in Connections under Google Drive. Nothing was created",
+										);
+								}
 								// The person says yes to what they saw: it isn't looked up again for the answer.
 								const card = shownCards.get(line) ?? (await changeCard(known, name, args, read, context));
 								shownCards.set(line, card);

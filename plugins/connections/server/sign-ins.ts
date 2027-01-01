@@ -189,7 +189,8 @@ async function keep(
 	const known = builtIn(service);
 	if (known && client) await keepClient(SERVICES[known].provider, client, person, ctx);
 	await claim(kept.account, service, address, ctx);
-	if (sending) {
+	// Saving files isn't a rule for agents: whether they may ask for new ones is chosen for itself.
+	if (sending && !(known && SERVICES[known].saveScope)) {
 		const row = await book.read({ account: kept.account }, ctx);
 		const ask = { rule: "ask", mark: "" } as const;
 		const toolRules = Object.fromEntries(

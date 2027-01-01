@@ -4,7 +4,8 @@
 
 ### New
 
-- Save files from Pi to your **Google Drive**: press **Allow at Google** once on its page under **Connections**. Other plugins can then offer it, and it saves only when you press it, as the file it is or as a Google Doc, Sheet or Slides. Agents can't.
+- Agents can create new **Google Docs, Sheets and presentations**: under **Connections**, **Google Drive**, set **Create new Google Docs, Sheets and Slides** to **Ask first** and press **Allow at Google**. You see each file, with its text or rows, before it is created.
+- Save files from Pi to your **Google Drive**: press **Allow at Google** once on its page under **Connections**. Other plugins can then offer it, and it saves only when you press it, as the file it is or as a Google Doc, Sheet or Slides.
 
 ## [0.1.9] - 2026-12-31
 

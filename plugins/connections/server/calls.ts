@@ -274,7 +274,14 @@ export async function callThrough(way: Way, by: Caller, call: CallArgs, context:
 		}
 	}
 	let approved = known?.approved ?? false;
-	const card = added || kind === "write" ? await way.card(call, line, read, context) : undefined;
+	let card: Card | undefined;
+	try {
+		card = added || kind === "write" ? await way.card(call, line, read, context) : undefined;
+	} catch (error) {
+		// Cut off while it was made, the question can still be answered later.
+		if (!context.abortSignal?.aborted) await mark("failed");
+		throw error;
+	}
 	// A question that is out keeps the name it was asked with.
 	const names = kind === "read" || kind === "draft";
 	const named = names ? way.about(call) : undefined;

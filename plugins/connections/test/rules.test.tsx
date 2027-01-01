@@ -1,6 +1,7 @@
 // Pi's own question, and an account's rules and menu on its service's page.
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import type { PersonId } from "@earendil-works/pi-roam/v1";
 import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { waitFor, within } from "@testing-library/dom";
 import type { AccountId, CallId, Line } from "../activity.ts";
@@ -371,4 +372,38 @@ it("says that it couldn't read the accounts where it knows the apps from their t
 	await screen.findByText("Pi can't see which accounts your apps use at Executor");
 	screen.getByText(/If its account needs a sign-in/);
 	screen.getByText("Gmail");
+});
+
+it("offers new files in Drive, and asks for Google's permission only once they are wanted", async () => {
+	const { done, screen, user } = await shown([
+		account("me@example.com", { service: "drive", standard: true, owner: "me" as PersonId }),
+	]);
+	const row = (await screen.findByText("Create new Google Docs, Sheets and Slides")).closest("li")!;
+	within(row).getByText("You see each file before it is created.");
+	assert.deepEqual(
+		within(row)
+			.getAllByRole("button")
+			.map(({ textContent }) => textContent),
+		["Ask first", "Never"],
+	);
+	screen.getByText("Save files here from Pi");
+	await user.click(within(row).getByText("Ask first"));
+	await waitFor(() =>
+		assert.deepEqual(done, [["setRule", { account: "me@example.com", kind: "write", rule: "ask" }]]),
+	);
+});
+
+it("says what is missing while agents may create files in Drive and Google hasn't allowed it", async () => {
+	const asks: string[] = [];
+	const one = account("me@example.com", {
+		service: "drive",
+		standard: true,
+		rules: { read: "allow", write: "ask" },
+		sends: false,
+	});
+	const { screen, user } = await shown([one], { onSending: ({ account }) => void asks.push(account) });
+	await screen.findByText("Google hasn't allowed new files yet, so agents can't create any.");
+	assert.ok(!screen.queryByText("Save files here from Pi"));
+	await user.click(screen.getByRole("button", { name: /Allow at Google/ }));
+	assert.deepEqual(asks, ["me@example.com"]);
 });
