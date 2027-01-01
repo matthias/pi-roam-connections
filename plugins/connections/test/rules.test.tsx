@@ -317,7 +317,11 @@ it("has rules for each app behind an account, and says whose account it uses the
 	const apps = within(await screen.findByRole("list", { name: "Apps at Executor" }));
 	apps.getByText("ada@example.com");
 	apps.getByText("Sign in again at Executor");
-	apps.getByText("Only through the general tools");
+	// An app without rules of its own says so once it is open, not in the list.
+	const asks = "Pi asks you each time an agent wants to use it.";
+	assert.equal(apps.queryByText(asks), null);
+	await user.click(apps.getByRole("button", { name: /Notes/ }));
+	await apps.findByText(asks);
 	await user.click(apps.getByRole("button", { name: /Linear/ }));
 	await user.click(
 		within(await apps.findByRole("group", { name: "Look things up" })).getByRole("button", { name: "Allow" }),

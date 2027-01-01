@@ -89,7 +89,13 @@ export function AppsBehind({
 							look={state === "read" ? manage : undefined}
 							manage={changes}
 						>
-							{app.tools.length > 0 ? rules(tools.filter(({ name }) => app.tools.includes(name))) : null}
+							{app.tools.length > 0 ? (
+								rules(tools.filter(({ name }) => app.tools.includes(name)))
+							) : own.size > 0 ? (
+								<p className={styles.quiet}>
+									{t(one.toolRules.call?.rule === "never" ? "appGeneralNever" : "appGeneral")}
+								</p>
+							) : null}
 						</App>
 					))}
 				</ul>
