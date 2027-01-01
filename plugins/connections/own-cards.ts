@@ -177,7 +177,7 @@ const FIELDS: Readonly<Record<BuiltInId, readonly CardField[]>> = {
 				presentation: w("Google Slides presentation", "Google-Präsentation"),
 			},
 		}),
-		named("text", "Text", "Text"),
+		named("text", "Text", "Text", { as: "markdown" }),
 		named("rows", "Rows", "Zeilen"),
 		named("folderId", "Folder ID", "Ordner-ID", { minor: true }),
 		named("fileId", "File", "Datei"),

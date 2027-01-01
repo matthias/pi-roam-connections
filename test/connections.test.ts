@@ -107,6 +107,7 @@ describe("connecting", () => {
 		assert.equal(google.authorized[1]!.searchParams.get("scope"), "https://www.googleapis.com/auth/drive.readonly");
 		const gmail = await statusIs("gmail", "connected");
 		const drive = await statusIs("drive", "connected");
+		assert.equal(drive.rules.write, "never", "new files are off until a person switches them on");
 		assert.deepEqual([gmail.name, drive.name], ["me@example.com", "me@example.com"]);
 		assert.deepEqual(
 			gmail.tools.map(({ name }) => name),
@@ -114,7 +115,7 @@ describe("connecting", () => {
 		);
 		assert.deepEqual(
 			drive.tools.map(({ name }) => name),
-			["search_files", "read_file_content"],
+			["search_files", "read_file_content", "create_file"],
 		);
 	});
 
