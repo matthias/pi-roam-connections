@@ -14,7 +14,7 @@ function when(at) {
 	if (date.toDateString() === day.toDateString()) return date.toLocaleTimeString([], { timeStyle: "short" });
 	day.setDate(day.getDate() - 1);
 	if (date.toDateString() === day.toDateString()) return "Yesterday";
-	return date.toLocaleDateString([], { day: "numeric", month: "short" });
+	return date.toLocaleDateString("en", { day: "numeric", month: "short" });
 }
 
 function draw() {
