@@ -1270,6 +1270,7 @@ img[data-logo] {
 }
 /* The page of an app at Executor: as high as what is around it lets it be. */
 .appPage {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
@@ -1299,8 +1300,40 @@ img[data-logo] {
 	block-size: 100%;
 	min-inline-size: 0;
 
-	> .hero {
-		padding: 12px 20px;
-		border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	&[hidden] {
+		display: none;
+	}
+}
+.bar {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	padding: 8px 20px;
+	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+
+	> span:first-child {
+		flex: 1;
+		min-inline-size: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+}
+/* What opens at once doesn't flicker a text first. */
+.opening {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-primary);
+	animation: opening 0.2s 0.3s backwards;
+}
+@keyframes opening {
+	from {
+		opacity: 0;
 	}
 }

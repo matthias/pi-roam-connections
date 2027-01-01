@@ -14,7 +14,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { type AppBehind, AppKind, type AppRef } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { AppPage } from "./app-page.tsx";
+import { AppPage, hadPage, Opening } from "./app-page.tsx";
 import {
 	AddAppSheet,
 	AppSignIn,
@@ -51,15 +51,46 @@ export function AppScreen({ held, thing, workspace }: ThingViewProps<typeof AppK
 		shared.find(has);
 	if (at)
 		return (
-			<Mine at={at} appRef={ref}>
+			<Mine at={at} appRef={ref} key={ref.id}>
 				<Ask appRef={ref} thing={thing} workspace={workspace} />
 			</Mine>
+		);
+	// Pi has just started and reads the apps: one with a page doesn't look like one without until then.
+	const reading = accounts.some(({ one }) => one.apps?.state === "reading" || one.status === "connecting");
+	if (reading && hadPage(ref.id))
+		return (
+			<Full line={ref.title}>
+				<Opening name={ref.title} />
+			</Full>
 		);
 	return (
 		<div className={styles.screen}>
 			<div className={styles.page}>
 				<Missing accounts={accounts} appRef={ref} />
 			</div>
+		</div>
+	);
+}
+
+/** A page over all there is, under one line that says whose it is. */
+function Full({
+	children,
+	end,
+	hidden,
+	line,
+}: {
+	readonly children: ReactNode;
+	readonly end?: ReactNode;
+	readonly hidden?: boolean;
+	readonly line: string;
+}) {
+	return (
+		<div className={styles.appFull} hidden={hidden}>
+			<div className={styles.bar}>
+				<span>{line}</span>
+				{end}
+			</div>
+			<div className={styles.appPage}>{children}</div>
 		</div>
 	);
 }
@@ -82,12 +113,13 @@ function Mine({
 	const seen = useFlow({ account: one.account, app: app ?? NO_APP, manage });
 	const [about, setAbout] = useState(false);
 	if (!app) return null;
-	const paged = seen.flow?.page === true && isReady(app) && theirs(one) && manage !== undefined;
+	// While nobody knows yet whether it has a page, it opens like one: most apps that agents write have one.
+	const paged = isReady(app) && theirs(one) && seen.page !== false;
 	const names = app.accounts?.map(({ name }) => name).filter(Boolean) ?? [];
 	const whose = place ? t("inPlace", place.name) : t("onlyYou");
 	const hero = (
 		<div className={styles.hero}>
-			<AppTile app={app} large={!paged} />
+			<AppTile app={app} large />
 			<span className={styles.words}>
 				<strong>{app.title}</strong>
 				<span className={styles.quiet}>{[by, ...names, whose].join(" · ")}</span>
@@ -95,56 +127,76 @@ function Mine({
 			<OpenPage app={app} />
 			{paged ? (
 				<span className={styles.end}>
-					<Button hierarchy="secondary" onClick={() => setAbout(!about)}>
-						{t(about ? "pageShow" : "pageAbout")}
+					<Button hierarchy="secondary" onClick={() => setAbout(false)}>
+						{t("pageShow")}
 					</Button>
 				</span>
 			) : null}
 		</div>
 	);
-	if (paged && !about)
-		return (
-			<div className={styles.appFull}>
-				{hero}
-				<AppPage account={one.account} app={app} focused manage={manage} />
-			</div>
-		);
 	return (
-		<div className={styles.screen}>
-			<div className={styles.page}>
-				{hero}
-				{!isReady(app) && app.accounts ? (
-					<ul className={styles.box}>
-						<li className={styles.item}>
-							<div className={styles.row}>
-								<AppWords app={app} by={by} />
-							</div>
-							{manage && theirs(one) ? (
-								<AppSignIn account={one.account} app={app} by={by} manage={manage} />
-							) : null}
-						</li>
-					</ul>
-				) : null}
-				{manage ? (
-					<FlowsOf account={one.account} app={app} changes={theirs(one)} manage={manage} seen={seen} />
-				) : null}
-				<Titled title={t("appRules")}>
-					{app.tools.length > 0 ? (
-						<div className={styles.box}>
-							<div className={styles.rules}>
-								<AddedRules app={app} manage={manage} one={one} />
-							</div>
-						</div>
+		<>
+			{paged ? (
+				// It stays as it is while the settings show.
+				<Full
+					end={
+						<>
+							<OpenPage app={app} />
+							<button className={styles.linkButton} onClick={() => setAbout(true)} type="button">
+								{t("pageAbout")}
+							</button>
+						</>
+					}
+					hidden={about}
+					line={[app.title, ...names, whose].join(" · ")}
+				>
+					{seen.page && manage ? (
+						<AppPage account={one.account} app={app} focused={!about} manage={manage} />
 					) : (
-						<p className={styles.quiet}>
-							{t(one.toolRules.call?.rule === "never" ? "appGeneralNever" : "appGeneral")}
-						</p>
+						<Opening name={app.title} />
 					)}
-				</Titled>
-				{children}
-				{manage && theirs(one) ? <DeleteApp account={one.account} app={app} manage={manage} seen={seen} /> : null}
-			</div>
-		</div>
+				</Full>
+			) : null}
+			{!paged || about ? (
+				<div className={styles.screen}>
+					<div className={styles.page}>
+						{hero}
+						{!isReady(app) && app.accounts ? (
+							<ul className={styles.box}>
+								<li className={styles.item}>
+									<div className={styles.row}>
+										<AppWords app={app} by={by} />
+									</div>
+									{manage && theirs(one) ? (
+										<AppSignIn account={one.account} app={app} by={by} manage={manage} />
+									) : null}
+								</li>
+							</ul>
+						) : null}
+						{manage ? (
+							<FlowsOf account={one.account} app={app} changes={theirs(one)} manage={manage} seen={seen} />
+						) : null}
+						<Titled title={t("appRules")}>
+							{app.tools.length > 0 ? (
+								<div className={styles.box}>
+									<div className={styles.rules}>
+										<AddedRules app={app} manage={manage} one={one} />
+									</div>
+								</div>
+							) : (
+								<p className={styles.quiet}>
+									{t(one.toolRules.call?.rule === "never" ? "appGeneralNever" : "appGeneral")}
+								</p>
+							)}
+						</Titled>
+						{children}
+						{manage && theirs(one) ? (
+							<DeleteApp account={one.account} app={app} manage={manage} seen={seen} />
+						) : null}
+					</div>
+				</div>
+			) : null}
+		</>
 	);
 }
 
