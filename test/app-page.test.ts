@@ -223,9 +223,23 @@ it("writes the inbox, shows its page, and lets it change things only after a yes
 		await browser.wait(`document.querySelector("iframe")?.dataset.shown === "true"`);
 		await shot("card");
 		// It already stands somewhere, so the card leads there.
+		// Also in a browser that never saw it, its settings don't flash first, and the page comes with its mail.
+		await browser.evaluate(`(() => {
+			for (const key of Object.keys(localStorage)) if (key.includes(":page:")) localStorage.removeItem(key);
+			window.seen = [];
+			const look = () => {
+				const text = document.body.innerText;
+				if (text.includes("What agents may do")) seen.push("settings");
+				if (document.querySelector("iframe")?.dataset.shown === "true" && !seen.includes("page")) seen.push("page");
+			};
+			new MutationObserver(look).observe(document.body, { subtree: true, childList: true, attributes: true });
+		})()`);
+		const asked = executor.asked.length;
 		await press("Open Inbox");
 		await browser.wait(`/\\/t\\/[0-9a-f-]{36}/.test(location.pathname)`);
 		await browser.wait(`document.querySelector("iframe")?.dataset.shown === "true"`);
+		assert.ok(executor.asked.length > asked);
+		assert.ok(!((await browser.evaluate("seen")) as string[]).includes("settings"), "no settings on the way");
 		await sees("Settings");
 		await shot("put-there");
 		// What the inbox starts by itself is not for a person to start.
@@ -234,6 +248,10 @@ it("writes the inbox, shows its page, and lets it change things only after a yes
 		await shot("settings");
 		const starts = `[...document.querySelectorAll("button")].map((one) => one.getAttribute("aria-label")).filter((one) => one?.startsWith("Start "))`;
 		assert.deepEqual(await browser.evaluate(starts), []);
+		// And back, to the page as it was.
+		await press("Open");
+		await browser.wait(`document.querySelector("iframe")?.getClientRects().length === 1`);
+		assert.equal(await browser.evaluate(`document.querySelector("iframe").dataset.shown`), "true");
 
 		// Beside a chat it is narrow, and still as high as the window.
 		const beside = await as(async (ctx) => {

@@ -15,7 +15,7 @@ import type { AppBehind, Connection, Flow, FlowRun, FlowSchedule } from "../cont
 import { isRecord } from "../json.ts";
 import { messages } from "../messages.ts";
 import { type Card, spoken, visible } from "../pack.ts";
-import { AppPage } from "./app-page.tsx";
+import { AppPage, hadPage, keepPage } from "./app-page.tsx";
 import { Fields } from "./given.tsx";
 import { Titled } from "./parts.tsx";
 import type { Manage } from "./places.ts";
@@ -43,6 +43,8 @@ type At = {
 /** What is in an app: `flow` is `undefined` while Pi looks, and for one with neither workflows nor a page. */
 export interface Seen {
 	readonly flow: Flow | undefined;
+	/** Whether it has a page: as this browser remembers it until Executor says, `undefined` when neither does. */
+	readonly page: boolean | undefined;
 	readonly error: string | undefined;
 	readonly look: () => Promise<void>;
 	/** It was deleted. */
@@ -51,6 +53,7 @@ export interface Seen {
 export function useFlow({ account, app, manage }: Omit<At, "manage"> & { readonly manage: Manage | undefined }): Seen {
 	const looking = useAction(manage);
 	const [flow, setFlow] = useState<Flow>();
+	const [page, setPage] = useState<boolean>();
 	const busy = useRef(false);
 	const there = manage !== undefined && app.app !== undefined;
 	const look = useEffectEvent(async () => {
@@ -58,7 +61,11 @@ export function useFlow({ account, app, manage }: Omit<At, "manage"> & { readonl
 		busy.current = true;
 		const result = await looking.overlap((ctx) => manage.flows({ account, app: app.id }, ctx));
 		busy.current = false;
-		if (result.kind === "done") setFlow(result.value[0]);
+		if (result.kind !== "done") return;
+		const [found] = result.value;
+		setFlow(found);
+		setPage(found?.page === true);
+		keepPage(app.id, found?.page === true);
 	});
 	const running = flow?.runs.some(goesOn) ?? false;
 	// biome-ignore lint/correctness/useExhaustiveDependencies: looked at anew for another app.
@@ -73,7 +80,18 @@ export function useFlow({ account, app, manage }: Omit<At, "manage"> & { readonl
 		const timer = setInterval(() => void look(), LOOK_MS);
 		return () => clearInterval(timer);
 	}, [running]);
-	return { flow, error: looking.error, look: () => look(), gone: () => setFlow(undefined) };
+	const known = page ?? (app.app === undefined ? false : (hadPage(app.id) ?? (looking.error ? false : undefined)));
+	return {
+		flow,
+		page: known,
+		error: looking.error,
+		look: () => look(),
+		gone: () => {
+			setFlow(undefined);
+			setPage(false);
+			keepPage(app.id, false);
+		},
+	};
 }
 
 /** What is in all the apps of an account. An app with nothing but tools isn't among them. */
@@ -84,7 +102,9 @@ export function useFlowsIn(account: Connection["account"], manage: Manage | unde
 	const look = useEffectEvent(async () => {
 		if (!manage) return;
 		const result = await looking.overlap((ctx) => manage.flows({ account }, ctx));
-		if (result.kind === "done") setFlows(result.value);
+		if (result.kind !== "done") return;
+		setFlows(result.value);
+		for (const { id, page } of result.value) keepPage(id, page === true);
 	});
 	// biome-ignore lint/correctness/useExhaustiveDependencies: looked at anew for another account.
 	useEffect(() => void look(), [account, there]);
@@ -118,7 +138,7 @@ export function FlowsInChat({
 	const seen = useFlow({ ...at, manage });
 	const { account, app, changes } = at;
 	if (!manage) return null;
-	if (changes && seen.flow?.page)
+	if (changes && seen.page)
 		return (
 			<div className={styles.appInChat}>
 				<AppPage account={account} app={app} manage={manage} />

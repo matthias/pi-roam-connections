@@ -102,6 +102,21 @@ interface Call {
 	readonly input: Record<string, never>;
 	readonly from: Window;
 }
+/** How long a page may take over its first answers before it is shown as it is. */
+const FIRST_MS = 8_000;
+/** What shows from the press until the page is there with what it holds. */
+export function Opening({ name }: { readonly name: string }) {
+	const { t } = useMessages(messages);
+	return <output className={styles.opening}>{t("pageOpening", name)}</output>;
+}
+const pageKey = (app: string) => `${PAGE_CHANNEL}:page:${app}`;
+/** Whether an app had a page when this browser last saw it. Executor takes seconds to say it again. */
+export const hadPage = (app: string): boolean | undefined => {
+	const had = localStorage.getItem(pageKey(app));
+	return had === null ? undefined : had === "yes";
+};
+export const keepPage = (app: string, has: boolean) => localStorage.setItem(pageKey(app), has ? "yes" : "no");
+
 const sureOf = ({ account, app }: { readonly account: string; readonly app: string }) =>
 	`${PAGE_CHANNEL}:${account}:${app}`;
 
@@ -129,10 +144,21 @@ export function AppPage({
 	/** Kept here: `useAction` forgets it once Pi reaches the account anew, and the page would seem to open forever. */
 	const [failed, setFailed] = useState("");
 	const loads = useRef(0);
+	const busy = useRef(0);
+	const showing = useRef<ReturnType<typeof setTimeout>>(undefined);
 	const dressed = useRef<{ readonly to?: Window; readonly key: string }>({ key: "" });
 	const at = { account, app: app.id };
 
+	/** Shows the page a moment from now, unless it asks for something first: one change for the eye instead of three. */
+	const showIn = (ms: number) => {
+		clearTimeout(showing.current);
+		showing.current = setTimeout(() => setShown(true), ms);
+	};
+	useEffect(() => () => clearTimeout(showing.current), []);
+
 	const open = useEffectEvent(async () => {
+		clearTimeout(showing.current);
+		busy.current = 0;
 		setShown(false);
 		setAsking([]);
 		setBroke("");
@@ -162,7 +188,14 @@ export function AppPage({
 	});
 	const ask = async (call: Call, sure: boolean) => {
 		const { from, id, input, tool } = call;
+		busy.current += 1;
+		if (!shown) showIn(FIRST_MS);
 		const result = await calling.overlap((ctx) => manage.askPage({ ...at, tool, input, sure }, ctx));
+		// A page that was opened anew meanwhile counts for itself.
+		if (frame.current?.contentWindow === from) {
+			busy.current -= 1;
+			if (busy.current <= 0) showIn(50);
+		}
 		const answer = result.kind === "done" ? result.value : undefined;
 		if (answer?.kind === "ask") return setAsking((all) => [...all, call]);
 		if (answer?.kind === "done") return post(from, { kind: "answer", id, ok: true, value: answer.value });
@@ -181,9 +214,12 @@ export function AppPage({
 		if (!from || source !== from || !isRecord(data) || data.channel !== PAGE_CHANNEL) return;
 		if (data.kind === "ready") {
 			dress();
-			setShown(true);
+			showIn(busy.current > 0 ? FIRST_MS : 250);
 		}
-		if (data.kind === "broke" && typeof data.problem === "string") setBroke(data.problem.slice(0, 500));
+		if (data.kind === "broke" && typeof data.problem === "string") {
+			setBroke(data.problem.slice(0, 500));
+			showIn(0);
+		}
 		const { id, input, tool } = data;
 		if (data.kind === "call" && typeof id === "number" && typeof tool === "string" && isRecord(input))
 			void ask({ id, tool, input: input as Record<string, never>, from }, isSure());
@@ -255,9 +291,8 @@ export function AppPage({
 					src={page.url}
 					title={app.title}
 				/>
-			) : failed ? null : (
-				<p className={styles.quiet}>{t("pageOpening")}</p>
-			)}
+			) : null}
+			{shown || failed ? null : <Opening name={app.title} />}
 			{asking.length > 0 ? (
 				<Notice.Root semantic="information">
 					<Notice.Icon />

@@ -448,7 +448,7 @@ export const messages = connectionsPlugin.messages({
 		tickReadApp: "See which app it is",
 		appGeneral: "Pi asks you each time an agent wants to use it.",
 		appGeneralNever: "Agents can't use it: you set that to Never.",
-		pageOpening: "Opening the page …",
+		pageOpening: (name: string) => `Opening ${name} …`,
 		pageShow: "Open",
 		pageAbout: "Settings",
 		pageAsks: (name: string, tools: string) =>
@@ -1155,7 +1155,7 @@ export const messages = connectionsPlugin.messages({
 		tickReadApp: "Sehen, welche App es ist",
 		appGeneral: "Pi fragt dich jedes Mal, wenn ein Agent sie verwenden will.",
 		appGeneralNever: "Agenten können sie nicht verwenden: Das steht auf Nie.",
-		pageOpening: "Die Seite wird geöffnet …",
+		pageOpening: (name: string) => `${name} wird geöffnet …`,
 		pageShow: "Öffnen",
 		pageAbout: "Einstellungen",
 		pageAsks: (name: string, tools: string) =>
