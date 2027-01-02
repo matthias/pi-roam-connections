@@ -11,18 +11,28 @@ import { ConsentDescription, ConsentForm } from "../plugins/connections/web/cons
 type Props = Parameters<typeof ConsentForm>[0];
 
 async function show(service: BuiltInId, tool: string, given: Record<string, unknown>, fact: string, ...more: string[]) {
+	return shown(service, tool, given, "open", fact, ...more);
+}
+async function shown(
+	service: BuiltInId,
+	tool: string,
+	given: Record<string, unknown>,
+	status: string,
+	fact: string,
+	...more: string[]
+) {
 	const page = await componentPage({ as: "editor" });
 	const answers: ConsentAnswer[] = [];
 	const card = { ...ownCard(service, tool)!, facts: [fact, ...more].map((en) => ({ en })) };
 	const input = { service, tool, account: "me@example.com", arguments: given, line: "l1", card };
 	const props = {
 		input,
-		canAnswer: true,
+		canAnswer: status === "open",
 		pending: false,
 		failed: false,
 		answer: async (value: ConsentAnswer) => void answers.push(value),
 		decline: async () => {},
-		status: "open",
+		status,
 	} as unknown as Props;
 	page.render(
 		<section>
@@ -32,7 +42,7 @@ async function show(service: BuiltInId, tool: string, given: Record<string, unkn
 			<ConsentForm {...props} />
 		</section>,
 	);
-	await page.screen.findByText(fact);
+	await page.screen.findByText((words) => words.startsWith(fact));
 	return { answers, card, page };
 }
 
@@ -142,4 +152,13 @@ it("names a single change by its title, and the parts of a chart by their cells"
 	await page.user.click(page.screen.getByRole("button", { name: /^Change a chart Revenue by month/ }));
 	await page.screen.findByText("COMBO");
 	for (const name of ["Bottom axis", "Left axis", "B4:B16", "C4:C16"]) page.screen.getByRole("button", { name });
+});
+
+it("names an answered change by its file, and a new chart by its title", async () => {
+	const spec = { title: "Revenue by month", basicChart: { chartType: "COLUMN" } };
+	const requests = [{ addChart: { chart: { spec } } }, { addChart: { chart: { spec } } }];
+	const given = { spreadsheetId: "s1", requests };
+	const { page } = await shown("sheets", "update_spreadsheet", given, "resolved", "Spreadsheet: Sales");
+	await page.user.click(page.screen.getByRole("button", { name: /^Spreadsheet: Sales.*Allow once$/ }));
+	await page.screen.findByRole("button", { name: /^Add a chart Revenue by month/ });
 });

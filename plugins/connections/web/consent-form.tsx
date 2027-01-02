@@ -191,6 +191,9 @@ function Over({
 	// A name for all of it stands alone: what is in it, such as the files of an app, isn't counted.
 	const whole = visible(input.about?.title ?? "") || nameOf(given, names, words);
 	const one = nameOf(first, names, words);
+	// A change in our own services without a name is known by the file it is in, the first of its facts.
+	const fact = card && !card.host ? card.facts?.[0] : undefined;
+	const place = fact ? visible(words(fact)) : t("details");
 	return (
 		<Collapsible.Root>
 			<Collapsible.Trigger className={styles.overRow}>
@@ -198,7 +201,7 @@ function Over({
 					<Logo host={card?.host ?? input.host} service={service} />
 				</span>
 				<span className={styles.overWords}>
-					{whole || (things.length > 1 && one ? t("andMore", one, things.length - 1) : one || t("details"))}
+					{whole || (things.length > 1 && one ? t("andMore", one, things.length - 1) : one || place)}
 					{status === "resolved" ? <span className={styles.quiet}>{` · ${t("answered", t(yes))}`}</span> : null}
 				</span>
 				<ExpandMoreIcon />

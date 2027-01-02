@@ -144,7 +144,9 @@ function Value({
 		const steps = value.flatMap((one) => {
 			const step = stepOf(one);
 			if (!step) return [];
-			const name = nameOf(one, card) || nameOf(step.of, card) || nameOf(step.of.spec ?? step.of.properties, card);
+			const { chart, properties, spec } = step.of;
+			const inner = properties ?? spec ?? (isRecord(chart) ? chart.spec : undefined);
+			const name = nameOf(one, card) || nameOf(step.of, card) || nameOf(inner, card);
 			return [{ ...step, does: words(doesIn(step.kind, step.of)), about: aboutStep(step.of, name) }];
 		});
 		if (steps.length === value.length) return <Steps card={card} path={path} steps={steps} />;
