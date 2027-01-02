@@ -223,14 +223,21 @@ it("writes the inbox, shows its page, and lets it change things only after a yes
 		await browser.wait(`document.querySelector("iframe")?.dataset.shown === "true"`);
 		await shot("card");
 		// It already stands somewhere, so the card leads there.
-		// Also in a browser that never saw it, its settings don't flash first, and the page comes with its mail.
+		// From the list of all apps, in a browser that never saw its page: the settings don't show on the way.
+		const list = await chat(owner, false, "return await tools.mcp__pi_connections__show_apps({});");
+		await says(owner, list);
+		await told(list);
+		await browser.evaluate(
+			`for (const key of Object.keys(localStorage)) if (key.includes(":has-page:")) localStorage.removeItem(key)`,
+		);
+		await page.open(`/at/w/${list}`);
+		await browser.wait(`Boolean(${button("Open Inbox")})`);
+		// The list has heard what runs in each app.
+		await new Promise((resolve) => setTimeout(resolve, 1500));
 		await browser.evaluate(`(() => {
-			for (const key of Object.keys(localStorage)) if (key.includes(":page:")) localStorage.removeItem(key);
 			window.seen = [];
 			const look = () => {
-				const text = document.body.innerText;
-				if (text.includes("What agents may do")) seen.push("settings");
-				if (document.querySelector("iframe")?.dataset.shown === "true" && !seen.includes("page")) seen.push("page");
+				if (document.body.innerText.includes("What agents may do")) seen.push("settings");
 			};
 			new MutationObserver(look).observe(document.body, { subtree: true, childList: true, attributes: true });
 		})()`);

@@ -104,7 +104,8 @@ export function useFlowsIn(account: Connection["account"], manage: Manage | unde
 		const result = await looking.overlap((ctx) => manage.flows({ account }, ctx));
 		if (result.kind !== "done") return;
 		setFlows(result.value);
-		for (const { id, page } of result.value) keepPage(id, page === true);
+		// Asked about all of them, Executor is only asked for what runs: `page` isn't said.
+		for (const { id, page } of result.value) if (page !== undefined) keepPage(id, page);
 	});
 	// biome-ignore lint/correctness/useExhaustiveDependencies: looked at anew for another account.
 	useEffect(() => void look(), [account, there]);
