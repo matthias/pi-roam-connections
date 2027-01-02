@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 import {
 	type Ctx,
 	BACKGROUND_CONTEXT as context,
@@ -15,6 +16,7 @@ import { FileVaultKind } from "@earendil-works/pi-roam/v1/secrets";
 import { OneThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { owner as machineOwner, openPage, TEST_MODEL_PROVIDER, within } from "@earendil-works/pi-roam/v1/testing";
 import { AppKind, Mine } from "../plugins/connections/contract.ts";
+import { withExample } from "../plugins/connections/ready.ts";
 import { EXAMPLES } from "../plugins/connections/ready-files.ts";
 import { PageProblem, pageIn } from "../plugins/connections/server/pages.ts";
 import { connectExecutor } from "./connect.ts";
@@ -79,6 +81,68 @@ it("has the ready apps as they are in examples/", () => {
 	assert.deepEqual(EXAMPLES.inbox!.map(({ path }) => path).sort(), there.sort());
 	for (const { content, path } of EXAMPLES.inbox!)
 		assert.equal(content, readFileSync(READY + path, "utf8"), `run scripts/packs.mjs: ${path}`);
+});
+
+it("asks Gmail only for what changed, and says in plain words when it is busy", async () => {
+	const { rows } = (await import("../examples/inbox/services/gmail.ts")) as {
+		rows: (gmail: unknown, search: string, page: string, known: string) => Promise<{ rows: Row[] }>;
+	};
+	type Row = { id: string; subject?: string; version: string };
+	const asked: string[] = [];
+	let busy = false;
+	const fetch = (async (url: string | URL | Request) => {
+		const path = String(url);
+		if (busy) return new Response("Quota exceeded for quota metric 'Total Query Cost'", { status: 403 });
+		const id = /\/threads\/(\w+)/.exec(path)?.[1];
+		if (id) asked.push(id);
+		const threads = ["a", "b"].map((id) => ({ id, historyId: "2" }));
+		return Response.json(id ? { id, messages: [] } : { threads, threadsUnread: 0 });
+	}) as typeof globalThis.fetch;
+	const gmail = { fetch, account: { fields: {} } };
+	assert.equal((await rows(gmail, "", "", "")).rows.length, 2);
+	assert.deepEqual(asked.splice(0).sort(), ["a", "b"]);
+	const next = await rows(gmail, "", "", "a:2 b:1");
+	assert.deepEqual(asked, ["b"]);
+	assert.deepEqual(next.rows[0], { id: "a", version: "2" });
+	busy = true;
+	await assert.rejects(rows(gmail, "", "", ""), /^Error: Gmail is busy$/);
+
+	// The page puts both together, and keeps what it has while Gmail is busy.
+	const answers: unknown[] = [
+		new Error("The app threw Error: Gmail is busy"),
+		{ rows: [{ id: "a", version: "1", subject: "A", note: "" }], unread: 1, next: "" },
+		{
+			rows: [
+				{ id: "b", version: "1", subject: "B", note: "" },
+				{ id: "a", version: "1", note: "x" },
+			],
+			unread: 1,
+			next: "",
+		},
+		new Error("Gmail is busy"),
+	];
+	const inputs: { known: string }[] = [];
+	const call = async (_: string, input: { known: string }) => {
+		inputs.push(input);
+		const answer = answers.shift();
+		if (answer instanceof Error) throw answer;
+		return answer;
+	};
+	const code = `${readFileSync(`${READY}page/mail.js`, "utf8")}\n({ inbox, load })`;
+	const { inbox, load } = runInNewContext(code, { draw() {}, pi: { call } });
+	await load();
+	assert.equal(inbox.problem, "Gmail is busy right now. It is tried again in a minute.");
+	for (let times = 0; times < 3; times++) await load();
+	assert.equal(inbox.problem, "");
+	assert.equal(inputs[2]!.known, "a:1");
+	const now = inbox.rows.map(({ note, subject }: { note: string; subject: string }) => subject + note).join(" ");
+	assert.equal(now, "B Ax");
+});
+
+it("brings an inbox that is there to the newest version", () => {
+	const made = withExample("app_save", { app: "inbox", revision: "1", example: "inbox", does: "Newer." });
+	assert.equal((made as unknown as { files: unknown[] }).files.length, EXAMPLES.inbox!.length);
+	assert.equal(made.app, "inbox");
 });
 
 it("writes the inbox, shows its page, and lets it change things only after a yes", { timeout: 60_000 }, async () => {
@@ -222,6 +286,16 @@ it("writes the inbox, shows its page, and lets it change things only after a yes
 		await page.open(`/at/w/${card}`);
 		await browser.wait(`document.querySelector("iframe")?.dataset.shown === "true"`);
 		await shot("card");
+		// Of many cards with the same page, only those that the person gets to load it.
+		const show = `await tools.mcp__pi_connections__show_apps({ apps: ["Inbox"] });`;
+		const many = await chat(owner, false, show.repeat(5));
+		await says(owner, many);
+		await told(many);
+		await page.open(`/at/w/${many}`);
+		await browser.wait(`document.querySelector("iframe")?.dataset.shown === "true"`);
+		const loaded = Number(await browser.evaluate(`document.querySelectorAll("iframe").length`));
+		assert.ok(loaded < 5, `${loaded} of 5 loaded`);
+		await shot("many");
 		// It already stands somewhere, so the card leads there.
 		// From the list of all apps, in a browser that never saw its page: the settings don't show on the way.
 		const list = await chat(owner, false, "return await tools.mcp__pi_connections__show_apps({});");

@@ -612,7 +612,7 @@ const TOOLS: readonly ServiceTool[] = [
 				type: "string",
 				enum: Object.keys(EXAMPLES),
 				description:
-					"For a new app: start from a ready one. `files` then holds only what is to be different, or nothing. inbox: a mail client for Gmail in the manner of Superhuman, with keys for all it does (J, K, Enter, E, N, R, C, Z, /), notes, and sending that can be undone.",
+					"Start from a ready app. `files` then holds only what is to be different, or nothing. With `app`: brings one made from it to the newest version, and changes made to it since are kept only where `files` has them. inbox: a mail client for Gmail in the manner of Superhuman, with keys for all it does (J, K, Enter, E, N, R, C, Z, /), notes, and sending that can be undone.",
 			},
 			removed: {
 				type: "array",

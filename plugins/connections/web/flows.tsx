@@ -10,7 +10,7 @@ import {
 	useAction,
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import type { AppBehind, Connection, Flow, FlowRun, FlowSchedule } from "../contract.ts";
 import { isRecord } from "../json.ts";
 import { messages } from "../messages.ts";
@@ -128,6 +128,27 @@ export function useSummary() {
 }
 
 /** In the chat, for the one app it is about: its page, or its workflows with the last time they ran. */
+/** Holds what is in it back until the person gets to it: a long chat may have the same page on many cards. */
+function Near({ children, className }: { readonly children: ReactNode; readonly className: string | undefined }) {
+	const box = useRef<HTMLDivElement>(null);
+	const [near, setNear] = useState(false);
+	useEffect(() => {
+		if (!box.current) return;
+		const watch = new IntersectionObserver((seen) => {
+			if (!seen.some(({ isIntersecting }) => isIntersecting)) return;
+			setNear(true);
+			watch.disconnect();
+		});
+		watch.observe(box.current);
+		return () => watch.disconnect();
+	}, []);
+	return (
+		<div className={className} ref={box}>
+			{near ? children : null}
+		</div>
+	);
+}
+
 export function FlowsInChat({
 	manage,
 	...at
@@ -141,9 +162,9 @@ export function FlowsInChat({
 	if (!manage) return null;
 	if (changes && seen.page)
 		return (
-			<div className={styles.appInChat}>
+			<Near className={styles.appInChat}>
 				<AppPage account={account} app={app} manage={manage} />
-			</div>
+			</Near>
 		);
 	return seen.flow || seen.error ? (
 		<div className={styles.rules}>

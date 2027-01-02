@@ -10,7 +10,7 @@ Such an app lives at the person's Executor. It has tools that reach their accoun
 ## The way
 
 1. Look with `app_list` whether there is one already. Change that one rather than make a second.
-2. **A mail client for Gmail** is ready: `app_save` with `name`, `does` and `example: "inbox"`, without `files`. It has J and K to move, Enter to open, E to archive, N for a note, R and C to write, `/` to search, Z to take back, also a mail for 10 seconds after it was sent. Take it for every wish in that direction. Save it as it is, show it, and then change what the person wants different. The next two steps are for other apps.
+2. **A mail client for Gmail** is ready: `app_save` with `name`, `does` and `example: "inbox"`, without `files`. It has J and K to move, Enter to open, E to archive, N for a note, R and C to write, `/` to search, Z to take back, also a mail for 10 seconds after it was sent. Take it for every wish in that direction. Save it as it is, show it, and then change what the person wants different. To bring an inbox they have to the newest version, pass its `app` and `revision` as well; read it first, and give what was changed in it since in `files`. The next two steps are for other apps.
 3. Read Executor's own handbook before you write, every time: call `skills` with app `executor` and name `app-authoring`, then again with `file` for `tools.md`, `accounts.md`, and as you need them `storage.md`, `integrations.md` and `workflows.md`. Where it says how to create, save or deploy, take `app_save` instead. Skip what it says about pages and user interfaces: for Pi, this page counts.
 4. For a service the app needs, read an app of the person's that uses the same one with `app_read`, and take over its `defineProvider` exactly. Then an account they have can be used again. For Gmail and for the form as a whole, look at the files of the ready inbox once it is saved.
 5. Save it with `app_save`. If Executor can't load it, you read why, and nothing changed.
@@ -60,7 +60,7 @@ It should look like a part of Pi, in every theme and in the dark. Pi sets the ba
 - Every key has a button or a row that does the same, since a phone has no keys. Name the keys at the bottom of the page. Take no keys while the person types in a field, and none with Ctrl, Alt or ⌘.
 - Say what is there when nothing is there, and that it loads while it loads.
 - What can't be taken back waits: let a workflow send after 10 seconds and offer to undo until then.
-- Few calls: one tool gives the page all it shows first, 25 to 50 rows at most, the rest when the person gets there.
+- Few calls: one tool gives the page all it shows first, 25 to 50 rows at most, the rest when the person gets there. Services allow only so much in a minute, and the same page may be open more than once. Look for news at most once a minute, not while `document.hidden`, and read again only what changed.
 
 ## Other people's text
 

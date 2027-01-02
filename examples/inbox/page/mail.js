@@ -1,15 +1,34 @@
 // What the inbox knows, and what it asks of the app. What a key does shows at once; if Gmail then refuses, it is put back.
-const inbox = { rows: [], unread: 0, next: "", at: 0, open: null, search: "", loaded: false };
+const inbox = { rows: [], unread: 0, next: "", at: 0, open: null, search: "", loaded: false, problem: "" };
 /** How to take the last thing back, the newest at the end. */
 const undos = [];
 
+/** Why something failed, in words for a person: what Executor puts around them stays out. */
+const reason = ({ message }) =>
+	/Gmail is busy/.test(message)
+		? "Gmail is busy right now."
+		: message.replace(/^.*?The app threw Error: /s, "").slice(0, 200);
+
 async function load(more = false) {
 	const search = inbox.search;
-	const found = await pi.call("list", { search, page: more ? inbox.next : "" });
+	const had = new Map(inbox.rows.map((row) => [row.id, row]));
+	const known = inbox.rows.flatMap(({ id, version }) => (version ? [`${id}:${version}`] : [])).join(" ");
+	let found;
+	try {
+		found = await pi.call("list", { search, page: more ? inbox.next : "", known });
+	} catch (error) {
+		// What is there stays. Looking for news goes on each minute.
+		if (more) throw error;
+		if (search !== inbox.search || inbox.rows.length > 0) return;
+		inbox.problem = `${reason(error)} It is tried again in a minute.`;
+		return draw();
+	}
 	if (search !== inbox.search) return;
 	const selected = inbox.rows[inbox.at]?.id;
-	const known = new Set(more ? inbox.rows.map(({ id }) => id) : []);
-	inbox.rows = [...(more ? inbox.rows : []), ...found.rows.filter(({ id }) => !known.has(id))];
+	// What didn't change comes without its words.
+	const rows = found.rows.map((row) => ({ ...had.get(row.id), ...row }));
+	inbox.rows = more ? [...inbox.rows, ...rows.filter(({ id }) => !had.has(id))] : rows;
+	inbox.problem = "";
 	inbox.unread = found.unread;
 	inbox.next = found.next;
 	inbox.loaded = true;

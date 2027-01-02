@@ -34,7 +34,13 @@ async function ask<T>({ account, fetch, signal }: Gmail, path: string, body?: ob
 		...(body ? { body: JSON.stringify(body) } : {}),
 		...(signal ? { signal } : {}),
 	});
-	if (!response.ok) throw new Error(`Gmail said ${response.status}: ${(await response.text()).slice(0, 300)}`);
+	if (!response.ok) {
+		const said = (await response.text()).slice(0, 300);
+		// Gmail lets an account do only so much in a minute.
+		if (response.status === 429 || (response.status === 403 && /quota|rate ?limit/i.test(said)))
+			throw new Error("Gmail is busy");
+		throw new Error(`Gmail said ${response.status}: ${said}`);
+	}
 	return (await response.json()) as T;
 }
 
@@ -56,38 +62,38 @@ const person = (from: string) => {
 };
 const inbox = (thread: Thread) => (thread.messages ?? []).filter(({ labelIds }) => labelIds?.includes("INBOX"));
 
-export async function rows(gmail: Gmail, query: string, page: string) {
+/** `known`: what the page has already, as `id:version id:version`. Only what changed since is read again. */
+export async function rows(gmail: Gmail, query: string, page: string, known: string) {
 	const given = new URLSearchParams({ maxResults: "25" });
 	if (query) given.set("q", query);
 	else given.set("labelIds", "INBOX");
 	if (page) given.set("pageToken", page);
 	const [found, label] = await Promise.all([
-		ask<{ threads?: { id: string }[]; nextPageToken?: string }>(gmail, `/threads?${given}`),
+		ask<{ threads?: { id: string; historyId?: string }[]; nextPageToken?: string }>(gmail, `/threads?${given}`),
 		ask<{ threadsUnread?: number }>(gmail, "/labels/INBOX"),
 	]);
-	const threads = await Promise.all(
-		(found.threads ?? []).map(({ id }) =>
-			ask<Thread>(
-				gmail,
-				`/threads/${encodeURIComponent(id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`,
-			),
-		),
-	);
+	const has = new Set(known.split(" "));
+	const row = async ({ historyId: version = "", id }: { id: string; historyId?: string }) => {
+		if (version && has.has(`${id}:${version}`)) return { id, version };
+		const thread = await ask<Thread>(
+			gmail,
+			`/threads/${encodeURIComponent(id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`,
+		);
+		const all = thread.messages ?? [];
+		const last = inbox(thread).at(-1) ?? all.at(-1);
+		return {
+			...{ id, version },
+			from: person(header(last, "From")).name,
+			subject: header(all[0], "Subject") || "(no subject)",
+			snippet: plain(last?.snippet ?? ""),
+			at: Number(last?.internalDate ?? 0),
+			unread: all.some(({ labelIds }) => labelIds?.includes("UNREAD")),
+		};
+	};
 	return {
 		unread: label.threadsUnread ?? 0,
 		next: found.nextPageToken ?? "",
-		rows: threads.map((thread) => {
-			const all = thread.messages ?? [];
-			const last = inbox(thread).at(-1) ?? all.at(-1);
-			return {
-				id: thread.id,
-				from: person(header(last, "From")).name,
-				subject: header(all[0], "Subject") || "(no subject)",
-				snippet: plain(last?.snippet ?? ""),
-				at: Number(last?.internalDate ?? 0),
-				unread: all.some(({ labelIds }) => labelIds?.includes("UNREAD")),
-			};
-		}),
+		rows: await Promise.all((found.threads ?? []).map(row)),
 	};
 }
 

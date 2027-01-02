@@ -59,9 +59,15 @@ function draw() {
 }
 
 function drawRows() {
-	const { at, loaded, next, rows, search } = inbox;
+	const { at, loaded, next, problem, rows, search } = inbox;
 	if (rows.length === 0) {
-		const words = !loaded ? "Loading your mail …" : search ? "Nothing found." : "Inbox zero. All done.";
+		const words = problem
+			? problem
+			: !loaded
+				? "Loading your mail …"
+				: search
+					? "Nothing found."
+					: "Inbox zero. All done.";
 		return $("list").replaceChildren(make("p", "empty", words));
 	}
 	$("list").replaceChildren(
@@ -120,7 +126,7 @@ async function run(work) {
 	try {
 		await work();
 	} catch (error) {
-		say(`That didn't work: ${error.message}`);
+		say(`That didn't work. ${reason(error)}`);
 	}
 }
 
