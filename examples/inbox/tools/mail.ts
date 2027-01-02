@@ -11,10 +11,17 @@ const gmailOf = ({ fetch, signal, user }: Reads | Changes) => ({ fetch, signal, 
 export const list = query(
 	{
 		description: "The newest conversations in the inbox with the notes on them, or what a Gmail search finds.",
-		input: object({ search: string().default(""), page: string().default("") }),
+		input: object({
+			search: string().default(""),
+			page: string().default(""),
+			known: string({
+				description:
+					"For the page: `id:version` of each row it has, with spaces. Of those it gets no more than that.",
+			}).default(""),
+		}),
 	},
-	async (ctx: Reads, { page, search }) => {
-		const found = await rows(gmailOf(ctx), search, page);
+	async (ctx: Reads, { known, page, search }) => {
+		const found = await rows(gmailOf(ctx), search, page, known);
 		const notes = new Map(
 			ctx.sql
 				.exec<{ thread: string; text: string }>(

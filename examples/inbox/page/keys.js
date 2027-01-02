@@ -99,5 +99,5 @@ draw();
 run(load);
 // New mail, while nobody is in the middle of something.
 setInterval(() => {
-	if (!document.hidden && !inbox.open && !inbox.search && !writing) run(load);
+	if (!document.hidden && innerHeight > 0 && !inbox.open && !inbox.search && !writing) run(load);
 }, 60_000);
