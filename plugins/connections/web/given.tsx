@@ -3,6 +3,7 @@
 import { Collapsible } from "@earendil-works/elanor-react";
 import { codeLanguage, ExpandMoreIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useId, useState } from "react";
+import { aboutStep, cellsIn, doesIn, firstCells, stepOf, takesAway, writes } from "../changes.ts";
 import { isRecord } from "../json.ts";
 import { messages } from "../messages.ts";
 import { at, type Card, spoken, visible, type Words } from "../pack.ts";
@@ -35,6 +36,7 @@ const isShort = (value: unknown): boolean =>
 	Array.isArray(value) && value.length === 1
 		? isShort(value[0])
 		: isEmpty(value) ||
+			cellsIn(value) !== undefined ||
 			typeof value === "number" ||
 			typeof value === "boolean" ||
 			(typeof value === "string" && value.length <= 200 && !value.trim().includes("\n"));
@@ -137,6 +139,16 @@ function Value({
 			</>
 		);
 	}
+	// Google's apps take their changes as steps; only their cards come without a server's name.
+	if (!card?.host && path === "requests" && Array.isArray(value)) {
+		const steps = value.flatMap((one) => {
+			const step = stepOf(one);
+			if (!step) return [];
+			const name = nameOf(one, card) || nameOf(step.of, card) || nameOf(step.of.spec ?? step.of.properties, card);
+			return [{ ...step, does: words(doesIn(step.kind, step.of)), about: aboutStep(step.of, name) }];
+		});
+		if (steps.length === value.length) return <Steps card={card} path={path} steps={steps} />;
+	}
 	if (Array.isArray(value)) {
 		if (value.every(Array.isArray)) return <Cells rows={value} />;
 		const files = filesIn(value, card, path);
@@ -157,6 +169,13 @@ function Value({
 			</ul>
 		);
 	}
+	const cells = card?.host ? undefined : cellsIn(value);
+	if (cells)
+		return (
+			<>
+				{cells.cells} <span className={styles.none}>({t("sheetId", cells.sheet)})</span>
+			</>
+		);
 	if (isRecord(value)) return <Fields card={card} path={path} value={value} />;
 	return String(value);
 }
@@ -189,11 +208,80 @@ function Cells({ rows }: { readonly rows: readonly (readonly unknown[])[] }) {
 	);
 }
 
-/** What one of several changes does, by its only name: `insertText` holds everything about it. */
-const changeIn = (value: Record<string, unknown>): string => {
-	const [only, ...more] = Object.entries(value);
-	return only && more.length === 0 && isRecord(only[1]) ? visible(spoken(only[0])) : "";
-};
+type Step = NonNullable<ReturnType<typeof stepOf>> & { readonly does: string; readonly about: string };
+
+/** The steps of a change, those of one kind in one row. What takes something away stands on top. */
+function Steps({ card, path, steps }: Of & { readonly path: string; readonly steps: readonly Step[] }) {
+	const kinds = [...Map.groupBy(steps, ({ does }) => does)].map(([does, all]) => ({ does, all }));
+	const gone = ({ all }: (typeof kinds)[number]) => all.some(({ kind }) => takesAway(kind));
+	const inner = ({ kind, of }: Step) => <Fields card={card} path={`${path}.${kind}`} value={of} />;
+	return (
+		<ul className={styles.things}>
+			{[...kinds.filter(gone), ...kinds.filter((one) => !gone(one))].map(({ all, does }) => (
+				<li key={does}>
+					<Opens
+						about={joined(all.map(({ about }) => about))}
+						count={all.length}
+						name={does}
+						open={all.length < 6 && all.every(({ kind }) => writes(kind))}
+					>
+						{all.length === 1 ? (
+							inner(all[0]!)
+						) : (
+							<div>
+								<ul className={styles.things}>
+									{all.map((step, place) => (
+										// biome-ignore lint/suspicious/noArrayIndexKey: what a call passes on never changes
+										<li key={place}>
+											<Opens name={step.about || `${does} ${place + 1}`}>{inner(step)}</Opens>
+										</li>
+									))}
+								</ul>
+							</div>
+						)}
+					</Opens>
+				</li>
+			))}
+		</ul>
+	);
+}
+const joined = (all: readonly string[]) =>
+	[...new Set(all.filter(Boolean))].join(all.some((one) => one.includes(" · ")) ? "; " : ", ");
+
+/** One row that opens. `about`: what stands beside its name, on one line until it is open. */
+function Opens({
+	about,
+	children,
+	count = 1,
+	name,
+	open = false,
+}: {
+	readonly about?: string;
+	readonly children: ReactNode;
+	readonly count?: number;
+	readonly name: string;
+	readonly open?: boolean;
+}) {
+	return (
+		<Collapsible.Root defaultOpen={open}>
+			<Collapsible.Trigger className={styles.thing}>
+				<span className={about ? styles.stepName : styles.thingName}>{name}</span>
+				{about ? <span className={styles.stepAbout}>{about}</span> : null}
+				{count > 1 ? <span className={styles.codeLong}>{count}×</span> : null}
+				<ExpandMoreIcon />
+			</Collapsible.Trigger>
+			<Collapsible.Panel className={styles.thingOpen}>{children}</Collapsible.Panel>
+		</Collapsible.Root>
+	);
+}
+
+/** What a thing without a name is about, for a service of our own: its cells, or the first word in it. */
+function hintIn(value: Record<string, unknown>): string {
+	const cells = firstCells(value)?.cells;
+	if (cells) return cells;
+	const word = Object.values(value).find((one) => typeof one === "string" && one.trim() !== "" && one.length <= 60);
+	return typeof word === "string" ? visible(/^[A-Z_]+$/.test(word) ? spoken(word) : word) : "";
+}
 
 function Thing({
 	card,
@@ -203,19 +291,9 @@ function Thing({
 }: Of & { readonly number: number; readonly path: string; readonly value: Record<string, unknown> }) {
 	const { t } = useMessages(messages);
 	return (
-		<Collapsible.Root>
-			<Collapsible.Trigger className={styles.thing}>
-				<span className={styles.thingName}>
-					{(card?.host ? [nameOf(value, card)] : [changeIn(value), nameOf(value, card)])
-						.filter(Boolean)
-						.join(": ") || t("item", number)}
-				</span>
-				<ExpandMoreIcon />
-			</Collapsible.Trigger>
-			<Collapsible.Panel className={styles.thingOpen}>
-				<Fields card={card} path={path} value={value} />
-			</Collapsible.Panel>
-		</Collapsible.Root>
+		<Opens name={nameOf(value, card) || (card?.host ? "" : hintIn(value)) || t("item", number)}>
+			<Fields card={card} path={path} value={value} />
+		</Opens>
 	);
 }
 

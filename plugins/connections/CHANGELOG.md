@@ -27,6 +27,7 @@
 
 ### Fixed
 
+- The card of a change in **Google Sheets**, **Docs** or **Slides** is short: one row for each kind of change, with the cells it is about, such as "Format cells A1:F1". All of it opens with a click.
 - No grey box any more behind **Sign in again**.
 - **Put in a project** opens the app where you put it, instead of a page that says "Not available". It offers projects and the whole of Pi, no longer chats.
 

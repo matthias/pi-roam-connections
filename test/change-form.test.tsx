@@ -78,6 +78,68 @@ it("names each of several changes in a document by what it does", async () => {
 		{ deleteContentRange: { range: { startIndex: 5, endIndex: 90 } } },
 	];
 	const { page } = await show("docs", "update_doc", { documentId: "d1", requests }, "Document: Contract");
-	page.screen.getByRole("button", { name: /replace all text/i });
-	page.screen.getByRole("button", { name: /delete content range/i });
+	page.screen.getByRole("button", { name: /^Replace text New street 2/ });
+	page.screen.getByRole("button", { name: /^Delete text/ });
+});
+
+it("keeps a change of a spreadsheet to one row for each kind, with its cells, and hides nothing", async () => {
+	const range = (top: number, bottom: number, left: number, right: number) => ({
+		...{ sheetId: 0, startRowIndex: top, endRowIndex: bottom, startColumnIndex: left, endColumnIndex: right },
+	});
+	const bold = (at: object) => ({
+		repeatCell: {
+			range: at,
+			cell: { userEnteredFormat: { textFormat: { bold: true } } },
+			fields: "userEnteredFormat(textFormat.bold,backgroundColor)",
+		},
+	});
+	const fill = (row: number, ...texts: string[]) => ({
+		updateCells: {
+			start: { sheetId: 0, rowIndex: row, columnIndex: 0 },
+			rows: [{ values: texts.map((stringValue) => ({ userEnteredValue: { stringValue } })) }],
+			fields: "userEnteredValue",
+		},
+	});
+	const clears = { repeatCell: { range: range(0, 9, 0, 9), cell: {}, fields: "userEnteredFormat,userEnteredValue" } };
+	const requests = [
+		{ updateSheetProperties: { properties: { sheetId: 0, title: "Overview" }, fields: "title" } },
+		fill(0, "Month", "Revenue"),
+		fill(1, "January", "1200"),
+		...[0, 1, 2, 3, 4, 5, 6].map((at) => bold(range(at, at + 1, 0, 28))),
+		clears,
+		{ deleteDimension: { range: { sheetId: 0, dimension: "ROWS", startIndex: 19, endIndex: 30 } } },
+	];
+	const { page } = await show("sheets", "update_spreadsheet", { spreadsheetId: "s1", requests }, "Spreadsheet: Sales");
+	const rows = () => page.screen.getAllByRole("button").map(({ textContent }) => textContent);
+	assert.deepEqual(rows().slice(0, 5), [
+		"Delete rows or columns20:30",
+		"Change a sheet's settingsOverview",
+		"Fill in cellsA1 · Month, Revenue; A2 · January, 12002×",
+		"Format cellsA1:AB1, A2:AB2, A3:AB3, A4:AB4, A5:AB5, A6:AB6, A7:AB77×",
+		"Change cellsA1:I9",
+	]);
+	await page.user.click(page.screen.getByRole("button", { name: /^Format cells/ }));
+	await page.user.click(await page.screen.findByRole("button", { name: "A3:AB3" }));
+	await page.screen.findByText(/Text format · Bold/);
+	page.screen.getByText("(sheet ID 0)");
+});
+
+it("names a single change by its title, and the parts of a chart by their cells", async () => {
+	const column = (at: number) => ({
+		sourceRange: {
+			sources: [{ sheetId: 0, startRowIndex: 3, endRowIndex: 16, startColumnIndex: at, endColumnIndex: at + 1 }],
+		},
+	});
+	const basicChart = {
+		chartType: "COMBO",
+		axis: [{ position: "BOTTOM_AXIS" }, { position: "LEFT_AXIS" }],
+		series: [{ series: column(1) }, { series: column(2) }],
+	};
+	const spec = { title: "Revenue by month", basicChart };
+	const requests = [{ updateChartSpec: { chartId: 16, spec } }];
+	const { page } = await show("sheets", "update_spreadsheet", { spreadsheetId: "s1", requests }, "Spreadsheet: Sales");
+	assert.equal(page.screen.queryByText("COMBO"), null);
+	await page.user.click(page.screen.getByRole("button", { name: /^Change a chart Revenue by month/ }));
+	await page.screen.findByText("COMBO");
+	for (const name of ["Bottom axis", "Left axis", "B4:B16", "C4:C16"]) page.screen.getByRole("button", { name });
 });
