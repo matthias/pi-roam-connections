@@ -8,7 +8,7 @@ description: How to read a Google Doc and edit it without breaking it. Use befor
 ## Which document
 
 - The ID stands in the link: `docs.google.com/document/d/<ID>/edit`. With Google Drive connected, `search_files` there finds it by name.
-- Pi can't create a document. If one is needed, ask the person for an empty one and its link, then fill it.
+- A new document comes from Google Drive: its `create_file` makes one with its text, and its skill says how. Without it, ask the person for an empty one and its link, then fill it.
 
 ## Editing
 

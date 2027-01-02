@@ -12,10 +12,10 @@ import type { Manage } from "./places.ts";
 import styles from "./styles.module.css";
 
 /** What reading and changing means in each service, and what agents can never do there. */
-const DOES = {
+export const DOES = {
 	gmail: { read: "doRead", write: "doDraft", cant: "gmailCant" },
 	calendar: { read: "doReadEvents", write: "doChangeEvents", cant: "calendarCant" },
-	drive: { read: "doReadFiles", write: "doDraft", cant: "driveCant" },
+	drive: { read: "doReadFiles", write: "doCreateFiles", cant: "driveCant" },
 	docs: { read: "doReadDocs", write: "doChangeDocs", cant: "filesCant" },
 	sheets: { read: "doReadSheets", write: "doChangeSheets", cant: "filesCant" },
 	slides: { read: "doReadSlides", write: "doChangeSlides", cant: "filesCant" },
@@ -79,7 +79,7 @@ function RuleRow({
 
 export function BuiltInRules({
 	manage,
-	one: { account, rules, sends },
+	one: { account, owner, rules, sends, status },
 	onSending,
 	service,
 }: {
@@ -94,7 +94,10 @@ export function BuiltInRules({
 	const { cant, read, write } = DOES[service];
 	const by = PROVIDER_TITLES[SERVICES[service].provider];
 	const names = { read, write, draft: "doDraft", send: "doSend" } as const;
-	const lines = { write: service === "chat" ? "chatCard" : "changeCard", send: "sendCard" } as const;
+	const lines = {
+		write: service === "chat" ? "chatCard" : service === "drive" ? "newFilesCard" : "changeCard",
+		send: "sendCard",
+	} as const;
 	const pick = (kind: WorkingKind) => async (rule: Rule, ctx: Parameters<Manage["setRule"]>[1]) => {
 		if (kind === "send") {
 			// Nothing is switched on before the person allowed it on the provider's page.
@@ -105,6 +108,9 @@ export function BuiltInRules({
 		await manage?.setRule({ account, kind, rule }, ctx);
 	};
 	const on = rules.send === "ask";
+	const { saveScope } = SERVICES[service];
+	/** Agents may ask for new files, but the provider hasn't allowed any yet. */
+	const creates = saveScope !== undefined && rules.write === "ask";
 	return (
 		<>
 			<ul>
@@ -142,6 +148,22 @@ export function BuiltInRules({
 						</Button>
 					</div>
 				</div>
+			) : null}
+			{manage && saveScope && status === "connected" && (owner !== "" || (creates && !sends)) ? (
+				sends ? (
+					<p className={styles.quiet}>{t("saveOn")}</p>
+				) : (
+					<div className={styles.need}>
+						<strong>{creates ? t("sendTitle", by) : t("saveTitle")}</strong>
+						{creates ? <p>{t("newFilesMissing", by)}</p> : null}
+						<p>{t(creates ? "newFilesWhy" : "saveWhy", by)}</p>
+						<div className={styles.actions}>
+							<Button hierarchy={creates ? "primary" : "secondary"} onClick={onSending}>
+								{t("sendAllow", by)} <OpenInNewIcon />
+							</Button>
+						</div>
+					</div>
+				)
 			) : null}
 			<p className={styles.quiet}>
 				{t("never")}: {t(cant)}

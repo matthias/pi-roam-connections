@@ -55,3 +55,18 @@ export type Line = Static<typeof Line>;
 /** How long a line is kept, and how many an account keeps at most. */
 export const KEPT_DAYS = 90;
 export const KEPT_LINES = 500;
+
+/** Whether the account was used: the call went out, as far as Pi knows. */
+export const isUse = (outcome: Outcome): boolean =>
+	outcome === "done" || outcome === "running" || outcome === "unclear";
+/** The day a moment falls on, where this runs, as `2027-01-31`. */
+export const dayOf = (at: number): string => {
+	const day = new Date(at);
+	const two = (part: number) => String(part).padStart(2, "0");
+	return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
+};
+/** Noon of such a day: no change of the clocks moves it to another one. */
+export const noonOf = (day: string): number => new Date(`${day}T12:00:00`).getTime();
+/** How many days ago that was, 0 for today. */
+export const daysSince = (day: string, now: number = Date.now()): number =>
+	Math.max(0, Math.round((noonOf(dayOf(now)) - noonOf(day)) / (24 * 60 * 60 * 1000)));

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import type { CredentialInteraction } from "@earendil-works/pi-roam/v1/server/auth";
 import type { Client } from "../client.ts";
 import { isRecord } from "../json.ts";
-import { type BuiltInId, SERVICES } from "../services.ts";
+import { type BuiltInId, moreScope, SERVICES } from "../services.ts";
 import { comeBack, random, SignInProblem } from "./come-back.ts";
 import { readDraft } from "./draft.ts";
 import { SignInGone } from "./failures.ts";
@@ -28,9 +28,9 @@ const ACCOUNTS: Readonly<Partial<Record<BuiltInId, Whose>>> = {
 	},
 };
 
-const sendScope = (service: BuiltInId, sending: Sending) => {
-	const { sendScope } = SERVICES[service];
-	return sending !== "no" && sendScope ? [sendScope] : [];
+const wantedToo = (service: BuiltInId, sending: Sending) => {
+	const more = moreScope(service);
+	return sending !== "no" && more ? [more] : [];
 };
 
 function signInUrl(
@@ -47,7 +47,7 @@ function signInUrl(
 		client_id: clientId,
 		redirect_uri: redirect,
 		response_type: "code",
-		scope: [...SERVICES[service].scopes, ...(SERVICES[service].wished ?? []), ...sendScope(service, sending)].join(
+		scope: [...SERVICES[service].scopes, ...(SERVICES[service].wished ?? []), ...wantedToo(service, sending)].join(
 			" ",
 		),
 		// Both are needed for a sign-in that lasts longer than an hour, also when somebody connects again.
@@ -101,8 +101,8 @@ async function exchange(
 	if (typeof access !== "string" || typeof refresh !== "string") throw new SignInProblem("unfinished");
 	const granted = new Set(typeof scope === "string" ? scope.split(" ") : []);
 	if (!SERVICES[service].scopes.every((one) => granted.has(one))) throw new SignInProblem("unticked");
-	if (sending === "must" && !sendScope(service, sending).every((one) => granted.has(one)))
-		throw new SignInProblem("untickedSend");
+	if (sending === "must" && !wantedToo(service, sending).every((one) => granted.has(one)))
+		throw new SignInProblem(SERVICES[service].saveScope ? "untickedSave" : "untickedSend");
 	return { service, client, access, refresh, expires: expiry(body), scopes: [...granted] };
 }
 

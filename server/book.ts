@@ -113,7 +113,13 @@ const SignedIn = obj({
 	added: opt(Added),
 	/** Signed in with a client of its own. */
 	ownKey: bool(),
+	/** The one signing in takes the account over: with its own address too. */
+	over: opt(bool()),
 });
+
+/** Whether a shared account waits for someone to take it over: whoever signed in to it was removed from Pi. */
+export const isPaused = ({ added, by, claimed, owner, token }: AccountRow): boolean =>
+	claimed && owner === "" && by === "" && token === "" && added?.signIn !== "none";
 
 export const Book = connectionsPlugin.local("book", {
 	version: 1,
@@ -124,7 +130,10 @@ export const Book = connectionsPlugin.local("book", {
 		read: method(obj({ account: AccountId }), union([AccountRow, nul()])),
 		/** Adds a service that needs no sign-in, or answers the one that is there. */
 		add: method(obj({ place: PlaceId, owner: Owner, by: PersonId, added: Added }), AccountId),
-		/** Keeps a sign-in: a new account, or the one it was for. The same address stays one account. */
+		/**
+		 * Keeps a sign-in: a new account, or the one it was for. The same address stays one account. One taken over keeps
+		 * its rules and its place as the default, whatever address it has then.
+		 */
 		signedIn: method(SignedIn, obj({ account: AccountId, loose: arr(Loose) })),
 		/** What an address turned out to be, for an account without one. */
 		setName: method(obj({ account: AccountId, name: str() })),
@@ -136,6 +145,7 @@ export const Book = connectionsPlugin.local("book", {
 		/** Takes in accounts of an earlier version, once. Answers those it didn't have yet. */
 		takeIn: method(arr(AccountRow), arr(AccountId)),
 		setClient: method(ClientRow, arr(Loose)),
+		/** Their own accounts go. Those they signed in to for others pause: without the sign-in, with all the rest. */
 		forgetPerson: method(obj({ person: PersonId }), arr(Loose)),
 		clear: method(obj({ place: PlaceId })),
 	},
@@ -235,13 +245,17 @@ export function serveBook(host: FacetHost<PiRoamPrincipal>): void {
 					});
 					return account;
 				}, ctx),
-			signedIn: ({ account, added, address, by, owner, ownKey, place, service, token }, ctx) =>
+			signedIn: ({ account, added, address, by, over, owner, ownKey, place, service, token }, ctx) =>
 				self.tx(async (tx) => {
 					const others = await beside(tx, { place, owner, service });
 					const wanted = account === undefined ? undefined : others.find((row) => row.account === account);
 					if (account !== undefined && !wanted) throw invalid("args", "connections: no such account");
-					if (wanted?.name && address && !wanted.added && !same(wanted.name, address))
-						throw invalid("args", "otherAccount" satisfies SignInProblemKey);
+					if (wanted?.name && address && !wanted.added && !same(wanted.name, address)) {
+						if (!over) throw invalid("args", "otherAccount" satisfies SignInProblemKey);
+						// Two with one address could not be told apart.
+						if (others.some((row) => same(row.name, address)))
+							throw invalid("args", "connectedHere" satisfies SignInProblemKey);
+					}
 					const old = wanted ?? others.find((row) => address !== "" && same(row.name, address));
 					if (old) {
 						const { ownKey: _before, ...row } = old;
@@ -348,7 +362,22 @@ export function serveBook(host: FacetHost<PiRoamPrincipal>): void {
 						gone.push(...loose({ place: PERSONAL, token: own.token }));
 						tx.delete(clients, { provider, person });
 					}
-					tx.updateWhere(accounts, (row) => and(eq(row.by, person), eq(row.owner, "")), { by: "" });
+					const from = query(AccountTable)
+						.where((row) => and(eq(row.by, person), eq(row.owner, "")))
+						.orderBy((row) => row.account);
+					const shared: AccountRow[] = [];
+					for (
+						let page = await tx.page(accounts, from, 200);
+						;
+						page = await tx.page(accounts, from, 200, { after: page.next })
+					) {
+						shared.push(...page.items);
+						if (page.next === undefined) break;
+					}
+					for (const { ownKey: _ownKey, ...row } of shared) {
+						gone.push(...loose(row));
+						tx.put(accounts, { ...row, by: "", token: "" });
+					}
 					return gone;
 				}, ctx),
 			clear: ({ place }, ctx) =>

@@ -16,6 +16,8 @@ export function told({ account }: Named, sources: readonly Source[]): string | u
 	if (!one) return undefined;
 	if (one.status === "again" || one.status === "off")
 		return "The person means this account, but its sign-in ended. Say so, and that they can sign in again under Connections. Use no other account instead unless they say so.";
+	if (one.status === "paused")
+		return "The person means this account, but it is paused: whoever signed in to it has left this Pi. Say so, and that someone with Edit in this place can take it over under Connections. Use no other account instead unless they say so.";
 	if (one.status !== "connected") return "The person means this account, but it can't be reached right now. Say so.";
 	const reach = reachOf(sources, one.account);
 	if (!reach) return "The person means this account, but its rules leave agents no tool. Say so.";

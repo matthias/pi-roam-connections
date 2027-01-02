@@ -2,7 +2,7 @@
 	"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
 	"name": "google-drive",
 	"version": "1.0.0",
-	"description": "How to find files in Google Drive and answer from them with sources.",
+	"description": "How to find files in Google Drive, answer from them with sources, and create new ones.",
 	"license": "MIT",
 	"keywords": ["google drive", "files"],
 	"extensions": {

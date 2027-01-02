@@ -21,7 +21,8 @@
 						"en": "This code runs",
 						"de": "Dieser Code läuft"
 					},
-					"as": "code"
+					"as": "code",
+					"language": "javascript"
 				},
 				{
 					"path": "truncate",
@@ -58,7 +59,8 @@
 						"en": "Searches with this code",
 						"de": "Sucht mit diesem Code"
 					},
-					"as": "code"
+					"as": "code",
+					"language": "javascript"
 				},
 				{
 					"path": "truncate",

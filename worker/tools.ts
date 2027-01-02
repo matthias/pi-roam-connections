@@ -26,10 +26,13 @@ import type { AccountId, CallId } from "../activity.ts";
 import { hostOf } from "../added.ts";
 import type { CallArgs, CallRound, Connection, ServiceTool } from "../contract.ts";
 import { PrivateNote, ResultNote, UnclearNote, WithheldNote } from "../entries.ts";
+import { isFlowTool, SOURCE_MAX } from "../flows.ts";
 import type { Lasting } from "../lasting.ts";
 import { MAIL_MAX, type Mail, SEND_TOOL } from "../mail.ts";
+import { NEW_FILE, NEW_FILE_TOOL } from "../new-file.ts";
 import type { Card, View } from "../pack.ts";
 import { readQuestion } from "../question.ts";
+import { withExample } from "../ready.ts";
 import { type ApprovalAnswer, ApprovalRequest, ConsentRequest } from "../requests.ts";
 import { decide, decideTool, isSeen } from "../rules.ts";
 import {
@@ -125,7 +128,7 @@ function offered({ rules, sends, service, toolRules }: Connection, tool: Service
 		return decideTool({ [service]: toolRules }, service, tool).rule === "never" ? undefined : { reads: tool.reads };
 	const kind = kindOf(service, tool.name);
 	if (kind === undefined || decide({ [service]: rules }, service, kind).rule === "never") return undefined;
-	if (kind === "send" && sends !== true) return undefined;
+	if (sends !== true && (kind === "send" || (service === "drive" && tool.name === NEW_FILE))) return undefined;
 	return { reads: kind === "read" };
 }
 
@@ -269,7 +272,9 @@ function serviceTool(
 	const sends = kindOf(service, tool.name) === "send";
 	/** One yes is for one time: Pi never does it twice. */
 	const once = isSeen(kindOf(service, tool.name));
-	const schema = sends ? (SEND_TOOL.schema as ServiceTool["inputSchema"]) : tool.inputSchema;
+	/** Pi's own words and fields for it, where Google's take more than a person could see. */
+	const ours = sends ? SEND_TOOL : service === "drive" && tool.name === NEW_FILE ? NEW_FILE_TOOL : undefined;
+	const schema = ours ? (ours.schema as ServiceTool["inputSchema"]) : tool.inputSchema;
 	const { key, parameters, standard } = withAccount(schema, reads, choices);
 	return {
 		name,
@@ -282,7 +287,7 @@ function serviceTool(
 					: `${title}: read and search${choices.some(({ connection }) => connection.rules.write === "ask") ? ", and change things after the person's yes" : ""}.`,
 			instructions: instructionsOf(service),
 		},
-		description: sends ? SEND_TOOL.description : tool.description || `${title}: ${tool.name}`,
+		description: ours?.description ?? (tool.description || `${title}: ${tool.name}`),
 		parameters,
 		structuredOutputSchema: createMcpResultSchema(undefined),
 		// After a restart it asks Pi what became of this very call: Pi sends each one once at most (`server/calls.ts`), and
@@ -290,7 +295,8 @@ function serviceTool(
 		...(once ? { replay: "safe" as const } : {}),
 		execute: async (given, api, context) => {
 			// The very call the person or the service was asked about, every time it goes out.
-			const { [key]: named, ...args } = given as JsonObject;
+			const { [key]: named, ...said } = given as JsonObject;
+			const args = isFlowTool(tool.name) ? withExample(tool.name, said) : said;
 			const waiting = api.checkpoint as unknown as Waiting | undefined;
 			const chosen =
 				waiting?.account === undefined
@@ -370,7 +376,7 @@ function serviceTool(
 				}
 				const { asked, rounds } = before;
 				if (round.kind === "ask") {
-					if (JSON.stringify(call.arguments).length > MAIL_MAX)
+					if (JSON.stringify(call.arguments).length > (tool.name === "app_save" ? SOURCE_MAX : MAIL_MAX))
 						return failed("This is too long to show the person before they say yes, so nothing was done.");
 					const { answeredIn, answers = {}, requestState } = before;
 					return ask({

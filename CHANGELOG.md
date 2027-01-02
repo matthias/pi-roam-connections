@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.2.0] - 2027-01-02
+
+### New
+
+- Agents can create new **Google Docs, Sheets and presentations**: under **Connections**, **Google Drive**, set **Create new Google Docs, Sheets and Slides** to **Ask first** and press **Allow at Google**. You see each file, with its text or rows, before it is created.
+- Save files from Pi to your **Google Drive**: press **Allow at Google** once on its page under **Connections**. Other plugins can then offer it, and it saves only when you press it, as the file it is or as a Google Doc, Sheet or Slides.
+- **Workflows at Executor**: work in several steps that goes on there without a chat, once or on a schedule. Agents list and read them, write new ones and change them, start and stop them, switch their schedules and delete them. Each can have several files. Before they write one, the question shows what it does and all they write. If it doesn't load there, nothing changes.
+- The page of an app at Executor shows its workflows: start one with what it asks for, read its results or what went wrong, stop it, switch its schedule and delete it. A workflow that the app starts by itself has no **Start**. The same is on the app as a thing in a project, and on its card in the chat.
+- **New workflow** on the page of your **Executor** account starts a chat in which your agent writes one.
+- **New app** beside it starts a chat in which your agent builds an app with a page of its own, such as an inbox, a board or a dashboard over your accounts. It lives at Executor, and its page opens inside Pi: on a card in the chat, and large as a thing in a project. **Open** leads straight to it, and **Settings** above it to what runs there and what agents may do. It follows Pi's theme. The page reaches only the tools of its own app and nothing else, and Pi asks once before it changes something.
+- A ready **inbox for Gmail** in the manner of Superhuman: ask your agent for an inbox with keyboard shortcuts. It moves with J and K, opens, archives, searches, writes and keeps notes, and takes back a mail for 10 seconds after you sent it. Your agent can also bring one you have to the newest version.
+- **Code on cards** is colored by its language and says how many lines it has. A long one scrolls in its box, and a button opens it large. Several files open beside a tree of their folders. This is so for code that an agent runs, files it writes to GitHub, connectors it makes and the exact call under **Show details**.
+- An app without a logo shows an icon instead of its first letter.
+- An agent's card with your apps at Executor is a short list: when each app runs and how it went last, with **Open** for one that stands in a project already. For one app alone it shows the page, or its workflows and the last run.
+- Each run of a workflow is one line that says what came of it. Its details open with a click, and a long result stays readable. Times and names stand in plain words.
+- A shared account shows **who signed in** to it. **Take over** in its menu lets somebody else sign in instead, with the same account or another one. Its rules stay as they are.
+- **Needs you** is on top of **Connections** when something waits for you: a sign-in that expired, or a shared account whose person left. The button that helps is beside it. Who can't change a shared account reads whom to ask.
+- **Connections** shows when agents last used an account.
+- Before you sign in, the page says **what agents may do at first**.
+- **Disconnect** on a shared account says what stops, and names the chats that used the account in the last 7 days.
+
+### Changed
+
+- When the person who signed in to a shared account is removed from Pi, their sign-in is deleted and the account **pauses** until somebody takes it over. Until now agents went on with it.
+
+### Fixed
+
+- The card of a change in **Google Sheets**, **Docs** or **Slides** is short: one row for each kind of change, with the cells it is about, such as "Format cells A1:F1". All of it opens with a click.
+- No grey box any more behind **Sign in again**.
+- **Put in a project** opens the app where you put it, instead of a page that says "Not available". It offers projects and the whole of Pi, no longer chats.
+
 ## [0.1.9] - 2026-12-31
 
 ### New

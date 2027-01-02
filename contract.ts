@@ -10,6 +10,7 @@ import {
 	map,
 	method,
 	nul,
+	num,
 	obj,
 	oneOf,
 	opt,
@@ -39,7 +40,7 @@ import { SIGN_IN_PROBLEMS } from "./problems.ts";
 import { Rule, ToolGroup, ToolRule, WorkingKind } from "./rules.ts";
 import { ProviderId, ServiceId } from "./services.ts";
 
-const Json = unknown() as Schema<JsonValue>;
+export const Json = unknown() as Schema<JsonValue>;
 
 export const ServiceTool = obj({
 	name: str(),
@@ -88,6 +89,61 @@ export type AppFound = Static<typeof AppFound>;
 export const AppSignIn = obj({ id: str(), url: str() });
 export type AppSignIn = Static<typeof AppSignIn>;
 
+/** One time a workflow ran. `result` and `error` are the app's own words. */
+export const FlowRun = obj({
+	id: str(),
+	workflow: str(),
+	at: str(),
+	status: oneOf("waiting", "running", "done", "failed", "stopped"),
+	result: opt(str()),
+	/** Whether `result` is only a part: long lists and texts in it are cut. */
+	cut: opt(bool()),
+	/** The step it failed in, `""` when it wasn't one. */
+	step: opt(str()),
+	error: opt(str()),
+});
+export type FlowRun = Static<typeof FlowRun>;
+/** When an app starts something by itself. `mine`: each person switches on their own. */
+export const FlowSchedule = obj({
+	name: str(),
+	mine: bool(),
+	/** A cron line with its time zone, or `""` with `every`. */
+	cron: str(),
+	zone: str(),
+	/** Milliseconds between two times, 0 with `cron`. */
+	every: num(),
+	on: bool(),
+	/** The next time, `""` for none. */
+	next: str(),
+});
+export type FlowSchedule = Static<typeof FlowSchedule>;
+/** An app at Executor with workflows in it. */
+export const Flow = obj({
+	/** Its name there, as in `AppBehind.id`. */
+	id: str(),
+	title: str(),
+	/** `inner`: the app's own code starts it with what it needs, so nobody else does. Said where `page` is. */
+	workflows: arr(obj({ name: str(), about: str(), input: map(Json), inner: opt(bool()) })),
+	schedules: arr(FlowSchedule),
+	/** The latest first. */
+	runs: arr(FlowRun),
+	/** Whether it has a page that Pi can show. Said only where one app was asked for. */
+	page: opt(bool()),
+});
+export type Flow = Static<typeof Flow>;
+/** `version`: changes with the app's files. */
+export const PageAddress = obj({ url: str(), version: str() });
+export type PageAddress = Static<typeof PageAddress>;
+/** What a page's call came to. `ask`: it changes something and the person hasn't said yes to that. */
+export const PageAnswer = union([
+	obj({ kind: lit("done"), value: Json }),
+	obj({ kind: lit("failed"), problem: str() }),
+	obj({ kind: lit("ask") }),
+	/** A person set the tool to Never. */
+	obj({ kind: lit("never") }),
+]);
+export type PageAnswer = Static<typeof PageAnswer>;
+
 /** Which app a thing stands for, by its name at the service. */
 export const AppRef = obj({ id: str({ min: 1, max: 63 }), title: str({ min: 1, max: 80 }), host: str({ max: 200 }) });
 export type AppRef = Static<typeof AppRef>;
@@ -106,8 +162,17 @@ export const Connection = obj({
 	standard: bool(),
 	/** Whether it was signed in with a key of its own, not the provider's one for all accounts. */
 	ownKey: opt(bool()),
-	/** `again`: the service no longer takes the sign-in. `unclaimed`: off until whoever signed in does so again. */
-	status: oneOf("off", "connecting", "connected", "again", "failed", "unclaimed"),
+	/**
+	 * `again`: the service no longer takes the sign-in. `unclaimed`: off until whoever signed in does so again. `paused`:
+	 * whoever signed in to a shared one was removed from Pi, and nobody has taken it over yet.
+	 */
+	status: oneOf("off", "connecting", "connected", "again", "failed", "unclaimed", "paused"),
+	/** For people: the name of whoever signed in to a shared one. */
+	signer: opt(str()),
+	/** For people: a shared one goes on with the sign-in of someone who can't open its place any more. */
+	away: opt(bool()),
+	/** For people: the day an agent last used it, as `2027-01-31`. Left out when Pi knows of none. */
+	used: opt(str()),
 	/** The service's own words when it failed, `""` for none. Never what it answered to a sign-in. */
 	problem: str(),
 	tools: arr(ServiceTool),
@@ -117,7 +182,7 @@ export const Connection = obj({
 	toolRules: map(ToolRule),
 	/** The service, when a person added it. */
 	added: opt(Added),
-	/** Whether the service lets Pi send. */
+	/** Whether the service lets Pi send; for Google Drive, save files there when the person presses it. */
 	sends: opt(bool()),
 	/** The connector pack for its server. */
 	pack: opt(PackInfo),
@@ -205,6 +270,8 @@ export const SignInNow = obj({
 	account: opt(AccountId),
 	/** Whether that account was there before. */
 	again: bool(),
+	/** Whether the person takes it over from someone else. */
+	over: opt(bool()),
 	sending: bool(),
 	/** The address the person gave for a new account of a built-in service. */
 	address: opt(str()),
@@ -222,6 +289,8 @@ export const fromSession = (session: string) => `${SESSION}${session}`;
 export const sessionIn = (author: string): SessionId | undefined =>
 	author.startsWith(SESSION) ? (author.slice(SESSION.length) as SessionId) : undefined;
 
+const APP = str({ min: 1, max: 63 });
+const NAME = str({ min: 1, max: 200 });
 /** What someone who manages accounts can do, their own and a place's alike. */
 const MANAGE = {
 	/** Allow is for tools the server says only read, as they are now. */
@@ -243,7 +312,9 @@ const MANAGE = {
 	 * service doesn't say whose account it is: when one is there already, a new one needs `another`, the person's word
 	 * that it is one. `address`: whose account of a built-in service it will be. It decides which client Pi signs in with:
 	 * one the person gave for that address before, else the provider's one for all accounts. A new client is for this
-	 * account alone, or with `everyone` for all accounts from then on. Pi finishes the sign-in by itself (`Mine.signIn`).
+	 * account alone, or with `everyone` for all accounts from then on. `more` also asks for what `send` asks for, and
+	 * does without where the person leaves it out. `over`: the person takes a shared account over, with the same address or
+	 * another one, which `address` can say beforehand; its rules stay. Pi finishes the sign-in by itself (`Mine.signIn`).
 	 */
 	startSignIn: method(
 		obj({
@@ -253,6 +324,8 @@ const MANAGE = {
 			another: opt(bool()),
 			address: opt(str({ max: 320 })),
 			everyone: opt(bool()),
+			more: opt(bool()),
+			over: opt(bool()),
 			method: SignInMethod,
 		}),
 		AttemptId,
@@ -273,6 +346,19 @@ const MANAGE = {
 	),
 	/** How far that sign-in is. */
 	appSignedIn: method(obj({ account: AccountId, id: str({ min: 1, max: 200 }) }), oneOf("waiting", "done", "over")),
+	// Workflows in an app there. Whoever may manage the account sees them; only whoever signed in to it changes them.
+	/** `app`: the one by this `AppBehind.id`, left out for all. */
+	flows: method(obj({ account: AccountId, app: opt(APP) }), arr(Flow)),
+	/** Starts one with the input its form asks for. */
+	startFlow: method(obj({ account: AccountId, app: APP, workflow: NAME, input: map(Json) }), FlowRun),
+	stopFlow: method(obj({ account: AccountId, app: APP, run: NAME }), FlowRun),
+	timeFlow: method(obj({ account: AccountId, app: APP, schedule: NAME, on: bool() }), FlowSchedule),
+	/** Deletes the app with everything in it. It can't be undone. */
+	removeFlow: method(obj({ account: AccountId, app: APP }), nul()),
+	/** The app's own page, at an address good for one load. Only for whoever signed in to the account. */
+	openPage: method(obj({ account: AccountId, app: APP }), PageAddress),
+	/** What that page asks of its app. `sure`: the person lets it change things. A tool set to Never stays out. */
+	askPage: method(obj({ account: AccountId, app: APP, tool: NAME, input: map(Json), sure: bool() }), PageAnswer),
 };
 /** What agents hold: the accounts they may use here, a place's and a person's own. */
 export const Accounts = connectionsPlugin.interface("accounts", {
@@ -340,6 +426,13 @@ export const ConnectionsKind = connectionsPlugin.thing("list", {
 				"addApp",
 				"signInApp",
 				"appSignedIn",
+				"flows",
+				"startFlow",
+				"stopFlow",
+				"timeFlow",
+				"removeFlow",
+				"openPage",
+				"askPage",
 				"takeBack",
 			],
 			atLeast: editor,

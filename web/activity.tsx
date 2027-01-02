@@ -30,6 +30,7 @@ const MADE = [
 	"download_file_content",
 	"list_shared_drives",
 	"get_shared_drive_metadata",
+	"save_file",
 ] as const;
 
 const SHORT = {

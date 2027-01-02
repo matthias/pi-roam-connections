@@ -8,6 +8,7 @@ description: How to read a Google Sheet, calculate from it and change cells safe
 ## Reading
 
 - The ID stands in the link: `docs.google.com/spreadsheets/d/<ID>/edit`. With Google Drive connected, `search_files` there finds it by name.
+- A new spreadsheet comes from `create_file` of Google Drive, with its rows. Without it, ask the person for an empty one and its link.
 - Begin with `get_spreadsheet` without grid data: it names the sheets and their size. Then read what you need with `get_values`, such as `'2026'!A1:H40`. A sheet's name with spaces or digits goes in single quotes.
 - Read the headings and a few rows before you say what a column means. Watch units, currencies and empty cells.
 - Show how you got to a sum: which sheet, which column, how many rows.

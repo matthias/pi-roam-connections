@@ -165,14 +165,30 @@ async function orClosed<T>(work: () => Promise<T>): Promise<T> {
 			: error;
 	}
 }
-/** A service's tools: its server's, and the actions its pack has for it. An action takes the place of a tool of its name. */
+/** Tools Pi itself has for a service, made of several calls there. */
+export interface OwnTools {
+	readonly tools: readonly ServiceTool[];
+	run(
+		added: Added,
+		opens: Opens,
+		tool: string,
+		args: Record<string, unknown>,
+		signal?: AbortSignal,
+	): Promise<Record<string, unknown>>;
+}
+
+/**
+ * A service's tools: its server's, the actions its pack has for it, and Pi's own. These take the place of a tool of the
+ * same name.
+ */
 export async function listAdded(
 	added: Added,
 	opens: Opens,
 	rest: Rest | undefined,
 	signal?: AbortSignal,
+	extra?: OwnTools,
 ): Promise<ServiceTool[]> {
-	const own = rest ? restTools(rest) : [];
+	const own = [...(extra?.tools ?? []), ...(rest ? restTools(rest) : [])];
 	if (added.pack === undefined)
 		return withOwn(own, await connected(added, opens, (client) => toolsOf(client, signal)));
 	if (!rest) throw new Error("connections: its pack isn't there");
@@ -378,9 +394,11 @@ export class AddedCalls {
 		{
 			mark,
 			listed,
+			extra,
 			rest,
 		}: {
 			readonly mark: string;
+			readonly extra?: OwnTools | undefined;
 			readonly rest?: Rest | undefined;
 			listed(tools: ServiceTool[]): readonly ServiceTool[];
 		},
@@ -391,8 +409,13 @@ export class AddedCalls {
 				throw new ToolChanged();
 			return { kind: "complete", result: await callRest(rest, added, opens, tool, args, signal) };
 		}
-		// The server doesn't know the pack's own actions: without them the list would lose them.
-		const own = rest ? restTools(rest) : [];
+		if (extra?.tools.some(({ name }) => name === tool)) {
+			if (mark === "" || listed([...extra.tools]).find(({ name }) => name === tool)?.mark !== mark)
+				throw new ToolChanged();
+			return { kind: "complete", result: await extra.run(added, opens, tool, args, signal) };
+		}
+		// The server doesn't know these: without them the list would lose them.
+		const own = [...(extra?.tools ?? []), ...(rest ? restTools(rest) : [])];
 		let held = this.#held.get(line);
 		if (answers) {
 			if (!held) throw new Error("The service no longer waits for this answer. Call the tool again.");

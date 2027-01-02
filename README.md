@@ -57,7 +57,7 @@ While nothing is connected, press **Connect Accounts & Services** under a new ch
 | Service | What agents can do | At first |
 | --- | --- | --- |
 | **Gmail** | Search and read mail, write drafts, send | Reading and drafts allowed, sending off |
-| **Google Drive** | Search and read files | Allowed |
+| **Google Drive** | Search and read files, create new Google Docs, Sheets and Slides | Reading allowed, creating off |
 | **Google Calendar** | Find events and free times, create and change events, answer invitations | Reading allowed, changes ask first |
 | **Google Docs** | Read and edit documents | Reading allowed, changes ask first |
 | **Google Sheets** | Read and edit spreadsheets | Reading allowed, changes ask first |

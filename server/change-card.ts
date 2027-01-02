@@ -57,6 +57,17 @@ function lookFor(service: BuiltInId, args: Args): Look[] {
 						paths: [path],
 						label,
 					}));
+		case "drive":
+			return args.folderId === undefined
+				? []
+				: [
+						{
+							tool: "get_file_metadata",
+							args: { fileId: args.folderId, excludeContentSnippets: true },
+							paths: ["title"],
+							label: { en: "Goes into the folder", de: "Kommt in den Ordner" },
+						},
+					];
 		case "docs":
 			return [
 				{
@@ -162,6 +173,11 @@ const MAILS: Words = {
 	de: "Google schreibt den Gästen dazu eventuell eine Mail.",
 };
 
+const IN_FOLDER: Words = {
+	en: "Whoever can open this folder can open the file too.",
+	de: "Wer den Ordner öffnen kann, kann auch die Datei öffnen.",
+};
+
 export async function changeCard(
 	service: BuiltInId,
 	tool: string,
@@ -174,6 +190,7 @@ export async function changeCard(
 	const facts = (await Promise.all(lookFor(service, args).map((look) => named(look, read, context)))).flat();
 	const guests = tool === "update_event" || args.attendees !== undefined || args.attendeeEmails !== undefined;
 	if (service === "calendar" && guests && args.notificationLevel !== "NONE") facts.push(MAILS);
+	if (service === "drive" && args.folderId !== undefined) facts.push(IN_FOLDER);
 	if (service === "outlook-calendar") {
 		if (tool === "respond_to_event") facts.push(REPLIES);
 		else if ([args.guests, args.optionalGuests, args.addGuests].some(Boolean) || tool === "update_event")

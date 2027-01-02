@@ -64,7 +64,7 @@ export function Source({ base, purpose, query, report, where }: SourceProps<Name
 					hint: [
 						...(named && !several ? [one.name] : []),
 						t(one.owner === "" ? "withTeam" : "onlyYou"),
-						...(one.status === "again" ? [t("lapsed")] : []),
+						...(one.status === "again" ? [t("lapsed")] : one.status === "paused" ? [t("paused")] : []),
 					].join(" · "),
 					icon: iconOf(one.service, one.added?.url),
 					score,

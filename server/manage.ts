@@ -3,6 +3,7 @@ import {
 	type Ctx,
 	forbidden,
 	invalid,
+	type JsonValue,
 	type PersonId,
 	type PiRoamPrincipal,
 	type Self,
@@ -17,7 +18,15 @@ import { Packs } from "../contract.server.ts";
 import type { SignInMethod } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { type Rule, rulesFor, type WorkingKind } from "../rules.ts";
-import { builtIn, kindsOf, PROVIDER_IDS, type ProviderId, SERVICES, type ServiceId } from "../services.ts";
+import {
+	type BuiltInId,
+	builtIn,
+	kindsOf,
+	PROVIDER_IDS,
+	type ProviderId,
+	SERVICES,
+	type ServiceId,
+} from "../services.ts";
 import { Accounts, decode } from "./account.ts";
 import { entryOf, idOf, lookAt, lookAtRest } from "./added.ts";
 import { type AccountRow, Book, PERSONAL, type PlaceId, secretThing } from "./book.ts";
@@ -27,6 +36,7 @@ import { Log } from "./log.ts";
 import { publicUrl } from "./net.ts";
 import type { AddedCredential, OfApp } from "./oauth.ts";
 import { type Pack, packFor } from "./packs.ts";
+import { addressFor } from "./pages.ts";
 import { restUrl } from "./rest.ts";
 import { dropSecrets, personalThing } from "./secret.ts";
 import { problem, SignIns } from "./sign-ins.ts";
@@ -132,6 +142,16 @@ export async function appOf(account: AccountId, ctx: Context): Promise<OfApp | u
 		return "app" in all && all.app ? { app: all.app, sends: all.sends === true } : undefined;
 	};
 	return withSecret(await ctx.get(Secrets, {}), { thing, token: row.token }, kept, ctx);
+}
+
+/** Whether an account's sign-in lets Pi save files at the service. */
+export async function savesAt(account: AccountId, service: BuiltInId, ctx: Context): Promise<boolean> {
+	const row = await (await ctx.get(Book, {})).read({ account }, ctx);
+	const { saveScope } = SERVICES[service];
+	if (!row?.token || !saveScope) return false;
+	const thing = secretThing(row.place, await personalThing(ctx));
+	const { scopes = [] } = await withSecret(await ctx.get(Secrets, {}), { thing, token: row.token }, decode, ctx);
+	return scopes.includes(saveScope);
 }
 
 /** `place` and `owner` say which accounts these are, `person` who acts: nothing here reaches another's. */
@@ -266,6 +286,47 @@ export function managing(
 			await theirs(args.account, ctx);
 			return accounts.appSignedIn(args, ctx);
 		},
+		flows: async (args: { account: AccountId; app?: string }, ctx: Context) => {
+			await active(args.account, ctx);
+			return accounts.flows(args, ctx);
+		},
+		startFlow: async (
+			args: { account: AccountId; app: string; workflow: string; input: Record<string, JsonValue> },
+			ctx: Context,
+		) => {
+			await theirs(args.account, ctx);
+			return accounts.startFlow(args, ctx);
+		},
+		stopFlow: async (args: { account: AccountId; app: string; run: string }, ctx: Context) => {
+			await theirs(args.account, ctx);
+			return accounts.stopFlow(args, ctx);
+		},
+		timeFlow: async (args: { account: AccountId; app: string; schedule: string; on: boolean }, ctx: Context) => {
+			await theirs(args.account, ctx);
+			return accounts.timeFlow(args, ctx);
+		},
+		removeFlow: async (args: { account: AccountId; app: string }, ctx: Context) => {
+			await theirs(args.account, ctx);
+			return accounts.removeFlow(args, ctx);
+		},
+		openPage: async (args: { account: AccountId; app: string }, ctx: Context) => {
+			await theirs(args.account, ctx);
+			const { html, version } = await accounts.pageOf(args, ctx);
+			return { url: await addressFor(html, ctx), version };
+		},
+		askPage: async (
+			args: {
+				account: AccountId;
+				app: string;
+				tool: string;
+				input: Record<string, JsonValue>;
+				sure: boolean;
+			},
+			ctx: Context,
+		) => {
+			await theirs(args.account, ctx);
+			return accounts.askPage(args, ctx);
+		},
 		startSignIn: async (
 			{
 				account,
@@ -274,6 +335,8 @@ export function managing(
 				another,
 				everyone,
 				method,
+				more,
+				over,
 				service,
 			}: {
 				service: ServiceId;
@@ -283,13 +346,17 @@ export function managing(
 				address?: string;
 				everyone?: boolean;
 				method: SignInMethod;
+				more?: boolean;
+				over?: boolean;
 			},
 			ctx: Context,
 		) => {
-			const at = { place, workspace, owner, method, ...(everyone ? { everyone } : {}) };
+			const at = { place, workspace, owner, method, ...(everyone ? { everyone } : {}), ...(more ? { more } : {}) };
 			if (account !== undefined) {
 				if ((await active(account, ctx)).service !== service) throw invalid("args", "connections: no such account");
-				return (await signIns(ctx)).start({ ...at, service, account }, ctx);
+				// A person's own account has nobody to take it over from.
+				const taking = over && owner === "" ? { over, ...(address ? { address } : {}) } : {};
+				return (await signIns(ctx)).start({ ...at, service, account, ...taking }, ctx);
 			}
 			if (builtIn(service))
 				return (await signIns(ctx)).start({ ...at, service, ...(address ? { address } : {}) }, ctx);

@@ -30,7 +30,8 @@ const CHANGES = { read: "allow", write: "ask", delete: "never" } as const;
 export const START_RULES: Rules = {
 	gmail: START,
 	calendar: CHANGES,
-	drive: START,
+	// New files need one more permission from Google: off until they switch it on.
+	drive: { ...START, write: "never" },
 	docs: CHANGES,
 	sheets: CHANGES,
 	slides: CHANGES,

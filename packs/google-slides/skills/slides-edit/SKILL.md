@@ -5,7 +5,7 @@ description: How to read a presentation in Google Slides and change it in its ow
 
 # Working with a presentation
 
-- The ID stands in the link: `docs.google.com/presentation/d/<ID>/edit`. With Google Drive connected, `search_files` there finds it by name. Pi can't create or copy a presentation: ask the person for the one to work in.
+- The ID stands in the link: `docs.google.com/presentation/d/<ID>/edit`. With Google Drive connected, `search_files` there finds it by name. A new, empty presentation comes from `create_file` of Google Drive. Without it, or for one in the company's look, ask the person for the one to work in: Pi can't copy a presentation.
 - `read_presentation` gives all of it. For a large one, ask for `fields` or read single slides with `read_slide_page`. `read_slide_page_thumbnail` shows how a slide looks.
 
 ## Changing

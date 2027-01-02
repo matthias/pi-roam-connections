@@ -132,7 +132,8 @@
 						"en": "This code runs",
 						"de": "Dieser Code läuft"
 					},
-					"as": "code"
+					"as": "code",
+					"language": "python"
 				},
 				{
 					"path": "thought",
@@ -193,7 +194,8 @@
 						"en": "This command runs",
 						"de": "Dieser Befehl läuft"
 					},
-					"as": "code"
+					"as": "code",
+					"language": "bash"
 				},
 				{
 					"path": "session_id",

@@ -31,8 +31,9 @@ const guests = (path: string, en: string, de: string): CardField[] => [
 	named(`${path}.optionalAttendee`, "Optional", "Optional"),
 ];
 
-/** What each tool does, as a person reads it. The tools of Gmail and Drive have theirs in `messages.ts`. */
+/** What each tool does, as a person reads it. Gmail's tools, and those that read in Drive, have theirs in `messages.ts`. */
 const TOOLS: Readonly<Partial<Record<BuiltInId, Readonly<Record<string, Words>>>>> = {
+	drive: { create_file: w("Create a file", "Datei anlegen") },
 	calendar: {
 		list_calendars: w("Look at calendars", "Kalender ansehen"),
 		list_events: w("Look at events", "Termine ansehen"),
@@ -166,7 +167,22 @@ const FIELDS: Readonly<Record<BuiltInId, readonly CardField[]>> = {
 		named("eventId", "Event ID", "Termin-ID", { minor: true }),
 		MOST,
 	],
-	drive: [SEARCH, named("fileId", "File", "Datei"), MOST],
+	drive: [
+		SEARCH,
+		named("title", "Name", "Name"),
+		named("kind", "Kind", "Art", {
+			values: {
+				document: w("Google Doc", "Google-Dokument"),
+				spreadsheet: w("Google Sheet", "Google-Tabelle"),
+				presentation: w("Google Slides presentation", "Google-Präsentation"),
+			},
+		}),
+		named("text", "Text", "Text", { as: "markdown" }),
+		named("rows", "Rows", "Zeilen"),
+		named("folderId", "Folder ID", "Ordner-ID", { minor: true }),
+		named("fileId", "File", "Datei"),
+		MOST,
+	],
 	docs: [
 		named("requests", "Changes", "Änderungen"),
 		named("requests.insertText.text", "Text", "Text"),

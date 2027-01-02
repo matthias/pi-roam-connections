@@ -38,6 +38,8 @@ export interface Service {
 	readonly wished?: readonly string[];
 	/** What Pi asks for on top, only once a person lets agents ask to send. */
 	readonly sendScope?: string;
+	/** The same for putting files there: a person who presses it, and agents once a person lets them ask for new ones. */
+	readonly saveScope?: string;
 	/** What each tool does. Everything else the server lists (forward, trash, share, delete an event) is left out and refused. */
 	readonly tools: Readonly<Record<string, ActionKind>>;
 }
@@ -97,6 +99,8 @@ export const SERVICES: Readonly<Record<BuiltInId, Service>> = {
 		url: "https://drivemcp.googleapis.com/mcp/v1",
 		apis: ["drive.googleapis.com", "drivemcp.googleapis.com"],
 		scopes: ["https://www.googleapis.com/auth/drive.readonly"],
+		// New files, and of those there are only the ones Pi made itself.
+		saveScope: `${SCOPE}drive.file`,
 		tools: {
 			search_files: "read",
 			list_recent_files: "read",
@@ -105,6 +109,8 @@ export const SERVICES: Readonly<Record<BuiltInId, Service>> = {
 			download_file_content: "read",
 			list_shared_drives: "read",
 			get_shared_drive_metadata: "read",
+			// A new Google Doc, Sheet or presentation, nothing else (`new-file.ts`).
+			create_file: "write",
 		},
 	},
 	docs: {
@@ -262,6 +268,10 @@ export const SERVICES: Readonly<Record<BuiltInId, Service>> = {
 		},
 	},
 };
+
+/** What Pi asks for only once a person wants it: to send, or to save files there. */
+export const moreScope = (service: BuiltInId): string | undefined =>
+	SERVICES[service].sendScope ?? SERVICES[service].saveScope;
 
 export const PROVIDER_IDS = Object.keys(PROVIDER_TITLES) as ProviderId[];
 export const SERVICE_IDS = Object.keys(SERVICES) as BuiltInId[];

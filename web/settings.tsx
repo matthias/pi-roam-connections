@@ -34,6 +34,7 @@ import { messages } from "../messages.ts";
 import { builtIn, type ProviderId, SERVICES, type ServiceId } from "../services.ts";
 import { AddPage, foundOf, KeySheet, lookAtPack, useLook } from "./add.tsx";
 import { ConnectPage } from "./connect.tsx";
+import { going } from "./going.ts";
 import { MicrosoftSetup } from "./microsoft-setup.tsx";
 import { type Here, Overview, SECTION } from "./overview.tsx";
 import { Back, useServiceWords } from "./parts.tsx";
@@ -46,7 +47,14 @@ import { useConnect, type Wanted } from "./use-connect.ts";
 type Page =
 	| { readonly kind: "overview" }
 	| { readonly kind: "service"; readonly service: ServiceId }
-	| { readonly kind: "connect"; readonly service: ServiceId; readonly another?: true }
+	| {
+			readonly kind: "connect";
+			readonly service: ServiceId;
+			readonly another?: true;
+			readonly more?: true;
+			/** The shared account to take over. It is only on a place's page, which has no address of its own. */
+			readonly over?: AccountId;
+	  }
 	| { readonly kind: "add"; readonly words?: string }
 	/** Goes on to where the service of this name is connected, once Pi knows how. */
 	| { readonly kind: "start"; readonly name: string };
@@ -65,6 +73,8 @@ const shape: RouteShape<Page> = {
 		if (kind === "start" && service && rest.length === 0) return { value: { kind, name: service }, inner: [] };
 		if (kind === "connect" && service && rest.length === 1 && rest[0] === "another")
 			return { value: { kind, service, another: true }, inner: [] };
+		if (kind === "connect" && service && rest.length === 1 && rest[0] === "save")
+			return { value: { kind, service, more: true }, inner: [] };
 		if (rest.length > 0) return undefined;
 		if ((kind === "service" || kind === "connect") && service) return { value: { kind, service }, inner: [] };
 		return undefined;
@@ -73,7 +83,15 @@ const shape: RouteShape<Page> = {
 		if (page.kind === "overview") return [];
 		if (page.kind === "add") return ["add", ...(page.words ? [page.words] : [])];
 		if (page.kind === "start") return ["start", page.name];
-		return [page.kind, page.service, ...(page.kind === "connect" && page.another ? ["another"] : [])];
+		return [
+			page.kind,
+			page.service,
+			...(page.kind === "connect" && page.another
+				? ["another"]
+				: page.kind === "connect" && page.more
+					? ["save"]
+					: []),
+		];
 	},
 };
 /** Opens the person's own settings on a page of their connections, over what they look at. */
@@ -100,8 +118,10 @@ export function ConnectionsSettings({ held, readOnly, thing, workspace }: ThingS
 /** The same page as in the person's own settings, and what is shared with this place. */
 function InPlace({ list, readOnly, workspace }: Pick<Here, "list" | "workspace"> & { readonly readOnly: boolean }) {
 	/** The shared connections it shows, `undefined` while it shows the person's own or the first page. */
-	const [thing, setThing] = useState<ConnectionsId>();
-	const [page, setPage] = useState(OVERVIEW);
+	const [first] = useState(() => going.at(list?.thing));
+	useEffect(() => going.arrived(), []);
+	const [thing, setThing] = useState(first === undefined ? undefined : list?.thing);
+	const [page, setPage] = useState<Page>(first === undefined ? OVERVIEW : { kind: "service", service: first });
 	const onShared = (to: ConnectionsId, service: ServiceId) => {
 		setThing(to);
 		setPage({ kind: "service", service });
@@ -264,7 +284,12 @@ function Pages({
 	};
 	const connecting = useConnect({
 		at,
-		onBack: ({ again, service }) => onPage({ kind: again ? "service" : "connect", service }),
+		onBack: (signIn) => {
+			const { account, again, service, thing } = signIn;
+			// One into an account of another page is shown there, not on the person's own of the same service.
+			if (again && thing && !connections.some((one) => one.account === account)) return void here?.takes(signIn);
+			onPage({ kind: again ? "service" : "connect", service });
+		},
 		onElsewhere: toAccount,
 		onHere: ({ account, service }) => {
 			setLanded(account);
@@ -300,8 +325,8 @@ function Pages({
 		(offer?.service === service ? offer : undefined) ??
 		[connecting.now, connecting.problem].find((one) => one?.service === service)?.added ??
 		mine.find((one) => one.service === service)?.added;
-	const addressIn = ({ account, address }: Wanted) =>
-		connections.find((one) => one.account === account)?.name || address || "";
+	const addressIn = ({ account, address, over }: Wanted) =>
+		(over ? address : undefined) || connections.find((one) => one.account === account)?.name || address || "";
 	/** Whether Pi has a client a new account can sign in with. */
 	const straight = (service: ServiceId) => (address: string) => {
 		const known = builtIn(service);
@@ -314,9 +339,10 @@ function Pages({
 	const connect = (wanted: Wanted) => {
 		const known = builtIn(wanted.service);
 		const again = connections.find((one) => one.account === wanted.account);
-		const goes = again
-			? again.ownKey === true || (known !== undefined && clients.includes(SERVICES[known].provider))
-			: straight(wanted.service)(wanted.address ?? "");
+		const goes =
+			again && !wanted.over
+				? again.ownKey === true || (known !== undefined && clients.includes(SERVICES[known].provider))
+				: straight(wanted.service)(wanted.address ?? "");
 		if (known && !goes) setSetup(wanted);
 		else connecting.start(wanted);
 	};
@@ -331,6 +357,15 @@ function Pages({
 		if (added?.signIn === "app" && connecting.problem?.why === "wrongApp")
 			return onPage({ kind: "connect", service });
 		connect({ at, service, account });
+	};
+	/** Goes straight to the provider where Pi has a client for everyone; else the person says with which address. */
+	const takeOver = ({ account, added, service }: Connection) => {
+		const known = builtIn(service);
+		onPage({ kind: "service", service });
+		if (added?.signIn === "key") return setKeyFor({ at, service, account, added, over: true });
+		if (added?.signIn === "app" || (known && !clients.includes(SERVICES[known].provider)))
+			return onPage({ kind: "connect", service, over: account });
+		connecting.start({ at, service, account, over: true });
 	};
 	const toService = (service: ServiceId) => {
 		setLanded(undefined);
@@ -392,6 +427,9 @@ function Pages({
 		if (page.kind === "connect" && manage && (builtIn(page.service) || addedOf(page.service))) {
 			const { service } = page;
 			const added = addedOf(service);
+			/** Whoever came to save a file there is asked once for all of it. */
+			const more = page.more ? { more: true } : {};
+			const taken = connections.find(({ account }) => account === page.over);
 			return (
 				<ConnectPage
 					added={added}
@@ -401,8 +439,13 @@ function Pages({
 					onBack={() =>
 						connections.some((one) => one.service === service) ? toService(service) : onPage(OVERVIEW)
 					}
-					onConnect={(wanted) => connect({ ...wanted, service, ...(added ? { added } : {}) })}
-					onSetup={(to, address) => setSetup({ at: to, service, address })}
+					onConnect={(wanted) => {
+						connect({ ...wanted, ...more, service, ...(added ? { added } : {}) });
+						// The account is there already: its row shows how it goes.
+						if (taken) toService(service);
+					}}
+					onSetup={(to, address) => setSetup({ ...more, at: to, service, address })}
+					over={taken && { one: taken, at, place: place?.name ?? "" }}
 					places={places}
 					service={service}
 					start={here?.workspace}
@@ -435,9 +478,14 @@ function Pages({
 								}
 							: undefined
 					}
-					onSetup={({ account }) => setSetup({ at, service, account })}
+					onSetup={({ account }) => {
+						const { address, over } = connecting.now ?? connecting.problem ?? {};
+						const mine = over ? { over, ...(address ? { address } : {}) } : {};
+						setSetup({ at, service, account, ...mine });
+					}}
 					onSending={({ account }) => connect({ at, service, account, sending: true })}
 					onSignIn={signIn}
+					onTakeOver={takeOver}
 					place={place?.name}
 					places={places}
 					service={service}
