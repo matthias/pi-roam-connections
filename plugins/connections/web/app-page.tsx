@@ -109,7 +109,7 @@ export function Opening({ name }: { readonly name: string }) {
 	const { t } = useMessages(messages);
 	return <output className={styles.opening}>{t("pageOpening", name)}</output>;
 }
-const pageKey = (app: string) => `${PAGE_CHANNEL}:page:${app}`;
+const pageKey = (app: string) => `${PAGE_CHANNEL}:has-page:${app}`;
 /** Whether an app had a page when this browser last saw it. Executor takes seconds to say it again. */
 export const hadPage = (app: string): boolean | undefined => {
 	const had = localStorage.getItem(pageKey(app));
@@ -125,12 +125,15 @@ export function AppPage({
 	app,
 	focused = false,
 	manage,
+	sure: there = true,
 }: {
 	readonly account: Connection["account"];
 	readonly app: AppBehind;
 	/** Whether its keys work right away. */
 	readonly focused?: boolean;
 	readonly manage: Manage;
+	/** `false` while nobody knows whether it has a page: that it can't be opened is then no news yet. */
+	readonly sure?: boolean;
 }) {
 	const { t } = useMessages(messages);
 	const opening = useAction(manage);
@@ -265,7 +268,7 @@ export function AppPage({
 	};
 	return (
 		<div className={styles.appPage} ref={box}>
-			{failed ? (
+			{failed && there ? (
 				<>
 					<ErrorLine text={failed} />
 					<div className={styles.actions}>
@@ -292,7 +295,7 @@ export function AppPage({
 					title={app.title}
 				/>
 			) : null}
-			{shown || failed ? null : <Opening name={app.title} />}
+			{shown || (failed && there) ? null : <Opening name={app.title} />}
 			{asking.length > 0 ? (
 				<Notice.Root semantic="information">
 					<Notice.Icon />

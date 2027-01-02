@@ -150,8 +150,8 @@ function Mine({
 					hidden={about}
 					line={[app.title, ...names, whose].join(" · ")}
 				>
-					{seen.page && manage ? (
-						<AppPage account={one.account} app={app} focused={!about} manage={manage} />
+					{manage ? (
+						<AppPage account={one.account} app={app} focused={!about} manage={manage} sure={seen.page === true} />
 					) : (
 						<Opening name={app.title} />
 					)}
