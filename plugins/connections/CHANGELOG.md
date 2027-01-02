@@ -15,9 +15,19 @@
 - An app without a logo shows an icon instead of its first letter.
 - An agent's card with your apps at Executor is a short list: when each app runs and how it went last, with **Open** for one that stands in a project already. For one app alone it shows the page, or its workflows and the last run.
 - Each run of a workflow is one line that says what came of it. Its details open with a click, and a long result stays readable. Times and names stand in plain words.
+- A shared account shows **who signed in** to it. **Take over** in its menu lets somebody else sign in instead, with the same account or another one. Its rules stay as they are.
+- **Needs you** is on top of **Connections** when something waits for you: a sign-in that expired, or a shared account whose person left. The button that helps is beside it. Who can't change a shared account reads whom to ask.
+- **Connections** shows when agents last used an account.
+- Before you sign in, the page says **what agents may do at first**.
+- **Disconnect** on a shared account says what stops, and names the chats that used the account in the last 7 days.
+
+### Changed
+
+- When the person who signed in to a shared account is removed from Pi, their sign-in is deleted and the account **pauses** until somebody takes it over. Until now agents went on with it.
 
 ### Fixed
 
+- No grey box any more behind **Sign in again**.
 - **Put in a project** opens the app where you put it, instead of a page that says "Not available". It offers projects and the whole of Pi, no longer chats.
 
 ## [0.1.9] - 2026-12-31

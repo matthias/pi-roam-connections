@@ -15,6 +15,7 @@ import { type Connection, Mine } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { visible } from "../pack.ts";
 import type { ConnectAnswer, ConnectInput } from "../requests.ts";
+import { going } from "./going.ts";
 import { Tile } from "./parts.tsx";
 import { usePlaces } from "./places.ts";
 import { openMine } from "./settings.tsx";
@@ -67,15 +68,19 @@ function Asking({ answer, decline, failed, input, pending }: Props) {
 		if (there?.status === "connected")
 			return { line: there.name, button: press(t("goOn"), () => void answer({ account: there.account })) };
 		if (there && isSignedOut(there)) {
-			const line = `${there.name || visible(input.service)} · ${t("connectAgainLine")}`;
+			const paused = there.status === "paused";
+			const line = `${there.name || visible(input.service)} · ${t(paused ? "pausedCard" : "connectAgainLine")}`;
 			if (mine) {
 				const { service } = mine;
 				return { line, button: press(t("signInAgain"), () => openMine({ kind: "service", service })) };
 			}
-			if (!place?.thing || !place.mayShare) return { line: t("connectCant") };
+			if (!place?.thing || !place.mayShare) return { line: t(paused ? "pausedCant" : "connectCant") };
 			const { thing, workspace } = place;
-			const open = () => links.open({ kind: "thing", workspace, thing }, { kind: "settings" });
-			return { line, button: press(t("signInAgain"), open) };
+			const open = () => {
+				going.to(thing, there.service);
+				links.open({ kind: "thing", workspace, thing }, { kind: "settings" });
+			};
+			return { line, button: press(t(paused ? "takeOver" : "signInAgain"), open) };
 		}
 		if (!wanted || input.account !== undefined) return { line: t("connectCant") };
 		const { key, name } = wanted;

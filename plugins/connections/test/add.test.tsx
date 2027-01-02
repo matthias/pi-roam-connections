@@ -64,6 +64,7 @@ async function pages(answers: { found?: Found[]; offer?: Offer; services?: PackS
 					mine={[]}
 					onConnect={({ at, client, key }) => void started.push([at.kind, client ?? key])}
 					onSetup={() => {}}
+					over={undefined}
 					places={[]}
 					service={added.service}
 					start={undefined}

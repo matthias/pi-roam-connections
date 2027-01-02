@@ -1,6 +1,6 @@
 // One service: its accounts, what agents may do with each, and what happened last.
 import { Button, Collapsible, CopyButton, IconButton } from "@earendil-works/elanor-react";
-import type { PersonId } from "@earendil-works/pi-roam/v1";
+import type { PersonId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	AddIcon,
 	ChatBubbleIcon,
@@ -17,9 +17,10 @@ import {
 	useHost,
 	useMe,
 	useMessages,
+	useTargetNames,
 } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useRef, useState } from "react";
-import type { AccountId, Line } from "../activity.ts";
+import { type AccountId, dayOf, daysSince, isUse, type Line } from "../activity.ts";
 import type { Connection } from "../contract.ts";
 import { Mine } from "../contract.ts";
 import { messages } from "../messages.ts";
@@ -34,6 +35,7 @@ import { atPlace, type Edit, type Manage, type Place, settled } from "./places.t
 import styles from "./styles.module.css";
 import { AddedRules, BuiltInRules } from "./tool-rules.tsx";
 import type { Connecting } from "./use-connect.ts";
+import { lower, useDayName, useLastUse, useSigner } from "./whose.ts";
 
 const SUMS = { allow: "sumAllow", ask: "sumAsk", never: "sumNever" } as const satisfies Record<Rule, string>;
 const DONE = { read: "sumRead", draft: "sumDraft", write: "sumWrite", send: "sumSend" } as const;
@@ -50,6 +52,7 @@ export function ServicePage({
 	onSending,
 	onSetup,
 	onSignIn,
+	onTakeOver,
 	place,
 	places,
 	service,
@@ -71,6 +74,8 @@ export function ServicePage({
 	/** The same, asking to send as well. */
 	readonly onSending: (one: Connection) => void;
 	readonly onSignIn: (one: Connection) => void;
+	/** Signs in to a shared one in someone else's place. */
+	readonly onTakeOver: (one: Connection) => void;
 	/** The place these are shared with, `undefined` for the person's own. */
 	readonly place: string | undefined;
 	readonly places: readonly Place[] | undefined;
@@ -101,6 +106,7 @@ export function ServicePage({
 				<ul className={styles.box}>
 					{accounts.map((one) => (
 						<AccountRow
+							activity={activity}
 							connecting={connecting}
 							// Opened anew for the one just connected.
 							key={`${one.account} ${one.account === landed}`}
@@ -110,6 +116,7 @@ export function ServicePage({
 							onSending={() => onSending(one)}
 							onSetup={() => onSetup(one)}
 							onSignIn={() => onSignIn(one)}
+							onTakeOver={() => onTakeOver(one)}
 							place={place}
 							places={places}
 							takeBack={takeBack}
@@ -190,6 +197,7 @@ function useSummary() {
 }
 
 function AccountRow({
+	activity,
 	connecting,
 	landed,
 	manage,
@@ -197,11 +205,13 @@ function AccountRow({
 	onSending,
 	onSetup,
 	onSignIn,
+	onTakeOver,
 	place,
 	places,
 	takeBack,
 	title,
 }: {
+	readonly activity: readonly Line[] | undefined;
 	readonly connecting: Connecting;
 	readonly landed: boolean;
 	readonly manage: Manage | undefined;
@@ -209,6 +219,7 @@ function AccountRow({
 	readonly onSending: () => void;
 	readonly onSetup: () => void;
 	readonly onSignIn: () => void;
+	readonly onTakeOver: () => void;
 	readonly place: string | undefined;
 	readonly places: readonly Place[] | undefined;
 	readonly takeBack: Edit["takeBack"] | undefined;
@@ -226,6 +237,11 @@ function AccountRow({
 	const nameless = label.replace(/ \d+$/, "") === title;
 	const trouble = troubleOf(one);
 	const unclaimed = status === "unclaimed";
+	const paused = status === "paused";
+	const signer = useSigner();
+	const lastUse = useLastUse();
+	const away = one.away && place !== undefined ? signer.away(one, place) : undefined;
+	const facts = [place === undefined ? "" : signer.by(one), lower(lastUse(one.used))].filter(Boolean).join(", ");
 	const mine = me?.kind === "person" && me.person === (by as PersonId);
 	const known = builtIn(service);
 	const { by: provider } = words(service, added);
@@ -255,9 +271,18 @@ function AccountRow({
 							{standard ? <span className={styles.tag}>{t("standard")}</span> : null}
 						</span>
 						{trouble ? (
-							<span className={styles.warning}>{t(trouble)}</span>
+							<span className={styles.warning}>{t(paused ? "signerLeft" : trouble)}</span>
+						) : away ? (
+							<span className={styles.warning}>{away}</span>
 						) : (
-							<span className={`${styles.quiet} ${styles.closed}`}>{summary(one)}</span>
+							<>
+								<span className={`${styles.quiet} ${styles.closed}`}>{summary(one)}</span>
+								{facts ? (
+									<span className={`${styles.quiet} ${styles.opened}`}>
+										{facts.slice(0, 1).toUpperCase() + facts.slice(1)}
+									</span>
+								) : null}
+							</>
 						)}
 					</span>
 					<span className={styles.room} data-narrow="" />
@@ -281,7 +306,11 @@ function AccountRow({
 												{t("makeStandard")}
 											</Menu.Item>
 										)}
-										{unclaimed ? null : (
+										{/* Before whoever signed in leaves, someone else can already have it. */}
+										{place !== undefined && !mine && !unclaimed && !paused && added?.signIn !== "none" ? (
+											<Menu.Item onClick={onTakeOver}>{t("takeOver")}</Menu.Item>
+										) : null}
+										{unclaimed || paused ? null : (
 											<Menu.Item
 												onClick={() =>
 													added?.signIn === "none"
@@ -317,10 +346,34 @@ function AccountRow({
 				by={provider}
 				connecting={connecting}
 				is={(wanted) => wanted.account === account}
-				onAgain={trouble ? undefined : connecting.problem?.sending ? onSending : onSignIn}
+				onAgain={
+					trouble || away
+						? undefined
+						: connecting.problem?.over
+							? onTakeOver
+							: connecting.problem?.sending
+								? onSending
+								: onSignIn
+				}
 				onSetup={onSetup}
 			/>
-			{trouble && connecting.now?.account !== account ? (
+			{(paused || away) && !(trouble && !paused) && place !== undefined && connecting.now?.account !== account ? (
+				<div className={styles.progress}>
+					<p className={styles.quiet}>{paused ? t("pausedLine", place) : t("awayLine")}</p>
+					{manage ? (
+						<div className={styles.inline}>
+							<Button disabled={connecting.now !== undefined} hierarchy="secondary" onClick={onTakeOver}>
+								{t("takeOver")}
+							</Button>
+							{paused ? (
+								<Button hierarchy="tertiary" onClick={() => setAsking("off")}>
+									{t(known ? "disconnect" : "remove")}
+								</Button>
+							) : null}
+						</div>
+					) : null}
+				</div>
+			) : trouble && connecting.now?.account !== account ? (
 				<div className={styles.progress}>
 					<p className={styles.quiet}>
 						{unclaimed
@@ -352,12 +405,13 @@ function AccountRow({
 				</div>
 			</Collapsible.Panel>
 			{asking === "off" && manage ? (
-				<ConfirmSheet
-					act={t(known ? "disconnect" : "remove")}
+				<Disconnect
+					known={known !== undefined}
+					label={label}
+					lines={(activity ?? []).filter((line) => line.account === account)}
 					onClose={() => setAsking(undefined)}
 					onConfirm={async (ctx) => void (await manage.disconnect({ account }, ctx))}
-					text={t(known ? "disconnectText" : "removeText", label)}
-					title={t(known ? "disconnectTitle" : "removeTitle", label)}
+					place={place}
 				/>
 			) : null}
 			{asking === "back" && takeBack ? (
@@ -374,6 +428,68 @@ function AccountRow({
 				<Share label={label} onClose={() => setAsking(undefined)} one={one} places={places} />
 			) : null}
 		</Collapsible.Root>
+	);
+}
+
+const MOST_CHATS = 5;
+/** Says before an account goes which chats worked with it, by name where the person can open them. */
+function Disconnect({
+	known,
+	label,
+	lines,
+	onClose,
+	onConfirm,
+	place,
+}: {
+	readonly known: boolean;
+	readonly label: string;
+	/** What happened with the account, the newest first. */
+	readonly lines: readonly Line[];
+	readonly onClose: () => void;
+	readonly onConfirm: Parameters<typeof ConfirmSheet>[0]["onConfirm"];
+	readonly place: string | undefined;
+}) {
+	const { t } = useMessages(messages);
+	const dayName = useDayName();
+	const last = new Map<WorkspaceId, string>();
+	for (const { at, outcome, session } of lines) {
+		const day = dayOf(at);
+		if (!session || !isUse(outcome) || daysSince(day) > 6) continue;
+		if (!last.has(session as WorkspaceId)) last.set(session as WorkspaceId, day);
+	}
+	const names = useTargetNames({ workspaces: [...last.keys()] });
+	const named = [...last].flatMap(([session, day]) => {
+		const name = names.workspaces.get(session)?.name;
+		return name ? [{ session, name, day }] : [];
+	});
+	const more = named.length - MOST_CHATS;
+	const others = last.size - named.length;
+	const gone =
+		place === undefined
+			? t(known ? "disconnectText" : "removeText", label)
+			: t(known ? "disconnectShared" : "removeShared", place);
+	const shown = last.size > 0 && !names.loading;
+	return (
+		<ConfirmSheet
+			act={t(known ? "disconnect" : "remove")}
+			onClose={onClose}
+			onConfirm={onConfirm}
+			text={shown ? `${gone} ${t("usedIn")}` : gone}
+			title={t(known ? "disconnectTitle" : "removeTitle", label)}
+		>
+			{shown ? (
+				<ul className={styles.pairs}>
+					{named.slice(0, MOST_CHATS).map(({ day, name, session }) => (
+						<li key={session}>
+							<span>{name}</span>
+							<span className={styles.quiet}>{dayName(day)}</span>
+						</li>
+					))}
+					{more > 0 ? <li className={styles.quiet}>{t("moreChats", more)}</li> : null}
+					{others > 0 ? <li className={styles.quiet}>{t("otherChats", others)}</li> : null}
+				</ul>
+			) : null}
+		</ConfirmSheet>
 	);
 }
 

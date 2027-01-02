@@ -11,7 +11,14 @@ import {
 	type PersonId,
 	type PiRoamPrincipal,
 } from "@earendil-works/pi-roam/v1";
-import { OneThing, PersonsRemoved, serveRequestTypes, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
+import {
+	OneThing,
+	People,
+	PersonsRemoved,
+	serveRequestTypes,
+	Things,
+	thingServer,
+} from "@earendil-works/pi-roam/v1/server";
 import { CredentialFlows } from "@earendil-works/pi-roam/v1/server/auth";
 import { SessionRemoved } from "@earendil-works/pi-roam/v1/server/sessions";
 import { type AccountId, KEPT_LINES } from "./activity.ts";
@@ -26,6 +33,7 @@ import { decide, offWhenShared } from "./rules.ts";
 import { Accounts, serveAccounts } from "./server/account.ts";
 import { Alone, serveAlone } from "./server/alone.ts";
 import { serveAppThings } from "./server/app-things.ts";
+import { Away, serveAway, withSigner, withUse } from "./server/away.ts";
 import { type AccountRow, Book, PERSONAL, type PlaceId, serveBook } from "./server/book.ts";
 import { EARLIER, serveEarlier } from "./server/earlier.ts";
 import { Granted, serveGranted } from "./server/granted.ts";
@@ -64,6 +72,7 @@ export default defineFacet((host, facet) => {
 	serveWritten(host);
 	serveSecrets(host);
 	serveAlone(host);
+	serveAway(host);
 	serveGranted(host);
 	serveEarlier(host);
 	serveAccounts(host);
@@ -186,7 +195,22 @@ export default defineFacet((host, facet) => {
 			const log = self.get(Log, {});
 			return {
 				...methods,
-				connections: () => accounts.connections,
+				connections: () => {
+					// Agents get nothing of this: they would only see their tools change with it.
+					if (caller.kind !== "person") return accounts.connections;
+					const signers = self.derive([accounts.connections], ([all]) => ({
+						persons: [...new Set(all.flatMap(({ by }) => (by === "" ? [] : [by])))].sort(),
+					}));
+					return self.derive(
+						[
+							accounts.connections,
+							self.get(Away, { thing, workspace }).persons,
+							self.liveQuery(self.get(People, {}).persons.ofIds, signers, { first: 1000 }),
+							self.liveQuery(log.lines.ofThing, { connections: thing }, { first: SHOWN }),
+						],
+						([all, persons, names, { rows }]) => withUse(withSigner(all, persons, names.rows), rows),
+					);
+				},
 				shut: () => self.derive([accounts.connections], () => false),
 				// A person says yes for themselves alone.
 				suggests: () => constant(false),
@@ -296,7 +320,14 @@ export default defineFacet((host, facet) => {
 				...methods,
 				suggesting: self.derive([switches], ([{ rows }]) => rows.some(({ on }) => on)),
 				thing: self.derive([self.get(OneThing, { kind: PersonalKind.name }).thing], ([thing]) => thing as never),
-				connections: self.derive([accounts.connections], ([all]) => all.filter(({ owner }) => owner === person)),
+				connections: self.derive(
+					[accounts.connections, self.liveQuery(log.lines.ofOwner, { owner: person }, { first: SHOWN })],
+					([all, { rows }]) =>
+						withUse(
+							all.filter(({ owner }) => owner === person),
+							rows,
+						),
+				),
 				clients: clients(person),
 				keys: keys(person),
 				activity: self.derive(

@@ -97,10 +97,14 @@ it("shows a person's own accounts and the place's on one page, whichever entry o
 		header: BEARER,
 	});
 	await page.host.root(async (ctx) => (await ctx.get(Mine, {})).add(added("Diary"), ctx), BACKGROUND_CONTEXT);
-	const row = (name: string) => first.findByRole("button", { name: new RegExp(`^${name}`) });
+	const row = (name: string) => first.findByRole("button", { name: new RegExp(`^${name}(?!:)`) });
+	// Nobody answers at their addresses, so both wait for the person, each with a button of its own beside the row.
+	const waits = async (name: string) =>
+		within(await first.findByRole("region", { name: "Needs you" })).findByRole("button", {
+			name: `${name}: Try again`,
+		});
 	await row("Diary");
-	const only = first.getByRole("region", { name: "Only for you" });
-	within(only).getByRole("button", { name: /^Diary/ });
+	await waits("Diary");
 	assert.equal(first.queryByRole("region", { name: "Shared with the team" }), null);
 	const place = { workspace: page.team, thing: page.thing };
 	await page.host.root(async (ctx) => {
@@ -109,18 +113,18 @@ it("shows a person's own accounts and the place's on one page, whichever entry o
 	}, BACKGROUND_CONTEXT);
 	await row("Wiki");
 	await first.findByText("Wiki is connected.");
-	within(first.getByRole("region", { name: "Shared with the team" })).getByRole("button", { name: /^Wiki/ });
+	await waits("Wiki");
 	first.getByRole("button", { name: "Connect Gmail" });
 
 	page.render(
 		<PersonalSettings {...({ workspace: page.team } as unknown as Parameters<typeof PersonalSettings>[0])} />,
 	);
 	const { screen, user } = page;
-	await screen.findByRole("button", { name: /^Diary/ });
-	await user.click(await screen.findByRole("button", { name: /^Wiki/ }));
+	await screen.findByRole("button", { name: /^Diary(?!:)/ });
+	await user.click(await screen.findByRole("button", { name: /^Wiki(?!:)/ }));
 	await screen.findByRole("region", { name: "Shared accounts" });
 	await user.click(screen.getByRole("button", { name: "Back" }));
-	await user.click(await screen.findByRole("button", { name: /^Diary/ }));
+	await user.click(await screen.findByRole("button", { name: /^Diary(?!:)/ }));
 	await screen.findByRole("region", { name: "Your accounts" });
 });
 

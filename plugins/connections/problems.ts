@@ -16,6 +16,7 @@ export const SIGN_IN_PROBLEMS = [
 	"badAddress",
 	"notAKey",
 	"otherAccount",
+	"connectedHere",
 	"noAddress",
 	"noEdit",
 	"alreadyThere",

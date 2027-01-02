@@ -6,12 +6,14 @@ import { type Added, type AppHelp, hostOf, type KeyHelp, type SignUpHelp, server
 import { LOCALHOST_ADDRESS, RETURN_ADDRESS, sameGoogle } from "../client.ts";
 import type { Connection } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { builtIn, SERVICES, type ServiceId } from "../services.ts";
+import { START_RULES } from "../rules.ts";
+import { type BuiltInId, builtIn, kindsOf, SERVICES, type ServiceId } from "../services.ts";
 import { useWords } from "./drawn.tsx";
 import { Back, Progress, Tile, useServiceWords } from "./parts.tsx";
 import { PlaceChoice } from "./place-choice.tsx";
 import { type At, atPlace, MINE, type Place } from "./places.ts";
 import styles from "./styles.module.css";
+import { DOES } from "./tool-rules.tsx";
 import type { Connecting, Wanted } from "./use-connect.ts";
 
 const ANOTHER = "another";
@@ -41,6 +43,7 @@ export function ConnectPage({
 	onBack,
 	onConnect,
 	onSetup,
+	over,
 	places,
 	service,
 	start,
@@ -55,10 +58,14 @@ export function ConnectPage({
 	readonly mine: readonly Connection[];
 	readonly onBack: () => void;
 	/** In the press itself: the service's page opens with it. */
-	readonly onConnect: (wanted: Pick<Wanted, "at" | "account" | "address" | "another" | "client" | "key">) => void;
+	readonly onConnect: (
+		wanted: Pick<Wanted, "at" | "account" | "address" | "another" | "client" | "key" | "over">,
+	) => void;
 	readonly onSetup: (at: At, address: string) => void;
 	/** Whether a new account at this address goes straight to the sign-in, without a client first. */
 	readonly straight: (address: string) => boolean;
+	/** The shared account the person takes over: where it belongs stays as it is. */
+	readonly over: { readonly one: Connection; readonly at: At; readonly place: string } | undefined;
 	readonly places: readonly Place[] | undefined;
 	readonly service: ServiceId;
 	/** The place whose settings this is in: the first one offered. */
@@ -90,7 +97,7 @@ export function ConnectPage({
 	const signIn = added?.signIn ?? "oauth";
 	/** A built-in service says whose account it is. For any other only the person knows whether it is there already. */
 	const there =
-		added && signIn !== "none"
+		added && signIn !== "none" && !over
 			? (shared ? (place?.connections ?? []) : mine).filter((one) => one.service === service)
 			: [];
 	const [picked, setPicked] = useState<string | undefined>(another ? ANOTHER : undefined);
@@ -104,11 +111,12 @@ export function ConnectPage({
 	const help = about?.app;
 	/** One an agent wrote is for this person alone at first: an Admin shares the account later. */
 	const written = about?.written === true;
-	const at = !shared || written ? MINE : place ? atPlace(place, t("sharedName")) : undefined;
+	const at = over ? over.at : !shared || written ? MINE : place ? atPlace(place, t("sharedName")) : undefined;
 	const id = app.id.trim();
 	const secret = app.secret.trim();
 	/** An account that is there has its app already. */
-	const appGiven = id !== "" ? help?.secret !== "needed" || secret !== "" : renewed !== undefined && secret === "";
+	const kept = renewed !== undefined && renewed.status !== "paused";
+	const appGiven = id !== "" ? help?.secret !== "needed" || secret !== "" : kept && secret === "";
 	const own = builtIn(service);
 	const provider = own && SERVICES[own].provider;
 	const builtInOne = own !== undefined;
@@ -123,7 +131,13 @@ export function ConnectPage({
 		onConnect({
 			at,
 			...(builtInOne ? { address: address.trim() } : {}),
-			...(renewed ? { account: renewed.account } : there.length > 0 ? { another: true } : {}),
+			...(over
+				? { account: over.one.account, over: true }
+				: renewed
+					? { account: renewed.account, ...(kept ? {} : { over: true }) }
+					: there.length > 0
+						? { another: true }
+						: {}),
 			...(signIn === "key" ? { key } : {}),
 			...(signIn === "app" && id !== "" ? { client: JSON.stringify({ id, secret }) } : {}),
 		});
@@ -142,12 +156,13 @@ export function ConnectPage({
 			/>
 			<div className={styles.center}>
 				<Tile large name={title} service={service} url={added?.url} />
-				<strong>{t("connectTitle", title)}</strong>
+				<strong>{over ? t("takeOverTitle", over.one.name || title) : t("connectTitle", title)}</strong>
 				<span className={styles.quiet}>
 					{signIn === "oauth" || signIn === "app"
 						? t("connectLine", by)
 						: t(signIn === "key" ? "connectKeyLine" : "connectOpenLine", title)}
 				</span>
+				{over ? <span className={styles.quiet}>{t("takeOverLine", over.place)}</span> : null}
 			</div>
 			{added ? <Facts added={added} by={written ? "" : about?.pack} written={written} /> : null}
 			{about?.signUp && there.length === 0 ? <SignUp help={about.signUp} title={title} /> : null}
@@ -190,7 +205,8 @@ export function ConnectPage({
 				</label>
 			) : null}
 			{written ? <p className={styles.quiet}>{t("onlyMeWritten")}</p> : null}
-			<section className={styles.section} hidden={written}>
+			{over ? null : <AtFirst service={own} shared={shared && !written} />}
+			<section className={styles.section} hidden={written || over !== undefined}>
 				<h4 id={heading}>{t("whoMayUse")}</h4>
 				<Radio.Group
 					aria-labelledby={heading}
@@ -250,15 +266,7 @@ export function ConnectPage({
 				</div>
 			) : null}
 			{signIn === "app" ? (
-				<AppFields
-					app={app}
-					busy={busy}
-					help={help}
-					kept={renewed !== undefined}
-					onApp={setApp}
-					onEnter={connect}
-					title={title}
-				/>
+				<AppFields app={app} busy={busy} help={help} kept={kept} onApp={setApp} onEnter={connect} title={title} />
 			) : null}
 			{added ? <p className={styles.quiet}>{t("trustLine")}</p> : null}
 			<Progress
@@ -284,6 +292,47 @@ export function ConnectPage({
 				</div>
 			)}
 		</div>
+	);
+}
+
+const FIRST = { allow: "firstAllow", ask: "firstAsk", never: "firstOff" } as const;
+/** What the rules of a new account allow: the same that stand on its page afterwards. `service`: none for an added one. */
+function AtFirst({ service, shared }: { readonly service: BuiltInId | undefined; readonly shared: boolean }) {
+	const { t } = useMessages(messages);
+	const heading = useId();
+	const rows = () => {
+		if (!service) return <p className={styles.quiet}>{t(shared ? "firstEachShared" : "firstEach")}</p>;
+		const kinds = kindsOf(service);
+		const { cant, read, write } = DOES[service];
+		const names = { read, write, draft: "doDraft", send: "doSend" } as const;
+		return (
+			<>
+				<ul className={styles.pairs}>
+					{kinds.map((kind) => {
+						const rule = START_RULES[service]?.[kind] ?? "never";
+						return (
+							<li key={kind}>
+								<span>{t(names[kind])}</span>
+								<span className={styles.quiet}>
+									{t(rule === "ask" && shared ? "firstAskShared" : FIRST[rule])}
+								</span>
+							</li>
+						);
+					})}
+					<li>
+						<span>{t(cant)}</span>
+						<span className={styles.quiet}>{t("never")}</span>
+					</li>
+				</ul>
+				<p className={styles.quiet}>{t("firstChange", kinds.length)}</p>
+			</>
+		);
+	};
+	return (
+		<section aria-labelledby={heading} className={styles.section}>
+			<h4 id={heading}>{t("atFirst")}</h4>
+			{rows()}
+		</section>
 	);
 }
 

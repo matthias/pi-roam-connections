@@ -51,6 +51,7 @@ async function shown(accounts: readonly Connection[], more: Partial<Parameters<t
 			onSending={() => {}}
 			onSetup={() => {}}
 			onSignIn={(one) => void done.push(["signIn", one.name])}
+			onTakeOver={(one) => void done.push(["takeOver", one.name])}
 			place={undefined}
 			places={[]}
 			service={accounts[0]!.service}

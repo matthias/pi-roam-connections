@@ -12,7 +12,7 @@ import type { Manage } from "./places.ts";
 import styles from "./styles.module.css";
 
 /** What reading and changing means in each service, and what agents can never do there. */
-const DOES = {
+export const DOES = {
 	gmail: { read: "doRead", write: "doDraft", cant: "gmailCant" },
 	calendar: { read: "doReadEvents", write: "doChangeEvents", cant: "calendarCant" },
 	drive: { read: "doReadFiles", write: "doCreateFiles", cant: "driveCant" },

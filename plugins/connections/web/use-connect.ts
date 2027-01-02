@@ -37,6 +37,8 @@ export interface Wanted {
 	readonly sending?: boolean;
 	/** Asks for the same on the way, and does without it where the person leaves it out: to save files there. */
 	readonly more?: boolean;
+	/** The person takes a shared account over, with its own address or another one. */
+	readonly over?: boolean;
 }
 export interface Connecting {
 	/** What is being connected here, with the provider's page once there is one. */
@@ -79,13 +81,14 @@ const started = {
 	},
 };
 
-const wantedOf = ({ account, added, address, again, sending, service, thing, workspace }: SignInNow): Wanted => ({
+const wantedOf = ({ account, added, address, again, over, sending, service, thing, workspace }: SignInNow): Wanted => ({
 	at: thing && workspace ? { kind: "shared", workspace, thing } : MINE,
 	service,
 	again,
 	...(account ? { account } : {}),
 	...(added ? { added } : {}),
 	...(address ? { address } : {}),
+	...(over ? { over } : {}),
 	...(sending ? { sending } : {}),
 });
 
@@ -192,7 +195,7 @@ export function useConnect({
 
 	const start = (wanted: Wanted) => {
 		if (!sign) return;
-		const { account, added, address, another, at, client, everyone, key, more, sending, service } = wanted;
+		const { account, added, address, another, at, client, everyone, key, more, over, sending, service } = wanted;
 		const mine = ++turn.current;
 		const open = added?.signIn === "none" && account === undefined;
 		const method: SignInMethod =
@@ -211,6 +214,7 @@ export function useConnect({
 			...(account ? { account } : {}),
 			...(added ? { added } : {}),
 			...(address ? { address } : {}),
+			...(over ? { over } : {}),
 			...(sending ? { sending } : {}),
 		};
 		setStarting(shown);
@@ -224,7 +228,8 @@ export function useConnect({
 			};
 			const asksMore = more || (sending && method === "client");
 			const how = { service, method, ...(everyone ? { everyone } : {}), ...(asksMore ? { more: true } : {}) };
-			return manage.startSignIn({ ...how, ...(account ? { account } : fresh) }, ctx);
+			const there = { account, ...(over ? { over, ...(address ? { address } : {}) } : {}) };
+			return manage.startSignIn({ ...how, ...(account ? { ...there, account } : fresh) }, ctx);
 		}).then((result) => {
 			if (turn.current !== mine) {
 				if (result.kind === "done" && !open) stop(result.value as AttemptId);

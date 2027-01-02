@@ -35,4 +35,4 @@ export const isOf = ({ pack, service, url }: Connectable, one: Pick<Connection, 
 
 /** Whether only a new sign-in brings the account back. */
 export const isSignedOut = ({ added, status }: Pick<Connection, "added" | "status">): boolean =>
-	status === "again" || (status === "off" && added?.signIn !== "none");
+	status === "again" || status === "paused" || (status === "off" && added?.signIn !== "none");

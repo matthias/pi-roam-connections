@@ -162,6 +162,17 @@ img[data-logo] {
 	flex: none;
 	inline-size: 132px;
 }
+/* As wide as the button with these words. */
+.room[data-act] {
+	overflow: hidden;
+	inline-size: auto;
+	block-size: 0;
+	padding-inline: 8px;
+	visibility: hidden;
+}
+.room[data-act]::before {
+	content: attr(data-act);
+}
 .room[data-narrow] {
 	inline-size: 36px;
 }
@@ -183,8 +194,9 @@ img[data-logo] {
 	color: var(--semantic-color-text-on-secondary-fill);
 	font: var(--semantic-typography-ui-secondary);
 }
-/* Open, the rules themselves say it. */
-.row[aria-expanded="true"] .closed {
+/* Open, the rules themselves say it, and there is room for who signed in. */
+.row[aria-expanded="true"] .closed,
+.row:not([aria-expanded="true"]) .opened {
 	display: none;
 }
 .row[aria-expanded="true"] > svg {
@@ -240,6 +252,30 @@ img[data-logo] {
 	display: grid;
 	justify-items: start;
 	gap: 10px;
+}
+/* A name and a word about it at the end of the line. */
+.pairs {
+	display: grid;
+	gap: 8px;
+	font: var(--semantic-typography-ui-primary);
+}
+.pairs > li {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+}
+.pairs > li > :first-child {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+.pairs > li > :last-child:not(:first-child) {
+	flex: none;
+}
+ul.pairs {
+	margin: 0;
+	padding: 0;
+	list-style: none;
 }
 .item .progress {
 	padding: 0 16px 14px 64px;
@@ -440,7 +476,17 @@ img[data-logo] {
 	font: var(--semantic-typography-ui-primary);
 	cursor: pointer;
 }
+/* What a row says in a narrow panel only, and what it leaves out there. */
+.narrow {
+	display: none;
+}
 @container (max-width: 520px) {
+	.wide {
+		display: none;
+	}
+	.narrow {
+		display: inline;
+	}
 	.arrow {
 		display: none;
 	}
@@ -724,7 +770,7 @@ img[data-logo] {
 	border: 1px dashed var(--semantic-color-border-secondary);
 	border-radius: 12px;
 }
-.over {
+.dropping {
 	border-color: var(--semantic-color-focus-halo);
 	background: var(--semantic-color-background-fill-secondary);
 }

@@ -17,6 +17,7 @@ import {
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
+import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
 import {
 	owner as machineOwner,
 	type PagePerson,
@@ -26,8 +27,8 @@ import {
 	testServer,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
-import type { AccountId, Line } from "../plugins/connections/activity.ts";
-import { type ConnectionsId, ConnectionsKind, Mine } from "../plugins/connections/contract.ts";
+import { type AccountId, dayOf, type Line } from "../plugins/connections/activity.ts";
+import { type Connection, type ConnectionsId, ConnectionsKind, Mine } from "../plugins/connections/contract.ts";
 import type { Rule, WorkingKind } from "../plugins/connections/rules.ts";
 import { Accounts } from "../plugins/connections/server/account.ts";
 import { Book, PERSONAL } from "../plugins/connections/server/book.ts";
@@ -532,5 +533,100 @@ describe("shared with a place", () => {
 		assert.doesNotMatch(await told(session, kim, 2), /the mail/);
 		assert.equal(google.calls.length, 1);
 		await own(ada, "ada@example.com");
+	});
+});
+
+describe("when whoever signed in to a shared account goes", () => {
+	const shared = (who: PagePerson, enough: (now: readonly Connection[]) => boolean) =>
+		as(who, async (ctx) => {
+			const held = await ctx.get(ConnectionsKind.contract, { workspace: place, thing });
+			return [...(await until(held.connections!, enough, within("the shared accounts", ctx)))];
+		});
+	const paused = (all: readonly Connection[]) =>
+		all.some(({ status }) => status === "paused") && all.every(({ status }) => status !== "connecting");
+	const book = (account: AccountId) =>
+		t.host.root(async (ctx) => (await (await ctx.get(Book, {})).read({ account }, ctx))!, context);
+	const kept = (token: string) =>
+		t.host.root(
+			async (ctx) => withSecret(await ctx.get(Secrets, {}), { thing, token }, (bytes) => bytes.length, ctx),
+			context,
+		);
+	const remove = (who: PagePerson) =>
+		as(owner, async (ctx) => (await ctx.get(AllPeople, {})).removePerson({ person: who.person }, ctx));
+	const take = (address: string, account: AccountId, over = true) => {
+		google.address = address;
+		return connect("gmail", CLIENT.secret, undefined, "page", { who: ada, account, over });
+	};
+
+	it("pauses without its sign-in, and goes on with the same rules once someone takes it over", async () => {
+		const office = await has(kim, "office@example.com", false);
+		const other = await has(ada, "ada@example.com", false);
+		await as(kim, async (ctx) => (await edit(ctx)).setRule({ account: office, kind: "read", rule: "ask" }, ctx));
+		const { token } = await book(office);
+		assert.ok((await kept(token)) > 0);
+
+		await remove(kim);
+		const [one, two] = await shared(ada, paused);
+		assert.deepEqual([one!.account, one!.status, one!.by, one!.signer], [office, "paused", "", undefined]);
+		assert.deepEqual([two!.account, two!.status], [other, "connected"], "the others go on");
+		await assert.rejects(kept(token), "the sign-in itself is gone");
+		google.answers = [text("the mail")];
+		const session = await chat(ada, true, FROM("office@example.com"));
+		await says(ada, session);
+		assert.doesNotMatch(await told(session, ada), /the mail/);
+		assert.equal(google.calls.length, 0);
+
+		assert.equal((await take("ada@example.com", office)).failure, "connectedHere");
+		assert.equal((await take("new@example.com", office, false)).failure, "otherAccount");
+		await shared(ada, paused);
+		assert.equal((await take("new@example.com", office)).failure, undefined);
+		const [now] = await shared(ada, (all) => all.every(({ status }) => status === "connected"));
+		assert.deepEqual(
+			[now!.account, now!.name, now!.by, now!.standard, now!.rules.read],
+			[office, "new@example.com", ada.person, true, "ask"],
+		);
+	});
+
+	it("can be taken over before, and then doesn't notice", async () => {
+		const office = await has(kim, "office@example.com", false);
+		const { token } = await book(office);
+		assert.equal((await take("office@example.com", office)).failure, undefined);
+		await assert.rejects(kept(token), "the sign-in before is gone");
+		await remove(kim);
+		const session = await chat(ada, true, READ);
+		google.answers = [text("the mail")];
+		await says(ada, session);
+		assert.match(await told(session, ada), /the mail/);
+		assert.equal((await shared(ada, () => true))[0]!.status, "connected");
+	});
+
+	it("goes on while they are only without access to the place, and says who it was", async () => {
+		await has(kim, "office@example.com", false);
+		const [before] = await shared(ada, ([one]) => one?.signer !== undefined);
+		assert.deepEqual([before!.signer, before!.away], ["Kim", undefined]);
+		const role = (to: "none" | "admin") =>
+			as(owner, async (ctx) =>
+				(await ctx.get(Workspace, { workspace: place })).setRole!(
+					{ party: { kind: "person", person: kim.person }, role: to },
+					ctx,
+				),
+			);
+		await role("none");
+		const [away] = await shared(ada, ([one]) => one?.away === true && one.status === "connected");
+		assert.deepEqual([away!.signer, away!.status], ["Kim", "connected"]);
+		await role("admin");
+		await shared(ada, ([one]) => one?.away === undefined);
+	});
+
+	it("says on which day it was last used, to viewers too, and no more than that", async () => {
+		const viv = await person(t, { name: "Viv", in: [place], role: "viewer" }, context);
+		await has(kim, "office@example.com", false);
+		assert.equal((await shared(viv, ([one]) => one !== undefined))[0]!.used, undefined);
+		const session = await chat(ada, true, READ);
+		google.answers = [text("the mail")];
+		await says(ada, session);
+		await told(session, ada);
+		const [one] = await shared(viv, ([now]) => now?.used !== undefined);
+		assert.equal(one!.used, dayOf(Date.now()));
 	});
 });

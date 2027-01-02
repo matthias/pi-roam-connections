@@ -84,6 +84,8 @@ export type On = {
 	readonly own?: Own;
 	/** Asks for saving or sending on the way. */
 	readonly more?: boolean;
+	/** Takes the account over from whoever signed in. */
+	readonly over?: boolean;
 };
 /** With a key of the account's own: whose it is to be, and the client's file the person has at hand. */
 export type Own = { readonly address?: string; readonly file: string };
@@ -123,7 +125,7 @@ export function connecting(now: () => Setup) {
 		secret = CLIENT.secret,
 		state?: string,
 		method: SignInMethod = "page",
-		{ account, mine, more, own, who = now().owner }: On = {},
+		{ account, mine, more, over, own, who = now().owner }: On = {},
 	) {
 		// A Pi started for the first time makes its vault a moment later.
 		await now().t.host.root(async (ctx) => {
@@ -140,6 +142,7 @@ export function connecting(now: () => Setup) {
 					method,
 					...(account ? { account } : {}),
 					...(more ? { more } : {}),
+					...(over ? { over } : {}),
 					...(own?.address ? { address: own.address } : {}),
 					...(own ? {} : { everyone: true }),
 				},

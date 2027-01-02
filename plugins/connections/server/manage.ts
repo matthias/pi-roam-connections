@@ -336,6 +336,7 @@ export function managing(
 				everyone,
 				method,
 				more,
+				over,
 				service,
 			}: {
 				service: ServiceId;
@@ -346,13 +347,16 @@ export function managing(
 				everyone?: boolean;
 				method: SignInMethod;
 				more?: boolean;
+				over?: boolean;
 			},
 			ctx: Context,
 		) => {
 			const at = { place, workspace, owner, method, ...(everyone ? { everyone } : {}), ...(more ? { more } : {}) };
 			if (account !== undefined) {
 				if ((await active(account, ctx)).service !== service) throw invalid("args", "connections: no such account");
-				return (await signIns(ctx)).start({ ...at, service, account }, ctx);
+				// A person's own account has nobody to take it over from.
+				const taking = over && owner === "" ? { over, ...(address ? { address } : {}) } : {};
+				return (await signIns(ctx)).start({ ...at, service, account, ...taking }, ctx);
 			}
 			if (builtIn(service))
 				return (await signIns(ctx)).start({ ...at, service, ...(address ? { address } : {}) }, ctx);

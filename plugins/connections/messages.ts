@@ -695,6 +695,52 @@ export const messages = connectionsPlugin.messages({
 		didntConnect: (name: string) => `${name} isn't connected.`,
 		otherAccount: "That was another account. Sign in with the same one, or connect it as another account.",
 		noAddress: "The service didn't say which account this is. Try again.",
+
+		needsYou: "Needs you",
+		takeOver: "Take over",
+		paused: "Paused",
+		pausedLeft: "Paused, signed in by someone who left",
+		pausedShort: "Paused",
+		signerLeft: "Paused: signed in by someone who left this Pi",
+		pausedLine: (place: string) =>
+			`Agents in ${place} can't use this account until someone signs in again. Take it over with the same account or one of your own. The rules below stay as they are.`,
+		pausedCard: "Paused: whoever signed in has left this Pi. The rules stay as they are.",
+		pausedCant: "Paused: whoever signed in has left this Pi. An Editor of the place has to take it over.",
+		awayLeft: "Signed in by someone who left this Pi",
+		awayFrom: (name: string, place: string) => `Signed in by ${name}, who no longer has access to ${place}`,
+		awayShort: "Signed in by someone who left",
+		awayLine:
+			"Agents go on with that sign-in. Take it over with the same account or one of your own. The rules below stay as they are.",
+		takeOverTitle: (name: string) => `Take over ${name}`,
+		takeOverLine: (place: string) =>
+			`Agents in ${place} then work with the account you sign in with, under the same rules.`,
+		connectedHere: "This account is connected here already. Sign in with another one.",
+		askEditor: "Ask an Editor",
+		troubleAt: (where: string, what: string) => `${where}: ${what.charAt(0).toLowerCase()}${what.slice(1)}`,
+		atPlace: (place: string) => `In ${place}`,
+		signedInBy: (name: string) => `signed in by ${name}`,
+		signedInByYou: "signed in by you",
+		usedToday: "Used today",
+		usedYesterday: "Used yesterday",
+		usedOn: (day: string) => `Used on ${day}`,
+		unusedFor: (weeks: number) => (weeks === 1 ? "Not used for a week" : `Not used for ${weeks} weeks`),
+		today: "Today",
+		yesterday: "Yesterday",
+		disconnectShared: (place: string) => `Agents in ${place} can't use it any more until someone connects it again.`,
+		removeShared: (place: string) =>
+			`Agents in ${place} can't use it any more. Pi forgets the sign-in and the rules.`,
+		usedIn: "In the last 7 days it was used in:",
+		moreChats: (count: number) => (count === 1 ? "1 more chat" : `${count} more chats`),
+		otherChats: (count: number) => (count === 1 ? "1 chat you can't open" : `${count} chats you can't open`),
+		atFirst: "What agents may do at first",
+		firstAllow: "Allowed",
+		firstAsk: "Asks you first",
+		firstAskShared: "Asks first",
+		firstOff: "Off at first",
+		firstEach: "Agents ask you before each call.",
+		firstEachShared: "Agents ask before each call.",
+		firstChange: (count: number) =>
+			`You can change the first ${["", "one", "two", "three"][count] ?? count} after connecting.`,
 	},
 	de: {
 		kindTitle: "Verbindungen",
@@ -1404,5 +1450,59 @@ export const messages = connectionsPlugin.messages({
 		didntConnect: (name: string) => `${name} ist nicht verbunden.`,
 		otherAccount: "Das war ein anderes Konto. Melde dich mit demselben an oder verbinde es als weiteres Konto.",
 		noAddress: "Der Dienst sagt nicht, welches Konto das ist. Versuch es nochmal.",
+
+		needsYou: "Braucht dich",
+		takeOver: "Übernehmen",
+		paused: "Pausiert",
+		pausedLeft: "Pausiert, angemeldet von jemandem, der nicht mehr da ist",
+		pausedShort: "Pausiert",
+		signerLeft: "Pausiert: angemeldet von jemandem, der dieses Pi verlassen hat",
+		pausedLine: (place: string) =>
+			`Agenten in ${place} können dieses Konto erst wieder nutzen, wenn sich jemand neu anmeldet. Übernimm es mit demselben Konto oder mit einem eigenen. Die Regeln unten bleiben, wie sie sind.`,
+		pausedCard: "Pausiert: Wer sich angemeldet hat, hat dieses Pi verlassen. Die Regeln bleiben, wie sie sind.",
+		pausedCant:
+			"Pausiert: Wer sich angemeldet hat, hat dieses Pi verlassen. Jemand mit Bearbeitungsrecht für den Ort muss es übernehmen.",
+		awayLeft: "Angemeldet von jemandem, der dieses Pi verlassen hat",
+		awayFrom: (name: string, place: string) => `Angemeldet von ${name}, jetzt ohne Zugriff auf ${place}`,
+		awayShort: "Angemeldet von jemandem, der nicht mehr da ist",
+		awayLine:
+			"Agenten arbeiten mit dieser Anmeldung weiter. Übernimm das Konto mit derselben Adresse oder mit einem eigenen. Die Regeln unten bleiben, wie sie sind.",
+		takeOverTitle: (name: string) => `${name} übernehmen`,
+		takeOverLine: (place: string) =>
+			`Agenten in ${place} arbeiten dann mit dem Konto, mit dem du dich anmeldest, nach denselben Regeln.`,
+		connectedHere: "Dieses Konto ist hier schon verbunden. Melde dich mit einem anderen an.",
+		askEditor: "Frag jemanden mit Bearbeitungsrecht",
+		troubleAt: (where: string, what: string) =>
+			// A noun keeps its capital.
+			`${where}: ${what.startsWith("Anmeldung") ? what : `${what.charAt(0).toLowerCase()}${what.slice(1)}`}`,
+		atPlace: (place: string) => `In ${place}`,
+		signedInBy: (name: string) => `angemeldet von ${name}`,
+		signedInByYou: "angemeldet von dir",
+		usedToday: "Heute genutzt",
+		usedYesterday: "Gestern genutzt",
+		usedOn: (day: string) => `Am ${day} genutzt`,
+		unusedFor: (weeks: number) =>
+			weeks === 1 ? "Seit einer Woche nicht genutzt" : `Seit ${weeks} Wochen nicht genutzt`,
+		today: "Heute",
+		yesterday: "Gestern",
+		disconnectShared: (place: string) =>
+			`Agenten in ${place} können es erst wieder nutzen, wenn es jemand neu verbindet.`,
+		removeShared: (place: string) =>
+			`Agenten in ${place} können es nicht mehr nutzen. Pi vergisst die Anmeldung und die Regeln.`,
+		usedIn: "In den letzten 7 Tagen genutzt in:",
+		moreChats: (count: number) => (count === 1 ? "1 weiterer Chat" : `${count} weitere Chats`),
+		otherChats: (count: number) =>
+			count === 1 ? "1 Chat, den du nicht öffnen kannst" : `${count} Chats, die du nicht öffnen kannst`,
+		atFirst: "Was Agenten anfangs dürfen",
+		firstAllow: "Erlaubt",
+		firstAsk: "Fragt dich vorher",
+		firstAskShared: "Fragt vorher",
+		firstOff: "Anfangs aus",
+		firstEach: "Agenten fragen dich vor jedem Aufruf.",
+		firstEachShared: "Agenten fragen vor jedem Aufruf.",
+		firstChange: (count: number) =>
+			count === 1
+				? "Das Erste kannst du nach dem Verbinden ändern."
+				: `Die ersten ${["", "", "zwei", "drei"][count] ?? count} kannst du nach dem Verbinden ändern.`,
 	},
 });

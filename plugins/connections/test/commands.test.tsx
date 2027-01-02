@@ -59,7 +59,8 @@ it("finds what is connected by name: the person's own and a place's, each with w
 	const wiki = await (await menu("wiki")).findByRole("option", { name: /^Wiki/ });
 	assert.match(wiki.textContent ?? "", /in Team/);
 	await page.user.click(wiki);
-	await page.screen.findByRole("region", { name: "Shared with the team" });
+	// Nobody answers at its address.
+	within(await page.screen.findByRole("region", { name: "Needs you" })).getByText("Wiki");
 	assert.ok(location.pathname.includes(thing));
 });
 

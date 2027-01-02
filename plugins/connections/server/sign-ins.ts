@@ -34,6 +34,7 @@ import { type ConnectInput, ConnectRequest } from "../requests.ts";
 import { builtIn, type ProviderId, SERVICES, ServiceId } from "../services.ts";
 import { decode } from "./account.ts";
 import { Book, PERSONAL, PlaceId, secretThing } from "./book.ts";
+import { Granted } from "./granted.ts";
 import { Log } from "./log.ts";
 import { packFor } from "./packs.ts";
 import { isFresh, PROVIDERS } from "./providers.ts";
@@ -53,6 +54,7 @@ const Start = obj({
 	address: opt(str()),
 	everyone: opt(bool()),
 	more: opt(bool()),
+	over: opt(bool()),
 	method: SignInMethod,
 });
 
@@ -175,17 +177,19 @@ async function keep(
 		ctx,
 	);
 	const { address, client, ownKey, wanted } = metadata;
-	const { account, added, service } = wanted;
+	const { account, added, over, service } = wanted;
 	let kept: Awaited<ReturnType<typeof book.signedIn>>;
 	try {
 		if (wanted.person !== person) throw invalid("args", "connections: no such sign-in");
-		const at = { place, owner, by: person, service, address, token, ownKey };
+		const at = { place, owner, by: person, service, address, token, ownKey, ...(over ? { over } : {}) };
 		kept = await book.signedIn({ ...at, ...(account ? { account } : added ? { added } : {}) }, ctx);
 	} catch (error) {
 		await dropSecrets([{ place, token }], ctx);
 		throw error;
 	}
 	await dropSecrets(kept.loose, ctx);
+	// What was allowed in a chat was allowed for the account as it was.
+	if (over) await (await ctx.get(Granted, {})).forgetAccount({ account: kept.account }, ctx);
 	const known = builtIn(service);
 	if (known && client) await keepClient(SERVICES[known].provider, client, person, ctx);
 	await claim(kept.account, service, address, ctx);
@@ -281,7 +285,7 @@ export function serveSignIns(host: FacetHost<PiRoamPrincipal>): void {
 			return {
 				now: self.derive([now], ([one]) => one),
 				start: async (
-					{ account, added, address, everyone, method, more, owner, place, service, workspace },
+					{ account, added, address, everyone, method, more, over, owner, place, service, workspace },
 					ctx,
 				) => {
 					const wanted: Wanted = {
@@ -294,6 +298,7 @@ export function serveSignIns(host: FacetHost<PiRoamPrincipal>): void {
 						...(address ? { address } : {}),
 						...(everyone ? { everyone } : {}),
 						...(more ? { more } : {}),
+						...(over ? { over } : {}),
 					};
 					const shown = added ?? (await addedOf(account, ctx));
 					const id = await (await ctx.get(CredentialSignIns, { person })).start(
@@ -313,6 +318,7 @@ export function serveSignIns(host: FacetHost<PiRoamPrincipal>): void {
 						service,
 						...(account ? { account } : {}),
 						again: account !== undefined,
+						...(over ? { over } : {}),
 						sending,
 						...(address ? { address } : {}),
 						...(shown ? { added: shown } : {}),

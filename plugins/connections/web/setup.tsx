@@ -153,7 +153,7 @@ export function Setup({
 										<CheckIcon /> {t("fileRead")}
 									</output>
 								) : (
-									<div className={over ? `${styles.drop} ${styles.over}` : styles.drop}>
+									<div className={over ? `${styles.drop} ${styles.dropping}` : styles.drop}>
 										<span>{t("dropFile")}</span>
 										<div className={styles.give}>
 											<Button hierarchy="secondary" onClick={() => input.current?.click()}>

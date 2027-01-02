@@ -111,6 +111,8 @@ When you connect an account, Pi asks who may use it. It is **personal** unless y
 
 You can share a personal account later, with a confirmation of its own, and take it back. Taking it back ends the others' use at once. When a person is removed from Pi, their personal sign-ins are deleted.
 
+A shared account says who signed in to it. When that person is removed from Pi, their sign-in is deleted and the account **pauses**: agents can't use it until an Editor or Admin presses **Take over** and signs in, with the same account or another one. Its rules stay as they are. Somebody else can also take it over before. When the person only loses access to the place, the account goes on, and Editors and Admins are told.
+
 Pi finishes a sign-in by itself, also when the page it was started on is closed or reloaded meanwhile. Then you are on the page the account belongs to: your own connections, or those of the place you share it with.
 
 A service can have several accounts, each with its own sign-in, rules and activity. One is the default. Agents see the accounts they may use by address. Without a name they read from the default; for drafts and sending they must name the account, and the question to you shows it.

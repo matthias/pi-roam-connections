@@ -56,7 +56,7 @@ import { Rule } from "../rules.ts";
 import { type BuiltInId, builtIn, moreScope, SERVICES, titleOf } from "../services.ts";
 import { AddedCalls, Closed, listAdded, NotGranted, type Opens, type OwnTools, ToolChanged, wordsOf } from "./added.ts";
 import { Alone } from "./alone.ts";
-import { type AccountRow, Book, PERSONAL, PlaceId, secretThing } from "./book.ts";
+import { type AccountRow, Book, isPaused, PERSONAL, PlaceId, secretThing } from "./book.ts";
 import { callThrough } from "./calls.ts";
 import { changeCard } from "./change-card.ts";
 import { type FileToSave, saveToDrive } from "./drive-save.ts";
@@ -586,12 +586,16 @@ export function serveAccounts(host: FacetHost): void {
 			);
 		return {
 			connections: self.derive([rows, statuses, packs, written], ([{ rows }, now]) =>
-				rows.map(({ added, claimed, place: _place, since: _since, token: _token, ...row }) => ({
-					...row,
-					...packed(aboutOf({ added, owner: row.owner, service: row.service })),
-					...(claimed ? (now[row.account] ?? OFF) : { ...OFF, status: "unclaimed" as const }),
-					...(added ? { added } : {}),
-				})),
+				rows.map((one) => {
+					const { added, claimed, place: _place, since: _since, token: _token, ...row } = one;
+					const waits = !claimed ? ("unclaimed" as const) : isPaused(one) ? ("paused" as const) : undefined;
+					return {
+						...row,
+						...packed(aboutOf({ added, owner: row.owner, service: row.service })),
+						...(waits ? { ...OFF, status: waits } : (now[row.account] ?? OFF)),
+						...(added ? { added } : {}),
+					};
+				}),
 			),
 			call: async ({ by, call }, ctx) => {
 				const row = accountFor(call);

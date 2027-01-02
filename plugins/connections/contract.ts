@@ -162,8 +162,17 @@ export const Connection = obj({
 	standard: bool(),
 	/** Whether it was signed in with a key of its own, not the provider's one for all accounts. */
 	ownKey: opt(bool()),
-	/** `again`: the service no longer takes the sign-in. `unclaimed`: off until whoever signed in does so again. */
-	status: oneOf("off", "connecting", "connected", "again", "failed", "unclaimed"),
+	/**
+	 * `again`: the service no longer takes the sign-in. `unclaimed`: off until whoever signed in does so again. `paused`:
+	 * whoever signed in to a shared one was removed from Pi, and nobody has taken it over yet.
+	 */
+	status: oneOf("off", "connecting", "connected", "again", "failed", "unclaimed", "paused"),
+	/** For people: the name of whoever signed in to a shared one. */
+	signer: opt(str()),
+	/** For people: a shared one goes on with the sign-in of someone who can't open its place any more. */
+	away: opt(bool()),
+	/** For people: the day an agent last used it, as `2027-01-31`. Left out when Pi knows of none. */
+	used: opt(str()),
 	/** The service's own words when it failed, `""` for none. Never what it answered to a sign-in. */
 	problem: str(),
 	tools: arr(ServiceTool),
@@ -261,6 +270,8 @@ export const SignInNow = obj({
 	account: opt(AccountId),
 	/** Whether that account was there before. */
 	again: bool(),
+	/** Whether the person takes it over from someone else. */
+	over: opt(bool()),
 	sending: bool(),
 	/** The address the person gave for a new account of a built-in service. */
 	address: opt(str()),
@@ -302,7 +313,8 @@ const MANAGE = {
 	 * that it is one. `address`: whose account of a built-in service it will be. It decides which client Pi signs in with:
 	 * one the person gave for that address before, else the provider's one for all accounts. A new client is for this
 	 * account alone, or with `everyone` for all accounts from then on. `more` also asks for what `send` asks for, and
-	 * does without where the person leaves it out. Pi finishes the sign-in by itself (`Mine.signIn`).
+	 * does without where the person leaves it out. `over`: the person takes a shared account over, with the same address or
+	 * another one, which `address` can say beforehand; its rules stay. Pi finishes the sign-in by itself (`Mine.signIn`).
 	 */
 	startSignIn: method(
 		obj({
@@ -313,6 +325,7 @@ const MANAGE = {
 			address: opt(str({ max: 320 })),
 			everyone: opt(bool()),
 			more: opt(bool()),
+			over: opt(bool()),
 			method: SignInMethod,
 		}),
 		AttemptId,

@@ -93,6 +93,8 @@ export interface Wanted {
 	readonly everyone?: boolean;
 	/** Also asks for what `send` asks for, and does without where the person leaves it out. */
 	readonly more?: boolean;
+	/** The person takes the account over, with an address and a client of their own. */
+	readonly over?: boolean;
 }
 /** What a finished sign-in brings. `ownKey`: the client is for this account alone. `keeps`: for all accounts from now on. */
 export interface SignedIn {
@@ -140,16 +142,17 @@ export const connectSignIn = (
 		if (!service) {
 			const added = wanted.added ?? (wanted.account && (await addedOf(wanted.account, ctx)));
 			if (!added) throw new SignInProblem("unfinished");
-			const before = wanted.account ? await appOf(wanted.account, ctx) : undefined;
+			const before = wanted.account && !wanted.over ? await appOf(wanted.account, ctx) : undefined;
 			const kept = method === "client" ? undefined : before?.app;
 			const sending = method === "send" || before?.sends === true;
 			return done(await signInAdded(added, { kept, pack: await packOf(added, wanted, ctx), sending }, interaction));
 		}
 		const { provider } = SERVICES[service];
-		const known = method === "client" ? undefined : await clientOf(provider, wanted, ctx);
+		const { account, address: given = "", person } = wanted;
+		const whose = wanted.over ? { person, address: given } : wanted;
+		const known = method === "client" ? undefined : await clientOf(provider, whose, ctx);
 		const client = known?.client ?? (await askForClient(provider, interaction));
-		const { account } = wanted;
-		const address = wanted.address ?? (account ? await nameOf(account, ctx) : "");
+		const address = wanted.address ?? (account && !wanted.over ? await nameOf(account, ctx) : "");
 		const keeps = !known && wanted.everyone === true;
 		const ownKey = known?.own ?? !keeps;
 		const also = wanted.more === true || (account !== undefined && (await sendsAt(account, service, ctx)));
